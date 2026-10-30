@@ -216,6 +216,10 @@ test.describe('Motion (feedback animations)', () => {
     await page.addInitScript(() => localStorage.setItem('forge_welcomed', '1'));
     await page.goto('./');
     await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 6000 });
+    // Close any auto-opened session (today's session opens after 1.2s)
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => document.querySelectorAll('.sb-body.open').forEach(b => b.classList.remove('open')));
+    await page.waitForTimeout(300);
   });
 
   test('session opens and closes with a measured height animation', async ({ page }) => {
