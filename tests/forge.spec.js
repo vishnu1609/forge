@@ -51,9 +51,9 @@ test.describe('App', () => {
     await noHorizontalScroll(page);
   });
 
-  test('Pull day has Hang Power Clean', async ({ page }) => {
+  test('Pull day has Barbell Bent-Over Row', async ({ page }) => {
     await page.goto('./');
-    await expect(page.locator('.ex-name', { hasText: 'Hang Power Clean' }).first()).toBeAttached();
+    await expect(page.locator('.ex-name', { hasText: 'Barbell Bent-Over Row' }).first()).toBeAttached();
   });
 
   test('first visit shows welcome, closes on backdrop tap', async ({ page }) => {
@@ -190,7 +190,7 @@ test.describe('Phone feel (mobile-native + calm motion)', () => {
     await page.goto('./');
     await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 6000 });
     await page.locator('#pull .sb-hdr').click();
-    const row = page.locator('#pull .ex-table tbody tr', { hasText: 'Hang Power Clean' });
+    const row = page.locator('#pull .ex-table tbody tr', { hasText: 'Barbell Bent-Over Row' });
     await row.scrollIntoViewIfNeeded();
     const vw = page.viewportSize().width;
     for (const sel of ['.log-quick-btn', '.ex-check']) {
