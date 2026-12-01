@@ -240,8 +240,9 @@ test.describe('Motion (feedback animations)', () => {
     await expect(check).toHaveClass(/checked/);
     await expect.poll(() => check.locator('path').evaluate(p => parseFloat(getComputedStyle(p).strokeDashoffset))).toBe(0);
     await expect.poll(() => row.evaluate(r => +getComputedStyle(r).opacity)).toBeLessThan(0.5);
-    const scale = await page.locator('#pull .sp-fill').evaluate(f => new DOMMatrix(getComputedStyle(f).transform).a);
-    expect(scale).toBeGreaterThan(0);
+    const ringFill = await page.locator('#pull .ring-fill').evaluate(f => parseFloat(f.style.strokeDashoffset));
+    const ringTotal = 2 * Math.PI * 18;
+    expect(ringFill).toBeLessThan(ringTotal);
     await check.click();
     await expect(check).not.toHaveClass(/checked/);
   });

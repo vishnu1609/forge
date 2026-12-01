@@ -1087,6 +1087,187 @@ select.fi { cursor: pointer; }
 
 /* ── SNOWFALL ── */
 #snowCanvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 999999; }
+
+/* ══ FEATURE 1: WORKOUT STREAK COUNTER ══ */
+.streak-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: linear-gradient(135deg, rgba(255,100,50,0.15), rgba(255,180,50,0.08));
+  border: 1px solid rgba(255,140,50,0.25);
+  border-radius: 100px; padding: 6px 16px 6px 10px;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 13px; font-weight: 700; letter-spacing: 1px;
+  color: #ffaa44; margin-bottom: 16px;
+  backdrop-filter: blur(8px);
+  animation: streak-glow 2s ease-in-out infinite alternate;
+}
+.streak-badge .streak-flame {
+  font-size: 20px; line-height: 1;
+  animation: flame-dance 0.6s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 6px rgba(255,120,30,0.6));
+}
+.streak-badge .streak-num {
+  font-size: 22px; font-weight: 900; color: #ff8833;
+  text-shadow: 0 0 12px rgba(255,120,30,0.5);
+}
+.streak-badge .streak-label { color: rgba(255,180,100,0.8); font-size: 11px; }
+@keyframes flame-dance {
+  0% { transform: scaleY(1) rotate(-3deg); }
+  100% { transform: scaleY(1.15) rotate(3deg); }
+}
+@keyframes streak-glow {
+  0% { box-shadow: 0 0 8px rgba(255,120,30,0.1); }
+  100% { box-shadow: 0 0 20px rgba(255,120,30,0.2); }
+}
+.streak-badge.cold { background: linear-gradient(135deg, rgba(29,172,214,0.1), rgba(29,172,214,0.05)); border-color: rgba(29,172,214,0.2); }
+.streak-badge.cold .streak-flame { filter: none; animation: none; }
+.streak-badge.cold .streak-num { color: var(--acid); text-shadow: none; }
+.streak-badge.cold .streak-label { color: var(--dim); }
+
+/* ══ FEATURE 2: CONFETTI ══ */
+.confetti-canvas {
+  position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+  pointer-events: none; z-index: 9999;
+}
+
+/* ══ FEATURE 3: CIRCULAR PROGRESS RINGS ══ */
+.session-ring {
+  display: flex; align-items: center; gap: 14px; margin-top: 14px;
+}
+.ring-svg {
+  width: 48px; height: 48px; transform: rotate(-90deg); flex-shrink: 0;
+}
+.ring-bg {
+  fill: none; stroke: var(--border); stroke-width: 4;
+}
+.ring-fill {
+  fill: none; stroke: url(#ringGrad); stroke-width: 4;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ring-text {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 12px; font-weight: 700; color: var(--dim);
+  line-height: 1.3;
+}
+.ring-text .ring-pct {
+  font-size: 20px; color: var(--acid); display: block;
+  font-weight: 900; letter-spacing: 0.5px;
+}
+.ring-text.complete .ring-pct { color: var(--green); }
+.ring-complete-flash {
+  animation: ring-pulse 0.5s ease-out;
+}
+@keyframes ring-pulse {
+  0% { transform: scale(1); filter: drop-shadow(0 0 0 transparent); }
+  50% { transform: scale(1.1); filter: drop-shadow(0 0 12px rgba(29,172,214,0.5)); }
+  100% { transform: scale(1); filter: drop-shadow(0 0 0 transparent); }
+}
+
+/* ══ FEATURE 4: ENHANCED SCROLL REVEALS ══ */
+.reveal-left { opacity: 0; transform: translateX(-40px); transition: opacity .7s cubic-bezier(0.16, 1, 0.3, 1), transform .7s cubic-bezier(0.16, 1, 0.3, 1); }
+.reveal-left.visible { opacity: 1; transform: translateX(0); }
+.reveal-right { opacity: 0; transform: translateX(40px); transition: opacity .7s cubic-bezier(0.16, 1, 0.3, 1), transform .7s cubic-bezier(0.16, 1, 0.3, 1); }
+.reveal-right.visible { opacity: 1; transform: translateX(0); }
+.reveal-scale { opacity: 0; transform: scale(0.85); transition: opacity .7s cubic-bezier(0.16, 1, 0.3, 1), transform .7s cubic-bezier(0.16, 1, 0.3, 1); }
+.reveal-scale.visible { opacity: 1; transform: scale(1); }
+.reveal-blur { opacity: 0; filter: blur(8px); transform: translateY(20px); transition: opacity .6s ease, filter .6s ease, transform .6s cubic-bezier(0.16, 1, 0.3, 1); }
+.reveal-blur.visible { opacity: 1; filter: blur(0); transform: translateY(0); }
+@media (prefers-reduced-motion: reduce) {
+  .reveal-left, .reveal-right, .reveal-scale, .reveal-blur { transition: none; opacity: 1; transform: none; filter: none; }
+}
+
+/* ══ FEATURE 5: PR GLOW EFFECT ══ */
+.pr-glow {
+  position: relative;
+  animation: pr-shimmer 1.5s ease-out forwards;
+}
+.pr-glow::before {
+  content: ''; position: absolute; inset: -2px;
+  background: linear-gradient(135deg, rgba(255,215,0,0.3), rgba(255,165,0,0.1), rgba(255,215,0,0.3));
+  border-radius: 8px; z-index: -1;
+  animation: pr-border-glow 1.5s ease-out forwards;
+}
+@keyframes pr-shimmer {
+  0% { box-shadow: 0 0 0 transparent; }
+  30% { box-shadow: 0 0 20px rgba(255,215,0,0.4), 0 0 40px rgba(255,165,0,0.2); }
+  100% { box-shadow: 0 0 8px rgba(255,215,0,0.1); }
+}
+@keyframes pr-border-glow {
+  0% { opacity: 0; transform: scale(0.95); }
+  30% { opacity: 1; transform: scale(1.02); }
+  100% { opacity: 0.3; transform: scale(1); }
+}
+.pr-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: linear-gradient(135deg, #ffd700, #ff8c00);
+  color: #000; font-family: 'Barlow Condensed', sans-serif;
+  font-size: 10px; font-weight: 800; letter-spacing: 1px;
+  padding: 2px 8px; border-radius: 4px;
+  animation: pr-badge-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  text-transform: uppercase;
+}
+@keyframes pr-badge-pop {
+  0% { transform: scale(0) rotate(-10deg); opacity: 0; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+/* ══ FEATURE 6: GITHUB HEATMAP ══ */
+.training-heatmap {
+  margin-top: 24px; overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.hm-wrap {
+  display: inline-grid;
+  grid-template-columns: auto repeat(52, 1fr);
+  gap: 3px; min-width: fit-content;
+}
+.hm-day-label {
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: 9px; color: var(--muted); text-align: right;
+  padding-right: 6px; line-height: 14px;
+}
+.hm-cell {
+  width: 14px; height: 14px; border-radius: 3px;
+  background: rgba(29,172,214,0.06);
+  border: 1px solid rgba(29,172,214,0.08);
+  transition: transform 0.15s ease, background 0.3s ease;
+  cursor: default;
+  position: relative;
+}
+@media (hover: hover) { .hm-cell:hover { transform: scale(1.4); z-index: 2; } }
+.hm-cell.l1 { background: rgba(29,172,214,0.2); border-color: rgba(29,172,214,0.3); }
+.hm-cell.l2 { background: rgba(29,172,214,0.4); border-color: rgba(29,172,214,0.5); }
+.hm-cell.l3 { background: rgba(29,172,214,0.6); border-color: rgba(29,172,214,0.7); }
+.hm-cell.l4 { background: var(--acid); border-color: var(--acid); box-shadow: 0 0 6px rgba(29,172,214,0.3); }
+.hm-cell[data-tip]::after {
+  content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%;
+  transform: translateX(-50%); background: var(--card); color: var(--bright);
+  padding: 4px 8px; border-radius: 4px; font-size: 10px; white-space: nowrap;
+  font-family: 'Barlow Condensed', sans-serif; border: 1px solid var(--border);
+  opacity: 0; pointer-events: none; transition: opacity 0.2s;
+  z-index: 10;
+}
+@media (hover: hover) { .hm-cell:hover::after { opacity: 1; } }
+.hm-legend {
+  display: flex; align-items: center; gap: 4px;
+  margin-top: 8px; font-size: 10px; color: var(--muted);
+  font-family: 'Barlow Condensed', sans-serif;
+}
+.hm-legend-cell {
+  width: 12px; height: 12px; border-radius: 2px; display: inline-block;
+}
+.hm-months {
+  display: flex; gap: 3px; padding-left: 24px; margin-bottom: 4px;
+  font-family: 'Barlow Condensed', sans-serif; font-size: 9px; color: var(--muted);
+}
+.hm-months span { width: 14px; text-align: center; }
+.hm-stats {
+  display: flex; gap: 24px; margin-top: 12px;
+  font-family: 'Barlow Condensed', sans-serif;
+}
+.hm-stat-val { font-size: 24px; font-weight: 900; color: var(--acid); }
+.hm-stat-label { font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+
 </style>
 <!-- CDN: GSAP + ScrollTrigger + VanillaTilt -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
@@ -3434,7 +3615,8 @@ html.forge-still #snowCanvas, html.forge-still .hero-canvas { visibility: hidden
   .day-card.today, .day-card.today::before, .day-card.today::after,
   .phase-card.active-phase, .phase-card.active-phase::before, .phase-card.active-phase::after,
   .today-banner, .today-banner::before, .today-banner::after,
-  .divider, .divider::before, .divider::after, .empty-icon, .ft-logo, .ai-fab-pulse { animation: none !important; }
+  .divider, .divider::before, .divider::after, .empty-icon, .ft-logo, .ai-fab-pulse,
+  .streak-badge, .streak-badge .streak-flame { animation: none !important; }
   .gradient-mesh .gm-blob { animation: none !important; opacity: 1; will-change: auto; }
   .aurora-band { will-change: auto; }
 }
@@ -3553,6 +3735,15 @@ html.forge-still #snowCanvas, html.forge-still .hero-canvas { visibility: hidden
 </script>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute;">
+  <defs>
+    <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="var(--acid)"/>
+      <stop offset="100%" stop-color="#7fd4ec"/>
+    </linearGradient>
+  </defs>
+</svg>
+
 
 <!-- CURSOR GLOW -->
 <div class="cursor-glow" id="cursorGlow" style="opacity:0;"></div>
@@ -3624,6 +3815,11 @@ html.forge-still #snowCanvas, html.forge-still .hero-canvas { visibility: hidden
   <div class="hero-overlay"></div>
   <div class="hero-content">
     <div class="hero-eyebrow"><span class="live-dot"></span>WINTER ARC · L / PUSH / PULL / R / L / BOX / R · 4+1 SPLIT · VISHNU TEJA</div>
+    <div class="streak-badge cold" id="streakBadge" style="display:none;">
+      <span class="streak-flame">🔥</span>
+      <span class="streak-num" id="streakNum">0</span>
+      <span class="streak-label" id="streakLabel">DAY STREAK</span>
+    </div>
     <h1 class="hero-title" id="heroTitle">BURN<br>BUILD<br><span class="acid">BECOME.</span></h1>
     <p class="hero-sub">A 32-week body recomp protocol. Four lifting days, boxing at Cult, seven phases, one physique. Track every rep, every kilo, every inch — your transformation starts here.</p>
     <div class="hero-cta">
@@ -4841,6 +5037,10 @@ html.forge-still #snowCanvas, html.forge-still .hero-canvas { visibility: hidden
       <button class="rtab" data-report="all">ALL TIME</button>
     </div>
     <div class="report-body" id="reportBody"><div class="no-data">LOG DATA TO GENERATE YOUR REPORT</div></div>
+    <div style="margin-top:40px;" class="reveal">
+      <h3 style="font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700;color:var(--acid);letter-spacing:2px;text-transform:uppercase;margin-bottom:16px;">TRAINING ACTIVITY</h3>
+      <div class="training-heatmap" id="trainingHeatmap"></div>
+    </div>
   </div>
 </section>
 <div class="divider"></div>
@@ -7697,7 +7897,7 @@ function initForgeEffects() {
   }
 
   // ═══════════════════════════════════════
-  // FORGE ULTRA-PREMIUM ENGINE v5.0
+  // FORGE ULTRA-PREMIUM ENGINE v6.0
   // ═══════════════════════════════════════
 
   // ── 13. ANIMATED NUMBER COUNTERS ──
@@ -7872,7 +8072,404 @@ function initForgeEffects() {
     });
   }
 
-  console.log('%c⚡ FORGE ULTRA-PREMIUM ENGINE v5.0', 'color:#1dacd6;font-weight:bold;font-size:16px;background:linear-gradient(135deg,#0a0a0b,#141416);padding:6px 16px;border-radius:6px;border:1px solid rgba(29,172,214,0.3);');
+  
+  // ══════════════════════════════════════
+  // FEATURE 1: WORKOUT STREAK COUNTER
+  // ══════════════════════════════════════
+  (function initStreak() {
+    const badge = document.getElementById('streakBadge');
+    if (!badge) return;
+
+    function calcStreak() {
+      try {
+        const logs = JSON.parse(localStorage.getItem('forge_workout') || '[]');
+        const bodyLogs = JSON.parse(localStorage.getItem('forge_body') || '[]');
+        const allDates = new Set();
+        logs.forEach(l => { if (l.date) allDates.add(l.date); });
+        bodyLogs.forEach(l => { if (l.date) allDates.add(l.date); });
+        // Also count checked exercises today
+        const today = new Date().toISOString().slice(0,10);
+        const checkedToday = document.querySelectorAll('.ex-check.checked').length;
+        if (checkedToday > 0) allDates.add(today);
+
+        if (allDates.size === 0) return { streak: 0, total: 0 };
+
+        const sorted = [...allDates].sort().reverse();
+        let streak = 0;
+        const d = new Date();
+        d.setHours(0,0,0,0);
+
+        for (let i = 0; i < 365; i++) {
+          const dateStr = d.toISOString().slice(0,10);
+          if (allDates.has(dateStr)) {
+            streak++;
+            d.setDate(d.getDate() - 1);
+          } else if (i === 0) {
+            d.setDate(d.getDate() - 1);
+            continue;
+          } else {
+            break;
+          }
+        }
+        return { streak, total: allDates.size };
+      } catch { return { streak: 0, total: 0 }; }
+    }
+
+    function render() {
+      const { streak, total } = calcStreak();
+      badge.style.display = '';
+      const numEl = document.getElementById('streakNum');
+      const lblEl = document.getElementById('streakLabel');
+      numEl.textContent = streak;
+      if (streak >= 3) {
+        badge.classList.remove('cold');
+        lblEl.textContent = 'DAY STREAK';
+      } else if (streak > 0) {
+        badge.classList.add('cold');
+        badge.querySelector('.streak-flame').textContent = '💪';
+        lblEl.textContent = streak === 1 ? 'DAY LOGGED' : 'DAYS';
+      } else {
+        badge.classList.add('cold');
+        badge.querySelector('.streak-flame').textContent = '⚡';
+        numEl.textContent = total || '0';
+        lblEl.textContent = total > 0 ? 'TOTAL SESSIONS' : 'START LOGGING';
+      }
+    }
+    render();
+    // Re-check on visibility change
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+    // Listen for check changes
+    document.addEventListener('click', (e) => {
+      if (e.target.closest('.ex-check')) setTimeout(render, 100);
+    });
+  })();
+
+  // ══════════════════════════════════════
+  // FEATURE 2: CONFETTI ON SESSION COMPLETE
+  // ══════════════════════════════════════
+  window.forgeConfetti = function() {
+    const canvas = document.createElement('canvas');
+    canvas.className = 'confetti-canvas';
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const colors = ['#1dacd6','#7fd4ec','#ff2d78','#ffd700','#ff8ab3','#3399cc','#ffffff'];
+    const particles = [];
+    for (let i = 0; i < 120; i++) {
+      particles.push({
+        x: canvas.width * 0.5 + (Math.random() - 0.5) * 200,
+        y: canvas.height * 0.4,
+        vx: (Math.random() - 0.5) * 16,
+        vy: -Math.random() * 18 - 4,
+        w: Math.random() * 8 + 4,
+        h: Math.random() * 6 + 2,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        rotation: Math.random() * 360,
+        rotSpeed: (Math.random() - 0.5) * 15,
+        gravity: 0.3 + Math.random() * 0.2,
+        opacity: 1,
+        decay: 0.005 + Math.random() * 0.008
+      });
+    }
+
+    let frame = 0;
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      let alive = 0;
+      particles.forEach(p => {
+        if (p.opacity <= 0) return;
+        alive++;
+        p.x += p.vx;
+        p.vy += p.gravity;
+        p.y += p.vy;
+        p.vx *= 0.99;
+        p.rotation += p.rotSpeed;
+        p.opacity -= p.decay;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rotation * Math.PI / 180);
+        ctx.fillStyle = p.color;
+        ctx.globalAlpha = Math.max(0, p.opacity);
+        ctx.fillRect(-p.w/2, -p.h/2, p.w, p.h);
+        ctx.restore();
+      });
+      frame++;
+      if (alive > 0 && frame < 180) {
+        requestAnimationFrame(draw);
+      } else {
+        canvas.remove();
+      }
+    }
+    requestAnimationFrame(draw);
+  };
+
+  // ══════════════════════════════════════
+  // FEATURE 3: CIRCULAR PROGRESS RINGS
+  // ══════════════════════════════════════
+  (function initProgressRings() {
+    // Replace existing progress bars with rings
+    document.querySelectorAll('.session-progress').forEach(prog => {
+      const text = prog.querySelector('.sp-text');
+      const counts = text ? text.textContent.trim() : '0 / 0';
+      const ring = document.createElement('div');
+      ring.className = 'session-ring';
+      const C = 2 * Math.PI * 18; // circumference for r=18
+      ring.innerHTML = `
+        <svg class="ring-svg" viewBox="0 0 44 44">
+          <circle class="ring-bg" cx="22" cy="22" r="18"/>
+          <circle class="ring-fill" cx="22" cy="22" r="18"
+            stroke-dasharray="${C}" stroke-dashoffset="${C}"/>
+        </svg>
+        <div class="ring-text">
+          <span class="ring-pct">0%</span>
+          <span class="ring-count">${counts}</span>
+        </div>`;
+      prog.replaceWith(ring);
+    });
+  })();
+
+  // Update ring from sbInner element
+  function syncRing(sbInner) {
+    const ringEl = sbInner.querySelector('.session-ring');
+    if (!ringEl) return;
+    const total = sbInner.querySelectorAll('.ex-check').length;
+    const done = sbInner.querySelectorAll('.ex-check.checked').length;
+    const pct = total > 0 ? (done / total * 100) : 0;
+    const C = 2 * Math.PI * 18;
+    const offset = C * (1 - pct / 100);
+    ringEl.querySelector('.ring-fill').style.strokeDashoffset = offset;
+    ringEl.querySelector('.ring-pct').textContent = Math.round(pct) + '%';
+    ringEl.querySelector('.ring-count').textContent = done + ' / ' + total;
+    const textWrap = ringEl.querySelector('.ring-text');
+    if (done === total && total > 0) {
+      textWrap.classList.add('complete');
+      if (!ringEl.dataset.celebrated) {
+        ringEl.dataset.celebrated = '1';
+        ringEl.querySelector('.ring-svg').classList.add('ring-complete-flash');
+        toast('SESSION COMPLETE! YOU\'RE A MACHINE. 🔥');
+        if (window.forgeConfetti) window.forgeConfetti();
+      }
+    } else {
+      textWrap.classList.remove('complete');
+      ringEl.dataset.celebrated = '';
+      ringEl.querySelector('.ring-svg').classList.remove('ring-complete-flash');
+    }
+  }
+
+  // Capture-phase listener — fires before stopPropagation in the button handler
+  document.addEventListener('click', function(e) {
+    const btn = e.target.closest('.ex-check');
+    if (!btn) return;
+    const sbInner = btn.closest('.sb-inner');
+    if (sbInner) setTimeout(function() { syncRing(sbInner); }, 50);
+  }, true);
+
+  // Sync all rings on load
+  document.querySelectorAll('.sb-inner').forEach(syncRing);
+
+  // ══════════════════════════════════════
+  // FEATURE 4: ENHANCED SCROLL REVEALS
+  // ══════════════════════════════════════
+  (function enhanceReveals() {
+    // Add staggered delays to grid children
+    document.querySelectorAll('.week-grid, .macro-grid, .glossary-grid, .report-grid').forEach(grid => {
+      Array.from(grid.children).forEach((child, i) => {
+        if (child.classList.contains('reveal')) {
+          child.style.transitionDelay = (i * 60) + 'ms';
+        }
+      });
+    });
+
+    // Add directional reveals to alternating sections
+    document.querySelectorAll('.sec-h').forEach((h, i) => {
+      if (!h.closest('.reveal')) return;
+      const parent = h.closest('.reveal');
+      if (i % 3 === 1) {
+        parent.classList.remove('reveal');
+        parent.classList.add('reveal-left');
+      } else if (i % 3 === 2) {
+        parent.classList.remove('reveal');
+        parent.classList.add('reveal-right');
+      }
+    });
+
+    // Observe new reveal types
+    const obs = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+      });
+    }, { threshold: 0.1, rootMargin: '0px 0px -40px 0px' });
+    document.querySelectorAll('.reveal-left:not(.visible), .reveal-right:not(.visible), .reveal-scale:not(.visible), .reveal-blur:not(.visible)').forEach(el => obs.observe(el));
+  })();
+
+  // ══════════════════════════════════════
+  // FEATURE 5: PR GLOW EFFECT
+  // ══════════════════════════════════════
+  (function initPRDetection() {
+    // Listen for workout log additions
+    const origAddWorkout = forgeDB.addWorkout.bind(forgeDB);
+    forgeDB.addWorkout = async function(entry) {
+      await origAddWorkout(entry);
+      // Check if this is a PR
+      try {
+        const logs = JSON.parse(localStorage.getItem('forge_workout') || '[]');
+        const sameName = logs.filter(l => l.exercise === entry.exercise && l.date !== entry.date);
+        const prevMax = sameName.reduce((max, l) => Math.max(max, l.weight || 0), 0);
+        if (entry.weight > 0 && entry.weight > prevMax && sameName.length > 0) {
+          // It's a PR!
+          showPREffect(entry.exercise, entry.weight, prevMax);
+        }
+      } catch (e) { console.warn('PR check failed:', e); }
+    };
+
+    window.showPREffect = function(exercise, newWeight, oldWeight) {
+      // Flash the toast
+      const diff = (newWeight - oldWeight).toFixed(1);
+      toast('🏆 NEW PR! ' + exercise + ': ' + newWeight + 'kg (+' + diff + 'kg)');
+
+      // Find the exercise row and add glow
+      document.querySelectorAll('.ex-name').forEach(el => {
+        if (el.textContent.includes(exercise.split(' ')[0])) {
+          const row = el.closest('tr');
+          if (row) {
+            row.classList.add('pr-glow');
+            // Add badge
+            const badge = document.createElement('span');
+            badge.className = 'pr-badge';
+            badge.innerHTML = '🏆 PR';
+            const noteCell = row.querySelector('.note-cell');
+            if (noteCell) noteCell.prepend(badge);
+            setTimeout(() => {
+              row.classList.remove('pr-glow');
+              badge.remove();
+            }, 5000);
+          }
+        }
+      });
+
+      // Trigger mini confetti
+      if (window.forgeConfetti) window.forgeConfetti();
+    };
+  })();
+
+  // ══════════════════════════════════════
+  // FEATURE 6: GITHUB-STYLE TRAINING HEATMAP
+  // ══════════════════════════════════════
+  (function initHeatmap() {
+    const container = document.getElementById('trainingHeatmap');
+    if (!container) return;
+
+    function getTrainingDates() {
+      try {
+        const logs = JSON.parse(localStorage.getItem('forge_workout') || '[]');
+        const bodyLogs = JSON.parse(localStorage.getItem('forge_body') || '[]');
+        const dateCounts = {};
+        logs.forEach(l => {
+          if (l.date) dateCounts[l.date] = (dateCounts[l.date] || 0) + 1;
+        });
+        bodyLogs.forEach(l => {
+          if (l.date) dateCounts[l.date] = (dateCounts[l.date] || 0) + 0.5;
+        });
+        return dateCounts;
+      } catch { return {}; }
+    }
+
+    function render() {
+      const dateCounts = getTrainingDates();
+      const today = new Date();
+      today.setHours(0,0,0,0);
+
+      // Go back ~52 weeks (364 days)
+      const start = new Date(today);
+      start.setDate(start.getDate() - 363);
+      // Align to Sunday
+      start.setDate(start.getDate() - start.getDay());
+
+      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      const days = ['','Mon','','Wed','','Fri',''];
+
+      // Month labels
+      let monthHtml = '';
+      let lastMonth = -1;
+      const d = new Date(start);
+      for (let w = 0; w < 52; w++) {
+        const wd = new Date(d);
+        wd.setDate(wd.getDate() + w * 7);
+        const m = wd.getMonth();
+        if (m !== lastMonth) {
+          monthHtml += '<span>' + months[m] + '</span>';
+          lastMonth = m;
+        } else {
+          monthHtml += '<span></span>';
+        }
+      }
+
+      // Grid
+      let gridHtml = '';
+      for (let dayOfWeek = 0; dayOfWeek < 7; dayOfWeek++) {
+        gridHtml += '<div class="hm-day-label">' + days[dayOfWeek] + '</div>';
+        for (let w = 0; w < 52; w++) {
+          const cellDate = new Date(start);
+          cellDate.setDate(cellDate.getDate() + w * 7 + dayOfWeek);
+          const dateStr = cellDate.toISOString().slice(0,10);
+          const count = dateCounts[dateStr] || 0;
+          const isFuture = cellDate > today;
+          let level = '';
+          if (!isFuture && count > 0) {
+            if (count >= 5) level = 'l4';
+            else if (count >= 3) level = 'l3';
+            else if (count >= 2) level = 'l2';
+            else level = 'l1';
+          }
+          const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+          const tip = isFuture ? '' : (count > 0
+            ? Math.round(count) + ' exercise' + (count !== 1 ? 's' : '') + ' on ' + dayNames[cellDate.getDay()] + ' ' + dateStr
+            : 'No activity on ' + dateStr);
+          gridHtml += '<div class="hm-cell ' + level + '"' + (tip ? ' data-tip="' + tip + '"' : '') + (isFuture ? ' style="opacity:0.3"' : '') + '></div>';
+        }
+      }
+
+      // Stats
+      const totalDays = Object.keys(dateCounts).length;
+      const totalExercises = Object.values(dateCounts).reduce((a,b) => a + b, 0);
+      let currentStreak = 0;
+      const sd = new Date(today);
+      for (let i = 0; i < 365; i++) {
+        const ds = sd.toISOString().slice(0,10);
+        if (dateCounts[ds]) { currentStreak++; sd.setDate(sd.getDate()-1); }
+        else if (i === 0) { sd.setDate(sd.getDate()-1); continue; }
+        else break;
+      }
+
+      container.innerHTML = `
+        <div class="hm-months">${monthHtml}</div>
+        <div class="hm-wrap" style="display:grid;grid-template-columns:auto repeat(52, 14px);gap:3px;">${gridHtml}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:12px;">
+          <div class="hm-legend">
+            Less
+            <span class="hm-legend-cell" style="background:rgba(29,172,214,0.06);border:1px solid rgba(29,172,214,0.08);"></span>
+            <span class="hm-legend-cell" style="background:rgba(29,172,214,0.2);"></span>
+            <span class="hm-legend-cell" style="background:rgba(29,172,214,0.4);"></span>
+            <span class="hm-legend-cell" style="background:rgba(29,172,214,0.6);"></span>
+            <span class="hm-legend-cell" style="background:var(--acid);"></span>
+            More
+          </div>
+          <div class="hm-stats">
+            <div><div class="hm-stat-val">${totalDays}</div><div class="hm-stat-label">Active Days</div></div>
+            <div><div class="hm-stat-val">${Math.round(totalExercises)}</div><div class="hm-stat-label">Total Logs</div></div>
+            <div><div class="hm-stat-val">${currentStreak}🔥</div><div class="hm-stat-label">Current Streak</div></div>
+          </div>
+        </div>`;
+    }
+
+    render();
+    // Re-render when visibility changes
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+  })();
+
+  console.log('%c⚡ FORGE ULTRA-PREMIUM ENGINE v6.0', 'color:#1dacd6;font-weight:bold;font-size:16px;background:linear-gradient(135deg,#0a0a0b,#141416);padding:6px 16px;border-radius:6px;border:1px solid rgba(29,172,214,0.3);');
 }
 })();
 </script>
