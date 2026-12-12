@@ -3099,7 +3099,7 @@ body::before {
 /* ── STAGGERED CARD ENTRANCE ── */
 .week-grid .day-card.reveal { opacity: 0; transform: translateY(30px) scale(0.95); }
 .phase-grid .phase-card.reveal { opacity: 0; transform: translateY(30px) scale(0.95); }
-.macro-grid .macro-card.reveal { opacity: 0; transform: translateY(20px) scale(0.97); }
+.macro-grid .macro-card.reveal, .macro-grid .macro-ring-card.reveal { opacity: 0; transform: translateY(20px) scale(0.97); }
 .meal-timeline .meal-card.reveal { opacity: 0; transform: translateY(20px) scale(0.97); }
 .milestone-grid .ms-card.reveal { opacity: 0; transform: translateY(20px) scale(0.97); }
 
@@ -3161,6 +3161,119 @@ body::before {
   0%,100% { transform: translateY(0); }
   50% { transform: translateY(-8px); }
 }
+
+/* ── MACRO RING CHARTS ── */
+.macro-ring-card {
+  background: rgba(20,20,22,0.5) !important;
+  border: 1px solid rgba(255,255,255,0.04) !important;
+  border-radius: 20px !important;
+  padding: 24px 16px 20px !important;
+  text-align: center;
+  position: relative; overflow: hidden;
+  transition: all .5s cubic-bezier(.22,1,.36,1) !important;
+  backdrop-filter: blur(10px);
+}
+.macro-ring-card::after {
+  content: '';
+  position: absolute; bottom: 0; left: 0; right: 0;
+  height: 2px; opacity: 0; transition: opacity .3s;
+}
+.macro-ring-card[data-macro="cal"]::after { background: linear-gradient(90deg, transparent, #1dacd6, transparent); }
+.macro-ring-card[data-macro="protein"]::after { background: linear-gradient(90deg, transparent, #ff2d78, transparent); }
+.macro-ring-card[data-macro="fat"]::after { background: linear-gradient(90deg, transparent, #ffa726, transparent); }
+.macro-ring-card[data-macro="carbs"]::after { background: linear-gradient(90deg, transparent, #66bb6a, transparent); }
+@media (hover: hover) and (pointer: fine) {
+  .macro-ring-card:hover::after { opacity: 0.7; }
+  .macro-ring-card:hover { transform: translateY(-5px); border-color: rgba(29,172,214,0.08) !important; box-shadow: 0 16px 40px rgba(0,0,0,0.3); }
+}
+.macro-ring-svg { width: 100px; height: 100px; display: block; margin: 0 auto 12px; }
+.macro-ring-bg { fill: none; stroke: rgba(255,255,255,0.05); stroke-width: 5; }
+.macro-ring-fill { fill: none; stroke-width: 5; stroke-linecap: round; transition: stroke-dashoffset 1s cubic-bezier(.22,1,.36,1); }
+.macro-ring-fill[data-type="cal"] { stroke: #1dacd6; filter: drop-shadow(0 0 6px rgba(29,172,214,0.4)); }
+.macro-ring-fill[data-type="protein"] { stroke: #ff2d78; filter: drop-shadow(0 0 6px rgba(255,45,120,0.4)); }
+.macro-ring-fill[data-type="fat"] { stroke: #ffa726; filter: drop-shadow(0 0 6px rgba(255,167,38,0.4)); }
+.macro-ring-fill[data-type="carbs"] { stroke: #66bb6a; filter: drop-shadow(0 0 6px rgba(102,187,106,0.4)); }
+.macro-ring-val { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-size: 22px; fill: var(--bright); }
+.macro-ring-unit { font-family: 'Space Grotesk', sans-serif; font-size: 9px; fill: var(--muted); }
+.mr-label { font-family: 'Space Grotesk', sans-serif; font-size: 10px; letter-spacing: 1.5px; color: var(--muted); text-transform: uppercase; }
+
+/* ── SVG EMPTY STATES ── */
+.empty-state { text-align: center; padding: 48px 20px !important; }
+.empty-svg { width: 120px; height: 120px; margin: 0 auto 16px; opacity: 0.5; }
+.empty-svg .es-line { stroke: var(--acid); stroke-width: 1.5; fill: none; opacity: 0.3; }
+.empty-svg .es-circle { fill: none; stroke: rgba(255,255,255,0.1); stroke-width: 1; }
+.empty-svg .es-dot { fill: var(--acid); opacity: 0.5; }
+.empty-svg .es-pulse { fill: var(--acid); opacity: 0; animation: esPulse 2s ease-in-out infinite; }
+@keyframes esPulse { 0%,100% { opacity: 0; r: 3; } 50% { opacity: 0.4; r: 8; } }
+.empty-txt { font-size: 13px !important; letter-spacing: 3px !important; color: rgba(255,255,255,0.4) !important; }
+.empty-hint { font-size: 12px !important; color: rgba(255,255,255,0.25) !important; line-height: 1.6 !important; max-width: 300px; margin: 8px auto 0 !important; }
+
+/* ── GLOSSARY CARD ICONS ── */
+.gloss-icon {
+  width: 32px; height: 32px; margin: 0 auto 10px;
+  opacity: 0.4; transition: opacity .3s;
+}
+@media (hover: hover) and (pointer: fine) {
+  .gloss-card:hover .gloss-icon { opacity: 0.7; }
+}
+.gloss-icon path, .gloss-icon line, .gloss-icon circle, .gloss-icon rect, .gloss-icon polyline {
+  stroke: var(--acid); fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+}
+.gloss-icon .gi-fill { fill: var(--acid); stroke: none; opacity: 0.15; }
+
+/* ── SECTION HEADER GRADIENT LINES ── */
+.sec-tag {
+  position: relative;
+  display: inline-block;
+}
+.sec-tag::after {
+  content: '';
+  position: absolute; bottom: -4px; left: 0;
+  width: 100%; height: 1px;
+  background: linear-gradient(90deg, var(--acid), rgba(255,45,120,0.5), transparent);
+  opacity: 0.3;
+}
+.sec-h {
+  background: linear-gradient(135deg, #fff 30%, var(--acid)) !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  background-clip: text !important;
+}
+
+/* ── MILESTONE CARD GLOW ── */
+.ms-card {
+  position: relative !important;
+  overflow: hidden !important;
+}
+.ms-card::before {
+  content: '' !important;
+  position: absolute !important; inset: 0 !important;
+  border-radius: inherit !important;
+  padding: 1px !important;
+  background: linear-gradient(135deg, rgba(29,172,214,0.15), transparent, rgba(255,45,120,0.1)) !important;
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0) !important;
+  -webkit-mask-composite: xor !important;
+  mask-composite: exclude !important;
+  opacity: 0 !important;
+  transition: opacity .4s !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ms-card:hover::before { opacity: 1 !important; }
+}
+.ms-card.target {
+  border-color: rgba(29,172,214,0.2) !important;
+  box-shadow: 0 0 40px rgba(29,172,214,0.1), 0 0 80px rgba(29,172,214,0.04) !important;
+}
+.ms-card.target::before { opacity: 1 !important; }
+
+/* ── SUPPLEMENT CARD ICONS ── */
+.supp-icon {
+  width: 36px; height: 36px; margin-bottom: 8px; opacity: 0.5;
+}
+.supp-icon path, .supp-icon circle, .supp-icon rect, .supp-icon line {
+  stroke: var(--acid); fill: none; stroke-width: 1.5; stroke-linecap: round;
+}
+.supp-icon .si-fill { fill: rgba(29,172,214,0.1); stroke: none; }
 
 /* ── PREMIUM TOOLTIP ── */
 [data-tooltip] {
@@ -3616,7 +3729,7 @@ html.forge-still #snowCanvas, html.forge-still .hero-canvas { visibility: hidden
   .phase-card.active-phase, .phase-card.active-phase::before, .phase-card.active-phase::after,
   .today-banner, .today-banner::before, .today-banner::after,
   .divider, .divider::before, .divider::after, .empty-icon, .ft-logo, .ai-fab-pulse,
-  .streak-badge, .streak-badge .streak-flame { animation: none !important; }
+  .streak-badge, .streak-badge .streak-flame, .es-pulse { animation: none !important; }
   .gradient-mesh .gm-blob { animation: none !important; opacity: 1; will-change: auto; }
   .aurora-band { will-change: auto; }
 }
@@ -4838,10 +4951,10 @@ html.forge-still #snowCanvas, html.forge-still .hero-canvas { visibility: hidden
   <div class="reveal" style="margin-top:60px;">
     <div class="m-tag">// Supplement stack</div>
     <div class="supp-grid">
-      <div class="supp-card supp-must"><div class="supp-tag">MUST HAVE</div><div class="supp-name">MB Gold Whey</div><div class="supp-dose">2 scoops · post-workout (in Meal 1)</div><div class="supp-desc">50g protein. Already counted in the fibre bowl meal.</div></div>
-      <div class="supp-card supp-must"><div class="supp-tag">MUST HAVE</div><div class="supp-name">Creatine Monohydrate</div><div class="supp-dose">5g/day · post-workout</div><div class="supp-desc">Strength, volume, lean mass retention. Most studied supplement ever.</div></div>
-      <div class="supp-card supp-must"><div class="supp-tag">MUST HAVE</div><div class="supp-name">Vitamin D3</div><div class="supp-dose">60,000 IU · once weekly</div><div class="supp-desc">Same day each week, with a meal that has fat. Recheck levels every 3-6 months.</div></div>
-      <div class="supp-card supp-rec"><div class="supp-tag">DAILY</div><div class="supp-name">Omega-3 (Fish Oil)</div><div class="supp-dose">Daily · after Meal 1</div><div class="supp-desc">Anti-inflammatory, joint health, heart.</div></div>
+      <div class="supp-card supp-must"><svg class="supp-icon" viewBox="0 0 36 36"><rect x="10" y="6" width="16" height="24" rx="4"/><path d="M14 14h8M14 18h8"/><circle cx="18" cy="10" r="2" class="si-fill"/></svg><div class="supp-tag">MUST HAVE</div><div class="supp-name">MB Gold Whey</div><div class="supp-dose">2 scoops · post-workout (in Meal 1)</div><div class="supp-desc">50g protein. Already counted in the fibre bowl meal.</div></div>
+      <div class="supp-card supp-must"><svg class="supp-icon" viewBox="0 0 36 36"><circle cx="18" cy="18" r="8"/><circle cx="18" cy="18" r="4" style="stroke-dasharray:3 2"/><circle cx="18" cy="18" r="1.5" class="si-fill" style="fill:var(--acid);opacity:0.4"/><path d="M18 6v4M18 26v4M6 18h4M26 18h4"/></svg><div class="supp-tag">MUST HAVE</div><div class="supp-name">Creatine Monohydrate</div><div class="supp-dose">5g/day · post-workout</div><div class="supp-desc">Strength, volume, lean mass retention. Most studied supplement ever.</div></div>
+      <div class="supp-card supp-must"><svg class="supp-icon" viewBox="0 0 36 36"><circle cx="18" cy="14" r="8"/><path d="M14 22l-2 10M22 22l2 10"/><path d="M12 10l6-4l6 4" style="stroke-width:1.5"/><circle cx="18" cy="14" r="3" class="si-fill"/></svg><div class="supp-tag">MUST HAVE</div><div class="supp-name">Vitamin D3</div><div class="supp-dose">60,000 IU · once weekly</div><div class="supp-desc">Same day each week, with a meal that has fat. Recheck levels every 3-6 months.</div></div>
+      <div class="supp-card supp-rec"><svg class="supp-icon" viewBox="0 0 36 36"><ellipse cx="18" cy="18" rx="12" ry="6"/><path d="M8 14Q12 8 18 10Q24 12 28 8" style="opacity:0.4"/><path d="M12 20Q16 26 24 18" style="stroke-width:1.5"/><circle cx="14" cy="16" r="1.5" class="si-fill"/></svg><div class="supp-tag">DAILY</div><div class="supp-name">Omega-3 (Fish Oil)</div><div class="supp-dose">Daily · after Meal 1</div><div class="supp-desc">Anti-inflammatory, joint health, heart.</div></div>
     </div>
   </div>
   <div class="reveal" style="margin-top:60px;">
@@ -4928,7 +5041,7 @@ html.forge-still #snowCanvas, html.forge-still .hero-canvas { visibility: hidden
       </div>
       <div class="log-wrap">
         <table class="log-table"><thead><tr><th>Date</th><th>Weight</th><th>Waist</th><th>Fat%</th><th>Muscle</th><th>Water%</th><th></th></tr></thead><tbody id="bodyLogBody"></tbody></table>
-        <div id="bodyEmpty" class="empty-state"><div class="empty-icon">&#9678;</div><div class="empty-txt">NO LOGS YET</div><div class="empty-hint">Log your starting weight + waist to begin tracking. Enter data from your Dr. Trust 360 scale.</div></div>
+        <div id="bodyEmpty" class="empty-state"><svg class="empty-svg" viewBox="0 0 120 120"><circle class="es-circle" cx="60" cy="60" r="45"/><circle class="es-circle" cx="60" cy="60" r="30"/><path class="es-line" d="M60 15 L60 30 M60 90 L60 105 M15 60 L30 60 M90 60 L105 60"/><circle class="es-dot" cx="60" cy="30" r="3"/><circle class="es-dot" cx="85" cy="45" r="2"/><circle class="es-dot" cx="75" cy="70" r="2.5"/><circle class="es-pulse" cx="60" cy="60" r="3"/><path class="es-line" d="M35 75 Q45 55 55 60 Q65 65 75 40 Q85 50 95 35" style="opacity:0.5;stroke-width:2"/></svg><div class="empty-txt">NO LOGS YET</div><div class="empty-hint">Log your starting weight + waist to begin tracking. Enter data from your Dr. Trust 360 scale.</div></div>
       </div>
     </div>
 
@@ -4950,7 +5063,7 @@ html.forge-still #snowCanvas, html.forge-still .hero-canvas { visibility: hidden
       </div>
       <div class="log-wrap">
         <table class="log-table"><thead><tr><th>Date</th><th>Session</th><th>Exercise</th><th>Weight</th><th>Sets</th><th>Reps</th><th></th></tr></thead><tbody id="workoutLogBody"></tbody></table>
-        <div id="workoutEmpty" class="empty-state"><div class="empty-icon">&#9678;</div><div class="empty-txt">NO WORKOUT LOGS YET</div><div class="empty-hint">Tap any LOG button on a session above to pre-fill.</div></div>
+        <div id="workoutEmpty" class="empty-state"><svg class="empty-svg" viewBox="0 0 120 120"><rect class="es-circle" x="20" y="50" width="80" height="20" rx="10"/><rect class="es-circle" x="10" y="40" width="15" height="40" rx="4"/><rect class="es-circle" x="95" y="40" width="15" height="40" rx="4"/><circle class="es-dot" cx="40" cy="60" r="2"/><circle class="es-dot" cx="60" cy="60" r="2"/><circle class="es-dot" cx="80" cy="60" r="2"/><circle class="es-pulse" cx="60" cy="35" r="3"/><path class="es-line" d="M45 30 L60 20 L75 30" style="opacity:0.4"/></svg><div class="empty-txt">NO WORKOUT LOGS YET</div><div class="empty-hint">Tap any LOG button on a session above to pre-fill.</div></div>
       </div>
     </div>
 
@@ -4958,7 +5071,7 @@ html.forge-still #snowCanvas, html.forge-still .hero-canvas { visibility: hidden
     <div class="tab-panel" id="tab-pr">
       <div style="margin-bottom:16px;font-size:11px;color:var(--dim);line-height:1.8;">Personal records are auto-detected from your workout log. Every time you hit a new top weight for an exercise it appears here.</div>
       <table class="pr-table"><thead><tr><th>Exercise</th><th>Best Weight</th><th>Best Reps</th><th>Date</th></tr></thead><tbody id="prBody"></tbody></table>
-      <div id="prEmpty" class="empty-state"><div class="empty-icon">&#9678;</div><div class="empty-txt">LOG WORKOUTS TO SEE PRs</div></div>
+      <div id="prEmpty" class="empty-state"><svg class="empty-svg" viewBox="0 0 120 120"><polygon class="es-line" points="60,15 75,45 110,50 85,75 90,110 60,95 30,110 35,75 10,50 45,45" style="opacity:0.3;stroke-width:1.5"/><circle class="es-dot" cx="60" cy="15" r="3"/><circle class="es-pulse" cx="60" cy="55" r="3"/><path class="es-line" d="M50 55 L57 65 L75 45" style="opacity:0.5;stroke-width:2.5"/></svg><div class="empty-txt">LOG WORKOUTS TO SEE PRs</div></div>
     </div>
 
     <!-- HEATMAP -->
@@ -5040,7 +5153,7 @@ html.forge-still #snowCanvas, html.forge-still .hero-canvas { visibility: hidden
       <button class="rtab" data-report="month">THIS MONTH</button>
       <button class="rtab" data-report="all">ALL TIME</button>
     </div>
-    <div class="report-body" id="reportBody"><div class="no-data">LOG DATA TO GENERATE YOUR REPORT</div></div>
+    <div class="report-body" id="reportBody"><div class="no-data"><svg class="empty-svg" viewBox="0 0 120 120" style="display:block;margin:0 auto 12px"><rect class="es-circle" x="15" y="25" width="90" height="70" rx="6"/><path class="es-line" d="M30 55 L45 45 L60 65 L75 40 L90 50" style="opacity:0.5;stroke-width:2"/><circle class="es-dot" cx="30" cy="55" r="2.5"/><circle class="es-dot" cx="45" cy="45" r="2.5"/><circle class="es-dot" cx="60" cy="65" r="2.5"/><circle class="es-dot" cx="75" cy="40" r="2.5"/><circle class="es-dot" cx="90" cy="50" r="2.5"/><circle class="es-pulse" cx="60" cy="52" r="3"/></svg>LOG DATA TO GENERATE YOUR REPORT</div></div>
     <div style="margin-top:40px;" class="reveal">
       <h3 style="font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700;color:var(--acid);letter-spacing:2px;text-transform:uppercase;margin-bottom:16px;">TRAINING ACTIVITY</h3>
       <div class="training-heatmap" id="trainingHeatmap"></div>
@@ -6391,13 +6504,28 @@ function initRoadmap() {
 function initNutrition() {
   function renderPhase(phase) {
     const data = NUTRITION[phase];
-    // Macro cards
-    $('#macroGrid').innerHTML = `
-      <div class="macro-card"><div class="mc-val">${data.cal.toLocaleString()}<span class="mc-unit">kcal</span></div><div class="mc-lbl">CALORIES</div></div>
-      <div class="macro-card"><div class="mc-val">${data.protein}<span class="mc-unit">g</span></div><div class="mc-lbl">PROTEIN</div></div>
-      <div class="macro-card"><div class="mc-val">${data.fat}<span class="mc-unit">g</span></div><div class="mc-lbl">FAT</div></div>
-      <div class="macro-card"><div class="mc-val">${data.carbs}<span class="mc-unit">g</span></div><div class="mc-lbl">CARBS</div></div>
-    `;
+    // Macro ring charts
+    var maxCal = 3200, maxP = 250, maxF = 120, maxC = 350;
+    var ringR = 38, ringC = 2 * Math.PI * ringR;
+    function macroRing(val, max, type, label, unit) {
+      var pct = Math.min(val / max, 1);
+      var offset = ringC * (1 - pct);
+      return '<div class="macro-ring-card" data-macro="' + type + '">' +
+        '<svg class="macro-ring-svg" viewBox="0 0 100 100">' +
+        '<circle class="macro-ring-bg" cx="50" cy="50" r="' + ringR + '"/>' +
+        '<circle class="macro-ring-fill" data-type="' + type + '" cx="50" cy="50" r="' + ringR + '" ' +
+        'stroke-dasharray="' + ringC + '" stroke-dashoffset="' + offset + '" ' +
+        'transform="rotate(-90 50 50)"/>' +
+        '<text class="macro-ring-val mc-val" x="50" y="47" text-anchor="middle" dominant-baseline="middle">' + val.toLocaleString() + '</text>' +
+        '<text class="macro-ring-unit" x="50" y="62" text-anchor="middle">' + unit + '</text>' +
+        '</svg>' +
+        '<div class="mr-label">' + label + '</div></div>';
+    }
+    $('#macroGrid').innerHTML =
+      macroRing(data.cal, maxCal, 'cal', 'CALORIES', 'kcal') +
+      macroRing(data.protein, maxP, 'protein', 'PROTEIN', 'grams') +
+      macroRing(data.fat, maxF, 'fat', 'FAT', 'grams') +
+      macroRing(data.carbs, maxC, 'carbs', 'CARBS', 'grams');
     // Meal plan label
     $('#mealPlanLabel').textContent = '// ' + data.label + ' · Daily template';
     // Meals
@@ -6433,12 +6561,25 @@ function initNutrition() {
    GLOSSARY
    ══════════════════════════════════════ */
 
+var GLOSS_ICONS = {
+  'Superset': '<svg class="gloss-icon" viewBox="0 0 32 32"><path d="M6 16h8M18 16h8"/><circle cx="14" cy="16" r="3"/><circle cx="18" cy="16" r="3"/></svg>',
+  'Drop Set': '<svg class="gloss-icon" viewBox="0 0 32 32"><path d="M10 8v16M22 8v16"/><path d="M10 12h12M10 20h12"/><path d="M16 14l-3 4h6l-3 4" style="stroke-width:2"/></svg>',
+  'Myo-Reps': '<svg class="gloss-icon" viewBox="0 0 32 32"><circle cx="16" cy="16" r="10"/><path d="M11 16h3M15 16h2M18 16h3" style="stroke-width:2.5"/><circle class="gi-fill" cx="16" cy="16" r="4"/></svg>',
+  'RPE': '<svg class="gloss-icon" viewBox="0 0 32 32"><rect x="6" y="20" width="4" height="6" rx="1"/><rect x="12" y="14" width="4" height="12" rx="1"/><rect x="18" y="8" width="4" height="18" rx="1"/><rect x="24" y="4" width="4" height="22" rx="1"/></svg>',
+  'Progressive Overload': '<svg class="gloss-icon" viewBox="0 0 32 32"><path d="M6 26L16 6L26 26" style="stroke-width:2"/><path d="M11 18h10"/><circle class="gi-fill" cx="16" cy="12" r="3"/></svg>',
+  'Time Under Tension': '<svg class="gloss-icon" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11"/><path d="M16 8v8l5 5" style="stroke-width:2"/><circle class="gi-fill" cx="16" cy="16" r="2"/></svg>',
+  'LISS Cardio': '<svg class="gloss-icon" viewBox="0 0 32 32"><path d="M4 20Q8 10 12 18Q16 26 20 14Q24 6 28 16" style="stroke-width:2"/><path d="M4 24h24" style="opacity:0.3"/></svg>',
+  'Deload': '<svg class="gloss-icon" viewBox="0 0 32 32"><path d="M8 12h16M8 20h16"/><rect x="12" y="8" width="8" height="6" rx="2" style="opacity:0.3"/><rect x="14" y="17" width="4" height="6" rx="1" style="opacity:0.3"/></svg>',
+  'Mind-Muscle Connection': '<svg class="gloss-icon" viewBox="0 0 32 32"><ellipse cx="16" cy="13" rx="8" ry="6"/><path d="M8 13Q10 22 16 22Q22 22 24 13" style="stroke-dasharray:2 2"/><path d="M12 11v4M16 10v5M20 11v4" style="stroke-width:1.5;opacity:0.5"/><circle class="gi-fill" cx="16" cy="13" r="2"/></svg>',
+  'Refeed Day': '<svg class="gloss-icon" viewBox="0 0 32 32"><path d="M16 6v20M10 10l6-4l6 4" style="stroke-width:2"/><rect x="10" y="22" width="12" height="4" rx="2" class="gi-fill"/><circle cx="16" cy="16" r="3" style="stroke-width:1.5"/></svg>'
+};
 function initGlossary() {
   const grid = $('#glossaryGrid');
   grid.innerHTML = GLOSSARY.map(g => `
     <div class="gloss-card">
       <div class="gloss-inner">
         <div class="gloss-front">
+          ${GLOSS_ICONS[g.term] || ''}
           <div class="gloss-term">${g.term}</div>
           <div class="gloss-hint">${g.hint}</div>
         </div>
@@ -7483,7 +7624,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // fire if the user jumps via nav links. This catches stragglers.
   function unstickGSAP() {
     if (typeof gsap === 'undefined') return;
-    var selectors = '.phase-card, .ms-card, .train-card, .supp-card, .sec-h, .sec-sub, .sec-tag, .macro-card, .meal-card, .rules-col';
+    var selectors = '.phase-card, .ms-card, .train-card, .supp-card, .sec-h, .sec-sub, .sec-tag, .macro-card, .macro-ring-card, .meal-card, .rules-col';
     var stuck = Array.from(document.querySelectorAll(selectors)).filter(function(el) {
       return el.offsetHeight > 0 && getComputedStyle(el).opacity < 0.1;
     });
@@ -7939,7 +8080,7 @@ function initForgeEffects() {
 
   // ── 14. MAGNETIC CARD SPOTLIGHT ──
   if (!isMobile) {
-    document.querySelectorAll('.day-card, .phase-card, .train-card, .macro-card, .meal-card, .sb, .tool-card, .supp-card, .ms-card').forEach(card => {
+    document.querySelectorAll('.day-card, .phase-card, .train-card, .macro-card, .macro-ring-card, .meal-card, .sb, .tool-card, .supp-card, .ms-card').forEach(card => {
       card.addEventListener('mousemove', e => {
         const rect = card.getBoundingClientRect();
         const x = ((e.clientX - rect.left) / rect.width * 100).toFixed(1);
@@ -7955,7 +8096,7 @@ function initForgeEffects() {
     const gridConfigs = [
       { parent: '.week-grid', child: '.day-card' },
       { parent: '.phase-grid', child: '.phase-card' },
-      { parent: '.macro-grid', child: '.macro-card' },
+      { parent: '.macro-grid', child: '.macro-ring-card, .macro-card' },
       { parent: '.meal-timeline', child: '.meal-card' },
       { parent: '.milestone-grid', child: '.ms-card' },
       { parent: '.supp-grid', child: '.supp-card' },
