@@ -8828,14 +8828,12 @@ function initForgeEffects() {
 
   console.log('%c⚡ FORGE ULTRA-PREMIUM ENGINE v6.0', 'color:#1dacd6;font-weight:bold;font-size:16px;background:linear-gradient(135deg,#0a0a0b,#141416);padding:6px 16px;border-radius:6px;border:1px solid rgba(29,172,214,0.3);');
 }
-})();
-</script>
-<script>
+
 // ── AI COACH CHAT WIDGET ──
 (function() {
   const fab = document.getElementById('aiFab');
   const chat = document.getElementById('aiChat');
-  const body = document.getElementById('aiChatBody');
+  const aiBody = document.getElementById('aiChatBody');
   const input = document.getElementById('aiInput');
   const sendBtn = document.getElementById('aiSend');
   const typing = document.getElementById('aiTyping');
@@ -8860,8 +8858,8 @@ function initForgeEffects() {
     const div = document.createElement('div');
     div.className = 'ai-msg ' + role;
     div.innerHTML = formatMsg(text);
-    body.appendChild(div);
-    body.scrollTop = body.scrollHeight;
+    aiBody.appendChild(div);
+    aiBody.scrollTop = aiBody.scrollHeight;
   }
 
   function formatMsg(text) {
@@ -8881,7 +8879,7 @@ function initForgeEffects() {
     messages.push({ role: 'user', content: text });
 
     typing.classList.add('show');
-    body.scrollTop = body.scrollHeight;
+    aiBody.scrollTop = aiBody.scrollHeight;
 
     try {
       const latestCfg = getForgeConfig();
@@ -8927,6 +8925,8 @@ function initForgeEffects() {
   document.querySelectorAll('.ai-sug').forEach(btn => {
     btn.addEventListener('click', () => send(btn.dataset.q));
   });
+})();
+
 })();
 </script>
 <script>
