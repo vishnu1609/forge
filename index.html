@@ -717,6 +717,61 @@ select.fi { cursor: pointer; }
 .wt-bar-fill { height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--acid), var(--teal)); width: 0; transition: width 1.5s ease; }
 .wt-note { font-size: 11px; color: var(--muted); }
 
+/* ── GRAPHIC #1: DAY CARD ICONS ── */
+.dc-icon { width: 28px; height: 28px; margin: 0 auto 2px; opacity: 0.6; }
+.dc-icon path, .dc-icon circle, .dc-icon rect, .dc-icon line, .dc-icon ellipse, .dc-icon polygon {
+  fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+}
+.dc-icon .icon-fill { fill: currentColor; stroke: none; opacity: 0.15; }
+.day-card.today .dc-icon { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .day-card.clickable:hover .dc-icon { opacity: 1; }
+}
+
+/* ── GRAPHIC #2: REST DAY ILLUSTRATION ── */
+.rest-illust { width: 48px; height: 48px; margin: 4px auto 0; opacity: 0.4; }
+.rest-illust path, .rest-illust circle { fill: none; stroke: var(--muted); stroke-width: 1; }
+.rest-illust .moon-fill { fill: var(--muted); opacity: 0.1; stroke: none; }
+
+/* ── GRAPHIC #3: WEEKLY SPLIT RING ── */
+.split-ring-wrap { display: flex; justify-content: center; margin: 40px auto 0; max-width: 320px; }
+.split-ring-svg { width: 100%; height: auto; }
+.split-ring-svg text { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; }
+.split-ring-seg { fill: none; stroke-width: 14; stroke-linecap: butt; opacity: 0.8; transition: opacity .3s, stroke-width .3s; cursor: default; }
+.split-ring-seg.active-seg { opacity: 1; stroke-width: 18; }
+@media (hover: hover) and (pointer: fine) {
+  .split-ring-seg:hover { opacity: 1; stroke-width: 18; }
+}
+
+/* ── GRAPHIC #4: RULES ICONS ── */
+.rules-do li::marker { content: ''; }
+.rules-dont li::marker { content: ''; }
+.rule-icon { display: inline-block; width: 16px; height: 16px; vertical-align: middle; margin-right: 8px; flex-shrink: 0; }
+.rule-icon path, .rule-icon circle { stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+.rules-do .rule-icon path { stroke: var(--acid); }
+.rules-dont .rule-icon path, .rules-dont .rule-icon line { stroke: var(--red); }
+.rules-do li, .rules-dont li { display: flex; align-items: flex-start; }
+
+/* ── GRAPHIC #5: WAIST ARC CHART ── */
+.waist-arc-wrap { margin: 24px auto 32px; max-width: 500px; }
+.waist-arc-svg { width: 100%; height: auto; }
+.waist-arc-svg text { font-family: 'Barlow Condensed', sans-serif; }
+.waist-dot { fill: var(--acid); transition: r .3s, opacity .3s; }
+.waist-dot:hover { r: 6; }
+.waist-line { fill: none; stroke: var(--acid); stroke-width: 2; opacity: 0.6; }
+.waist-area { fill: url(#waistGrad); opacity: 0.15; }
+.waist-goal-line { stroke: var(--green); stroke-width: 1; stroke-dasharray: 6 4; opacity: 0.5; }
+
+/* ── GRAPHIC #6: ROADMAP PHASE TIMELINE BAR ── */
+.roadmap-timeline { margin: 0 0 28px; padding: 0; }
+.rt-bar { display: flex; height: 40px; border-radius: 10px; overflow: hidden; gap: 2px; }
+.rt-seg { position: relative; display: flex; align-items: center; justify-content: center; transition: flex .5s ease, opacity .3s, filter .3s; opacity: 0.5; cursor: default; min-width: 0; }
+.rt-seg.rt-active { opacity: 1; filter: brightness(1.2); box-shadow: inset 0 0 20px rgba(255,255,255,0.15); }
+.rt-seg-label { font-family: 'Barlow Condensed', sans-serif; font-size: 9px; letter-spacing: 1px; color: rgba(0,0,0,0.7); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+.rt-weeks { display: flex; justify-content: space-between; margin-top: 6px; font-family: 'Barlow Condensed', sans-serif; font-size: 9px; color: var(--muted); letter-spacing: 1px; }
+.rt-marker { position: absolute; top: -6px; width: 2px; height: calc(100% + 12px); background: var(--bright); z-index: 2; }
+@media (max-width: 480px) { .rt-seg-label { font-size: 7px; } }
+
 /* ── QUOTE BLOCK ── */
 .quote-block { padding: 80px 64px; max-width: 900px; margin: 0 auto; text-align: center; }
 @media (max-width: 768px) { .quote-block { padding: 60px 20px; } }
@@ -1273,6 +1328,7 @@ select.fi { cursor: pointer; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/vanilla-tilt/1.8.1/vanilla-tilt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
 <!-- Supabase JS removed — using Flask Python backend -->
 <style>
 /* ═══════════════════════════════════════════════
@@ -3967,13 +4023,34 @@ html.forge-still #snowCanvas, html.forge-still .hero-canvas { visibility: hidden
     <div class="sec-sub">Click any training day to jump to that session's full exercise breakdown. Today is highlighted automatically. Every session ends with 15-20 min incline walk.</div>
   </div>
   <div class="week-grid">
-    <button class="day-card clickable reveal" data-day="1" data-session="lower"><span class="dc-day">MONDAY</span><span class="dc-type lower-c">LOWER (HEAVY)</span><span class="dc-name">Squat + RDL + Calves + Core + Grip</span><span class="dc-bar lower-b"></span><span class="dc-time">~65 min · 11 exercises</span></button>
-    <button class="day-card clickable reveal" data-day="2" data-session="push"><span class="dc-day">TUESDAY</span><span class="dc-type push-c">PUSH</span><span class="dc-name">Bench + OHP + Chest + Triceps + Neck</span><span class="dc-bar push-b"></span><span class="dc-time">~70 min · 12 exercises</span></button>
-    <button class="day-card clickable reveal" data-day="3" data-session="pull"><span class="dc-day">WEDNESDAY</span><span class="dc-type pull-c">PULL</span><span class="dc-name">Rows + Chin-Ups + Biceps + Traps + Core</span><span class="dc-bar pull-b"></span><span class="dc-time">~65 min · 12 exercises</span></button>
-    <div class="day-card rest-day reveal" data-day="4"><span class="dc-day">THURSDAY</span><span class="dc-type rest-c">REST</span><span class="dc-name">Mid-Week Recovery + Mobility</span><span class="dc-bar rest-b"></span><span class="dc-time">20 min mobility flow</span></div>
-    <button class="day-card clickable reveal" data-day="5" data-session="legs"><span class="dc-day">FRIDAY</span><span class="dc-type lower-c">LOWER (LIGHT)</span><span class="dc-name">BSS + SL-RDL + Hip Thrust + Calves + Core</span><span class="dc-bar lower-b"></span><span class="dc-time">~60 min · 12 exercises</span></button>
-    <button class="day-card clickable reveal" data-day="6" data-session="boxing"><span class="dc-day">SATURDAY</span><span class="dc-type" style="color:var(--red)">BOXING</span><span class="dc-name">Conditioning + Cardio (Cult)</span><span class="dc-bar" style="background:var(--red);"></span><span class="dc-time">~45-60 min · class</span></button>
-    <div class="day-card rest-day reveal" data-day="0"><span class="dc-day">SUNDAY</span><span class="dc-type rest-c">REST</span><span class="dc-name">Full Recovery</span><span class="dc-bar rest-b"></span><span class="dc-time">Sleep 8+ hrs · meal prep</span></div>
+    <button class="day-card clickable reveal" data-day="1" data-session="lower"><svg class="dc-icon lower-c" viewBox="0 0 28 28"><circle cx="5" cy="14" r="4"/><circle cx="23" cy="14" r="4"/><line x1="9" y1="14" x2="19" y2="14" stroke-width="2.5"/><circle class="icon-fill" cx="5" cy="14" r="4"/><circle class="icon-fill" cx="23" cy="14" r="4"/></svg><span class="dc-day">MONDAY</span><span class="dc-type lower-c">LOWER (HEAVY)</span><span class="dc-name">Squat + RDL + Calves + Core + Grip</span><span class="dc-bar lower-b"></span><span class="dc-time">~65 min · 11 exercises</span></button>
+    <button class="day-card clickable reveal" data-day="2" data-session="push"><svg class="dc-icon push-c" viewBox="0 0 28 28"><rect x="4" y="10" width="8" height="8" rx="1.5"/><rect x="16" y="10" width="8" height="8" rx="1.5"/><line x1="12" y1="14" x2="16" y2="14" stroke-width="2"/><rect class="icon-fill" x="4" y="10" width="8" height="8" rx="1.5"/><rect class="icon-fill" x="16" y="10" width="8" height="8" rx="1.5"/></svg><span class="dc-day">TUESDAY</span><span class="dc-type push-c">PUSH</span><span class="dc-name">Bench + OHP + Chest + Triceps + Neck</span><span class="dc-bar push-b"></span><span class="dc-time">~70 min · 12 exercises</span></button>
+    <button class="day-card clickable reveal" data-day="3" data-session="pull"><svg class="dc-icon pull-c" viewBox="0 0 28 28"><line x1="6" y1="6" x2="22" y2="6" stroke-width="2.5"/><line x1="6" y1="6" x2="6" y2="10"/><line x1="22" y1="6" x2="22" y2="10"/><path d="M10 12 L10 6 M10 12 L14 20 M18 12 L18 6 M18 12 L14 20" stroke-width="1.5"/></svg><span class="dc-day">WEDNESDAY</span><span class="dc-type pull-c">PULL</span><span class="dc-name">Rows + Chin-Ups + Biceps + Traps + Core</span><span class="dc-bar pull-b"></span><span class="dc-time">~65 min · 12 exercises</span></button>
+    <div class="day-card rest-day reveal" data-day="4"><svg class="dc-icon rest-c" viewBox="0 0 28 28"><path d="M14 6 C8 6 4 10 4 16 C4 20 8 24 14 24 C10 22 8 18 10 14 C12 10 14 8 14 6Z"/><circle cx="20" cy="8" r="1" class="icon-fill" style="opacity:0.5"/><circle cx="22" cy="12" r="0.7" class="icon-fill" style="opacity:0.3"/><circle cx="18" cy="11" r="0.5" class="icon-fill" style="opacity:0.4"/></svg><span class="dc-day">THURSDAY</span><span class="dc-type rest-c">REST</span><span class="dc-name">Mid-Week Recovery + Mobility</span><span class="dc-bar rest-b"></span><span class="dc-time">20 min mobility flow</span><svg class="rest-illust" viewBox="0 0 48 48"><path class="moon-fill" d="M24 8 C16 8 10 14 10 22 C10 30 16 38 24 38 C18 36 14 30 16 22 C18 14 22 10 24 8Z"/><path d="M24 8 C16 8 10 14 10 22 C10 30 16 38 24 38 C18 36 14 30 16 22 C18 14 22 10 24 8Z"/><circle cx="32" cy="12" r="1" style="fill:var(--muted);opacity:0.5"/><circle cx="36" cy="18" r="0.7" style="fill:var(--muted);opacity:0.3"/><circle cx="30" cy="17" r="0.5" style="fill:var(--muted);opacity:0.4"/><circle cx="38" cy="10" r="0.6" style="fill:var(--muted);opacity:0.25"/><circle cx="34" cy="24" r="0.8" style="fill:var(--muted);opacity:0.2"/></svg></div>
+    <button class="day-card clickable reveal" data-day="5" data-session="legs"><svg class="dc-icon lower-c" viewBox="0 0 28 28"><circle cx="5" cy="14" r="4"/><circle cx="23" cy="14" r="4"/><line x1="9" y1="14" x2="19" y2="14" stroke-width="2.5"/><circle class="icon-fill" cx="5" cy="14" r="4"/><circle class="icon-fill" cx="23" cy="14" r="4"/></svg><span class="dc-day">FRIDAY</span><span class="dc-type lower-c">LOWER (LIGHT)</span><span class="dc-name">BSS + SL-RDL + Hip Thrust + Calves + Core</span><span class="dc-bar lower-b"></span><span class="dc-time">~60 min · 12 exercises</span></button>
+    <button class="day-card clickable reveal" data-day="6" data-session="boxing"><svg class="dc-icon" style="color:var(--red)" viewBox="0 0 28 28"><path d="M8 10 C8 6 12 4 14 4 C16 4 20 6 20 10 L20 16 C20 20 16 22 14 22 C12 22 8 20 8 16Z"/><path d="M11 12 L17 12 M11 15 L17 15" stroke-width="1"/><circle class="icon-fill" cx="14" cy="13" r="8" style="opacity:0.1"/></svg><span class="dc-day">SATURDAY</span><span class="dc-type" style="color:var(--red)">BOXING</span><span class="dc-name">Conditioning + Cardio (Cult)</span><span class="dc-bar" style="background:var(--red);"></span><span class="dc-time">~45-60 min · class</span></button>
+    <div class="day-card rest-day reveal" data-day="0"><svg class="dc-icon rest-c" viewBox="0 0 28 28"><path d="M14 6 C8 6 4 10 4 16 C4 20 8 24 14 24 C10 22 8 18 10 14 C12 10 14 8 14 6Z"/><circle cx="20" cy="8" r="1" class="icon-fill" style="opacity:0.5"/><circle cx="22" cy="12" r="0.7" class="icon-fill" style="opacity:0.3"/><circle cx="18" cy="11" r="0.5" class="icon-fill" style="opacity:0.4"/></svg><span class="dc-day">SUNDAY</span><span class="dc-type rest-c">REST</span><span class="dc-name">Full Recovery</span><span class="dc-bar rest-b"></span><span class="dc-time">Sleep 8+ hrs · meal prep</span><svg class="rest-illust" viewBox="0 0 48 48"><path class="moon-fill" d="M24 8 C16 8 10 14 10 22 C10 30 16 38 24 38 C18 36 14 30 16 22 C18 14 22 10 24 8Z"/><path d="M24 8 C16 8 10 14 10 22 C10 30 16 38 24 38 C18 36 14 30 16 22 C18 14 22 10 24 8Z"/><circle cx="32" cy="12" r="1" style="fill:var(--muted);opacity:0.5"/><circle cx="36" cy="18" r="0.7" style="fill:var(--muted);opacity:0.3"/><circle cx="30" cy="17" r="0.5" style="fill:var(--muted);opacity:0.4"/><circle cx="38" cy="10" r="0.6" style="fill:var(--muted);opacity:0.25"/><circle cx="34" cy="24" r="0.8" style="fill:var(--muted);opacity:0.2"/></svg></div>
+  </div>
+  <div class="split-ring-wrap reveal">
+    <svg class="split-ring-svg" viewBox="0 0 200 200">
+      <defs>
+        <filter id="ringGlow"><feGaussianBlur stdDeviation="2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <circle cx="100" cy="100" r="70" fill="none" stroke="var(--border)" stroke-width="14" opacity="0.3"/>
+      <circle class="split-ring-seg" cx="100" cy="100" r="70" stroke="var(--purple)" stroke-dasharray="62.83 377" stroke-dashoffset="0" transform="rotate(-90 100 100)" data-day="Mon"/>
+      <circle class="split-ring-seg" cx="100" cy="100" r="70" stroke="var(--blue)" stroke-dasharray="62.83 377" stroke-dashoffset="-62.83" transform="rotate(-90 100 100)" data-day="Tue"/>
+      <circle class="split-ring-seg" cx="100" cy="100" r="70" stroke="#e4e4e7" stroke-dasharray="62.83 377" stroke-dashoffset="-125.66" transform="rotate(-90 100 100)" data-day="Wed"/>
+      <circle class="split-ring-seg" cx="100" cy="100" r="70" stroke="var(--muted)" stroke-dasharray="62.83 377" stroke-dashoffset="-188.5" transform="rotate(-90 100 100)" data-day="Thu" style="opacity:0.3"/>
+      <circle class="split-ring-seg" cx="100" cy="100" r="70" stroke="var(--purple)" stroke-dasharray="62.83 377" stroke-dashoffset="-251.33" transform="rotate(-90 100 100)" data-day="Fri"/>
+      <circle class="split-ring-seg" cx="100" cy="100" r="70" stroke="var(--red)" stroke-dasharray="62.83 377" stroke-dashoffset="-314.16" transform="rotate(-90 100 100)" data-day="Sat"/>
+      <circle class="split-ring-seg" cx="100" cy="100" r="70" stroke="var(--muted)" stroke-dasharray="62.83 377" stroke-dashoffset="-376.99" transform="rotate(-90 100 100)" data-day="Sun" style="opacity:0.3"/>
+      <text x="100" y="92" text-anchor="middle" fill="var(--bright)" font-size="22" font-weight="900">4+1+1</text>
+      <text x="100" y="108" text-anchor="middle" fill="var(--dim)" font-size="9" letter-spacing="1.5">SPLIT PATTERN</text>
+      <text x="100" y="120" text-anchor="middle" fill="var(--muted)" font-size="7" letter-spacing="1">5 TRAIN · 2 REST</text>
+      <g font-size="7" fill="var(--dim)" text-anchor="middle" letter-spacing="0.5">
+        <text x="100" y="18">MON</text><text x="167" y="43">TUE</text><text x="186" y="108">WED</text><text x="162" y="168">THU</text><text x="100" y="192">FRI</text><text x="38" y="168">SAT</text><text x="14" y="108">SUN</text>
+      </g>
+    </svg>
   </div>
   <div class="today-banner reveal" id="todayBanner" style="display:none;">
     <div class="tb-icon" id="tbIcon"></div>
@@ -4851,6 +4928,18 @@ html.forge-still #snowCanvas, html.forge-still .hero-canvas { visibility: hidden
           <div class="week-display"><span id="weekNum">1</span><span class="week-of">/ 32</span></div>
         </div>
       </div>
+      <div class="roadmap-timeline" id="roadmapTimeline">
+        <div class="rt-bar">
+          <div class="rt-seg" style="flex:4;background:linear-gradient(135deg,var(--red),var(--orange))" data-phase="1"><span class="rt-seg-label">CUT</span></div>
+          <div class="rt-seg" style="flex:4;background:linear-gradient(135deg,var(--orange),var(--yellow))" data-phase="2"><span class="rt-seg-label">HYPER</span></div>
+          <div class="rt-seg" style="flex:2;background:linear-gradient(135deg,var(--teal),var(--blue))" data-phase="3"><span class="rt-seg-label">BREAK</span></div>
+          <div class="rt-seg" style="flex:7;background:linear-gradient(135deg,var(--orange),var(--yellow))" data-phase="4"><span class="rt-seg-label">MOD CUT</span></div>
+          <div class="rt-seg" style="flex:7;background:linear-gradient(135deg,var(--yellow),var(--acid))" data-phase="5"><span class="rt-seg-label">SLOW CUT</span></div>
+          <div class="rt-seg" style="flex:4;background:linear-gradient(135deg,var(--acid),var(--teal))" data-phase="6"><span class="rt-seg-label">BULK</span></div>
+          <div class="rt-seg" style="flex:4;background:linear-gradient(135deg,var(--teal),var(--purple))" data-phase="7"><span class="rt-seg-label">RECOMP</span></div>
+        </div>
+        <div class="rt-weeks"><span>WK 1</span><span>WK 5</span><span>WK 9</span><span>WK 11</span><span>WK 18</span><span>WK 25</span><span>WK 29</span><span>WK 32</span></div>
+      </div>
       <div class="phase-grid" id="phaseGrid">
         <div class="phase-card" data-weeks="1-4">
           <div class="phase-tag tag-deficit">DEFICIT</div><div class="phase-num">01</div>
@@ -4962,34 +5051,34 @@ html.forge-still #snowCanvas, html.forge-still .hero-canvas { visibility: hidden
     <div class="m-tag">// Rules that matter</div>
     <div class="rules-grid">
       <div class="rules-col rules-do">
-        <div class="rules-head"><span class="rules-mark">+</span> DO</div>
+        <div class="rules-head"><svg class="rule-icon" viewBox="0 0 16 16"><path d="M3 8.5 L6.5 12 L13 4" stroke="var(--acid)" fill="none"/></svg> DO</div>
         <ul>
-          <li>Weigh chicken raw and measure oil with a spoon</li>
-          <li>Hit protein target every single day</li>
-          <li>Progressive overload even in a cut</li>
-          <li>Walk 8,000-10,000 steps daily</li>
-          <li>Weigh daily, track weekly average</li>
-          <li>Monthly progress photos</li>
-          <li>Sleep 7-9 hours non-negotiable</li>
-          <li>Hit 40g+ fibre daily (fibre bowl, jonna/ragi, munagakaya, jamakaya)</li>
-          <li>Drink 3.5-4L water daily (more on training days — also flushes uric acid)</li>
-          <li>Carb cycle: +30g carbs on training days, -30g on rest days</li>
-          <li>Stay patient - 32 weeks transforms physique completely</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M3 8.5 L6.5 12 L13 4"/></svg>Weigh chicken raw and measure oil with a spoon</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M3 8.5 L6.5 12 L13 4"/></svg>Hit protein target every single day</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M3 8.5 L6.5 12 L13 4"/></svg>Progressive overload even in a cut</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M3 8.5 L6.5 12 L13 4"/></svg>Walk 8,000-10,000 steps daily</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M3 8.5 L6.5 12 L13 4"/></svg>Weigh daily, track weekly average</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M3 8.5 L6.5 12 L13 4"/></svg>Monthly progress photos</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M3 8.5 L6.5 12 L13 4"/></svg>Sleep 7-9 hours non-negotiable</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M3 8.5 L6.5 12 L13 4"/></svg>Hit 40g+ fibre daily (fibre bowl, jonna/ragi, munagakaya, jamakaya)</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M3 8.5 L6.5 12 L13 4"/></svg>Drink 3.5-4L water daily (more on training days — also flushes uric acid)</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M3 8.5 L6.5 12 L13 4"/></svg>Carb cycle: +30g carbs on training days, -30g on rest days</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M3 8.5 L6.5 12 L13 4"/></svg>Stay patient - 32 weeks transforms physique completely</li>
         </ul>
       </div>
       <div class="rules-col rules-dont">
-        <div class="rules-head"><span class="rules-mark">x</span> DO NOT</div>
+        <div class="rules-head"><svg class="rule-icon" viewBox="0 0 16 16"><path d="M4 4 L12 12 M12 4 L4 12" stroke="var(--red)" fill="none"/></svg> DO NOT</div>
         <ul>
-          <li>Crash diet below 1,800 kcal</li>
-          <li>Do HIIT during cut phases — save conditioning for bulk phase (WK 25+) when recovery supports it</li>
-          <li>Skip lifting if tired - reduced beats none</li>
-          <li>Cheat meals on weekends</li>
-          <li>Weigh after meals or post-training</li>
-          <li>Cut carbs to zero</li>
-          <li>Skip deload weeks (WK 14 + WK 20 are mandatory)</li>
-          <li>Push max volume during deep deficit — drop last set of isolations when fatigued</li>
-          <li>Eat high-purine foods in large amounts (red meat, organ meat, shellfish, sardines, anchovies) — triggers uric acid flare-ups</li>
-          <li>Panic when scale stalls 1-2 weeks</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M4 4 L12 12 M12 4 L4 12"/><line x1="4" y1="4" x2="12" y2="12"/></svg>Crash diet below 1,800 kcal</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M4 4 L12 12 M12 4 L4 12"/></svg>Do HIIT during cut phases — save conditioning for bulk phase (WK 25+) when recovery supports it</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M4 4 L12 12 M12 4 L4 12"/></svg>Skip lifting if tired - reduced beats none</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M4 4 L12 12 M12 4 L4 12"/></svg>Cheat meals on weekends</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M4 4 L12 12 M12 4 L4 12"/></svg>Weigh after meals or post-training</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M4 4 L12 12 M12 4 L4 12"/></svg>Cut carbs to zero</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M4 4 L12 12 M12 4 L4 12"/></svg>Skip deload weeks (WK 14 + WK 20 are mandatory)</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M4 4 L12 12 M12 4 L4 12"/></svg>Push max volume during deep deficit — drop last set of isolations when fatigued</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M4 4 L12 12 M12 4 L4 12"/></svg>Eat high-purine foods in large amounts (red meat, organ meat, shellfish, sardines, anchovies) — triggers uric acid flare-ups</li>
+          <li><svg class="rule-icon" viewBox="0 0 16 16"><path d="M4 4 L12 12 M12 4 L4 12"/></svg>Panic when scale stalls 1-2 weeks</li>
         </ul>
       </div>
     </div>
@@ -5136,6 +5225,20 @@ html.forge-still #snowCanvas, html.forge-still .hero-canvas { visibility: hidden
         <div style="font-size:10px;color:var(--muted);letter-spacing:2px;margin-bottom:10px;">STORAGE</div>
         <div style="font-size:12px;color:var(--dim);line-height:1.7;">Data syncs to <code style="color:var(--acid)">cloud</code> — accessible from any device. <span id="syncStatusText" style="color:var(--muted);font-size:11px;"></span></div>
       </div>
+      <div style="margin-top:32px;padding-top:24px;border-top:1px solid var(--border);">
+        <div style="font-size:10px;color:var(--muted);letter-spacing:2px;margin-bottom:14px;">CLOUD SETTINGS</div>
+        <div class="form-grid" style="gap:12px;">
+          <div class="fg"><label class="fl" for="cfgSbUrl">SUPABASE URL</label><input type="url" class="fi" id="cfgSbUrl" placeholder="https://xxxx.supabase.co"></div>
+          <div class="fg"><label class="fl" for="cfgSbKey">SUPABASE ANON KEY</label><input type="password" class="fi" id="cfgSbKey" placeholder="eyJhbG..."></div>
+          <div class="fg"><label class="fl" for="cfgAiUrl">AI COACH ENDPOINT</label><input type="url" class="fi" id="cfgAiUrl" placeholder="https://your-worker.workers.dev/ai"></div>
+          <div class="fg"><label class="fl" for="cfgAiKey">AI API KEY (Claude)</label><input type="password" class="fi" id="cfgAiKey" placeholder="sk-ant-..."></div>
+        </div>
+        <div class="btn-row" style="margin-top:16px;">
+          <button class="btn-acid" id="saveCloudCfg">SAVE &amp; CONNECT</button>
+          <button class="btn-ghost" id="testCloudCfg">TEST CONNECTION</button>
+        </div>
+        <div id="cloudCfgStatus" style="font-size:11px;color:var(--muted);margin-top:10px;"></div>
+      </div>
     </div>
   </div>
 </section>
@@ -5270,6 +5373,25 @@ html.forge-still #snowCanvas, html.forge-still .hero-canvas { visibility: hidden
     <span class="waist-chev">&#9662;</span>
   </button>
   <div class="waist-content" id="waistContent">
+    <div class="waist-arc-wrap">
+      <svg class="waist-arc-svg" viewBox="0 0 500 200">
+        <defs>
+          <linearGradient id="waistGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--acid)" stop-opacity="0.3"/><stop offset="100%" stop-color="var(--acid)" stop-opacity="0"/></linearGradient>
+        </defs>
+        <line x1="60" y1="20" x2="460" y2="20" class="waist-goal-line"/>
+        <text x="470" y="24" fill="var(--green)" font-size="9" letter-spacing="1" opacity="0.6">30" GOAL</text>
+        <path class="waist-area" d="M60 180 L60 180 L140 148 L220 116 L300 84 L380 52 L460 20 L460 180 Z"/>
+        <polyline class="waist-line" points="60,180 140,148 220,116 300,84 380,52 460,20"/>
+        <circle class="waist-dot" cx="60" cy="180" r="4"/><text x="60" y="196" text-anchor="middle" fill="var(--dim)" font-size="8">NOW</text><text x="60" y="172" text-anchor="middle" fill="var(--bright)" font-size="12" font-weight="900">35"</text>
+        <circle class="waist-dot" cx="140" cy="148" r="4"/><text x="140" y="196" text-anchor="middle" fill="var(--dim)" font-size="8">WK 4</text><text x="140" y="140" text-anchor="middle" fill="var(--bright)" font-size="12" font-weight="900">34"</text>
+        <circle class="waist-dot" cx="220" cy="116" r="4"/><text x="220" y="196" text-anchor="middle" fill="var(--dim)" font-size="8">WK 8</text><text x="220" y="108" text-anchor="middle" fill="var(--bright)" font-size="12" font-weight="900">33"</text>
+        <circle class="waist-dot" cx="300" cy="84" r="4"/><text x="300" y="196" text-anchor="middle" fill="var(--dim)" font-size="8">WK 16</text><text x="300" y="76" text-anchor="middle" fill="var(--bright)" font-size="12" font-weight="900">32"</text>
+        <circle class="waist-dot" cx="380" cy="52" r="4"/><text x="380" y="196" text-anchor="middle" fill="var(--dim)" font-size="8">WK 24</text><text x="380" y="44" text-anchor="middle" fill="var(--bright)" font-size="12" font-weight="900">31"</text>
+        <circle class="waist-dot" cx="460" cy="20" r="5" style="fill:var(--green)"/><text x="460" y="196" text-anchor="middle" fill="var(--green)" font-size="8" font-weight="700">WK 28</text><text x="460" y="12" text-anchor="middle" fill="var(--green)" font-size="12" font-weight="900">30"</text>
+        <text x="40" y="186" text-anchor="end" fill="var(--muted)" font-size="7" letter-spacing="1">35"</text>
+        <text x="40" y="24" text-anchor="end" fill="var(--muted)" font-size="7" letter-spacing="1">30"</text>
+      </svg>
+    </div>
     <div class="waist-timeline" id="waistTimeline">
       <div class="wt-card reveal"><div class="wt-week">NOW</div><div class="wt-val">35<span class="wt-unit">in</span></div><div class="wt-bar-wrap"><div class="wt-bar-fill" data-w="100"></div></div><div class="wt-note">~28% BF Start</div></div>
       <div class="wt-card reveal"><div class="wt-week">WEEK 4</div><div class="wt-val">34<span class="wt-unit">in</span></div><div class="wt-bar-wrap"><div class="wt-bar-fill" data-w="80"></div></div><div class="wt-note">Water + early fat loss</div></div>
@@ -5822,8 +5944,23 @@ function getLS(key) { try { return JSON.parse(localStorage.getItem('forge_'+key)
 function setLS(key, val) { localStorage.setItem('forge_'+key, JSON.stringify(val)); }
 
 /* ══════════════════════════════════════
-   FLASK API DATA LAYER (Python Backend)
+   SUPABASE DIRECT CLIENT DATA LAYER
    ══════════════════════════════════════ */
+
+function getForgeConfig() {
+  try { return JSON.parse(localStorage.getItem('forge_cloud_config') || '{}'); } catch { return {}; }
+}
+function setForgeConfig(cfg) { localStorage.setItem('forge_cloud_config', JSON.stringify(cfg)); }
+
+let _sb = null;
+function getSupabase() {
+  if (_sb) return _sb;
+  const cfg = getForgeConfig();
+  if (cfg.supabaseUrl && cfg.supabaseKey && window.supabase) {
+    _sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseKey);
+  }
+  return _sb;
+}
 
 function setSyncStatus(status) {
   const dot = document.getElementById('syncDot');
@@ -5835,36 +5972,29 @@ function setSyncStatus(status) {
     else if (status === 'offline') dot.classList.add('sync-red');
   }
   if (txt) {
-    if (status === 'synced') txt.textContent = 'Synced';
+    if (status === 'synced') txt.textContent = 'Cloud synced';
     else if (status === 'syncing') txt.textContent = 'Syncing...';
-    else if (status === 'offline') txt.textContent = 'Offline — using local data';
+    else if (status === 'offline') txt.textContent = 'Offline — local only';
+    else if (status === 'no-cloud') txt.textContent = 'No cloud configured';
     else txt.textContent = '';
   }
 }
 
-async function apiCall(url, method = 'GET', body = null) {
-  const opts = { method, headers: { 'Content-Type': 'application/json' } };
-  if (body) opts.body = JSON.stringify(body);
-  const res = await fetch(url, opts);
-  return res.json();
-}
-
 const forgeDB = {
-  // ── BODY LOGS (via Flask API) ──
   async getBody() {
     const local = getLS('body');
+    const sb = getSupabase();
+    if (!sb) { setSyncStatus('no-cloud'); return local; }
     try {
       setSyncStatus('syncing');
-      const res = await apiCall('/api/body');
-      if (res.status === 'ok') {
-        const mapped = res.data.map(r => ({ date: r.date, weight: r.weight, waist: r.waist, notes: r.notes, _sbid: r.id }));
-        setLS('body', mapped);
-        setSyncStatus('synced');
-        return mapped;
-      }
-      throw new Error(res.message);
+      const { data, error } = await sb.from('body_logs').select('*').order('date', { ascending: false });
+      if (error) throw error;
+      const mapped = data.map(r => ({ date: r.date, weight: r.weight, waist: r.waist, notes: r.notes, _sbid: r.id }));
+      setLS('body', mapped);
+      setSyncStatus('synced');
+      return mapped;
     } catch (e) {
-      console.warn('API getBody failed, using local:', e);
+      console.warn('Supabase getBody failed:', e);
       setSyncStatus('offline');
       return local;
     }
@@ -5875,18 +6005,21 @@ const forgeDB = {
     local.push(entry);
     local.sort((a, b) => b.date.localeCompare(a.date));
     setLS('body', local);
+    const sb = getSupabase();
+    if (!sb) return;
     try {
       setSyncStatus('syncing');
-      const res = await apiCall('/api/body', 'POST', {
+      const { data, error } = await sb.from('body_logs').insert({
         date: entry.date, weight: entry.weight, waist: entry.waist, notes: entry.notes
-      });
-      if (res.status === 'ok' && res.data && res.data[0]) {
+      }).select();
+      if (error) throw error;
+      if (data && data[0]) {
         const idx = local.findIndex(l => l.date === entry.date && l.weight === entry.weight && !l._sbid);
-        if (idx !== -1) { local[idx]._sbid = res.data[0].id; setLS('body', local); }
+        if (idx !== -1) { local[idx]._sbid = data[0].id; setLS('body', local); }
       }
       setSyncStatus('synced');
     } catch (e) {
-      console.warn('API addBody failed:', e);
+      console.warn('Supabase addBody failed:', e);
       setSyncStatus('offline');
     }
   },
@@ -5898,48 +6031,50 @@ const forgeDB = {
     local.splice(idx, 1);
     setLS('body', local);
     if (!entry._sbid) return;
+    const sb = getSupabase();
+    if (!sb) return;
     try {
       setSyncStatus('syncing');
-      await apiCall('/api/body/' + entry._sbid, 'DELETE');
+      await sb.from('body_logs').delete().eq('id', entry._sbid);
       setSyncStatus('synced');
     } catch (e) {
-      console.warn('API deleteBody failed:', e);
+      console.warn('Supabase deleteBody failed:', e);
       setSyncStatus('offline');
     }
   },
 
   async clearBody() {
     localStorage.removeItem('forge_body');
+    const sb = getSupabase();
+    if (!sb) return;
     try {
       setSyncStatus('syncing');
-      await apiCall('/api/body/clear', 'DELETE');
+      await sb.from('body_logs').delete().neq('id', 0);
       setSyncStatus('synced');
     } catch (e) {
-      console.warn('API clearBody failed:', e);
+      console.warn('Supabase clearBody failed:', e);
       setSyncStatus('offline');
     }
   },
 
-  // ── WORKOUT LOGS (via Flask API) ──
   async getWorkout() {
     const local = getLS('workout');
+    const sb = getSupabase();
+    if (!sb) { setSyncStatus('no-cloud'); return local; }
     try {
       setSyncStatus('syncing');
-      const res = await apiCall('/api/workout');
-      if (res.status === 'ok') {
-        const mapped = res.data.map(r => ({
-          date: r.date, session: r.session, exercise: r.exercise,
-          weight: r.weight, sets: r.sets, reps: r.reps,
-          id: r.log_id, _sbid: r.id
-        }));
-        mapped.sort((a, b) => b.date.localeCompare(a.date) || (b.id || 0) - (a.id || 0));
-        setLS('workout', mapped);
-        setSyncStatus('synced');
-        return mapped;
-      }
-      throw new Error(res.message);
+      const { data, error } = await sb.from('workout_logs').select('*').order('date', { ascending: false });
+      if (error) throw error;
+      const mapped = data.map(r => ({
+        date: r.date, session: r.session, exercise: r.exercise,
+        weight: r.weight, sets: r.sets, reps: r.reps,
+        id: r.log_id, _sbid: r.id
+      }));
+      setLS('workout', mapped);
+      setSyncStatus('synced');
+      return mapped;
     } catch (e) {
-      console.warn('API getWorkout failed, using local:', e);
+      console.warn('Supabase getWorkout failed:', e);
       setSyncStatus('offline');
       return local;
     }
@@ -5950,19 +6085,22 @@ const forgeDB = {
     local.push(entry);
     local.sort((a, b) => b.date.localeCompare(a.date) || (b.id || 0) - (a.id || 0));
     setLS('workout', local);
+    const sb = getSupabase();
+    if (!sb) return;
     try {
       setSyncStatus('syncing');
-      const res = await apiCall('/api/workout', 'POST', {
+      const { data, error } = await sb.from('workout_logs').insert({
         date: entry.date, session: entry.session, exercise: entry.exercise,
         weight: entry.weight, sets: entry.sets, reps: entry.reps
-      });
-      if (res.status === 'ok' && res.data && res.data[0]) {
+      }).select();
+      if (error) throw error;
+      if (data && data[0]) {
         const idx = local.findIndex(l => l.exercise === entry.exercise && l.date === entry.date && !l._sbid);
-        if (idx !== -1) { local[idx]._sbid = res.data[0].id; setLS('workout', local); }
+        if (idx !== -1) { local[idx]._sbid = data[0].id; setLS('workout', local); }
       }
       setSyncStatus('synced');
     } catch (e) {
-      console.warn('API addWorkout failed:', e);
+      console.warn('Supabase addWorkout failed:', e);
       setSyncStatus('offline');
     }
   },
@@ -5974,35 +6112,51 @@ const forgeDB = {
     local.splice(idx, 1);
     setLS('workout', local);
     if (!entry._sbid) return;
+    const sb = getSupabase();
+    if (!sb) return;
     try {
       setSyncStatus('syncing');
-      await apiCall('/api/workout/' + entry._sbid, 'DELETE');
+      await sb.from('workout_logs').delete().eq('id', entry._sbid);
       setSyncStatus('synced');
     } catch (e) {
-      console.warn('API deleteWorkout failed:', e);
+      console.warn('Supabase deleteWorkout failed:', e);
       setSyncStatus('offline');
     }
   },
 
   async clearWorkout() {
     localStorage.removeItem('forge_workout');
+    const sb = getSupabase();
+    if (!sb) return;
     try {
       setSyncStatus('syncing');
-      await apiCall('/api/workout/clear', 'DELETE');
+      await sb.from('workout_logs').delete().neq('id', 0);
       setSyncStatus('synced');
     } catch (e) {
-      console.warn('API clearWorkout failed:', e);
+      console.warn('Supabase clearWorkout failed:', e);
       setSyncStatus('offline');
     }
   },
 
   async migrateToSupabase() {
-    // Migration handled by Python backend — just refresh data
+    const sb = getSupabase();
+    if (!sb) { setSyncStatus('no-cloud'); return; }
     try {
+      const localBody = getLS('body').filter(e => !e._sbid);
+      const localWorkout = getLS('workout').filter(e => !e._sbid);
+      if (localBody.length) {
+        const rows = localBody.map(e => ({ date: e.date, weight: e.weight, waist: e.waist, notes: e.notes }));
+        await sb.from('body_logs').insert(rows);
+      }
+      if (localWorkout.length) {
+        const rows = localWorkout.map(e => ({ date: e.date, session: e.session, exercise: e.exercise, weight: e.weight, sets: e.sets, reps: e.reps }));
+        await sb.from('workout_logs').insert(rows);
+      }
       await forgeDB.getBody();
       await forgeDB.getWorkout();
       setSyncStatus('synced');
     } catch (e) {
+      console.warn('Migration failed:', e);
       setSyncStatus('offline');
     }
   }
@@ -6191,8 +6345,12 @@ function initQuoteBlock() {
 
 function initSchedule() {
   const today = new Date().getDay(); // 0=Sun
+  const dayNames = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   $$('.day-card').forEach(card => {
     if (parseInt(card.dataset.day) === today) card.classList.add('today');
+  });
+  $$('.split-ring-seg').forEach(seg => {
+    if (seg.dataset.day === dayNames[today]) seg.classList.add('active-seg');
   });
   $$('.day-card.clickable').forEach(card => {
     card.addEventListener('click', () => {
@@ -6473,12 +6631,18 @@ function initModals() {
 function initRoadmap() {
   const slider = $('#weekSlider');
   const numEl = $('#weekNum');
+  const phaseWeeks = [[1,4],[5,8],[9,10],[11,17],[18,24],[25,28],[29,32]];
   function update() {
     const w = parseInt(slider.value);
     numEl.textContent = w;
     $$('.phase-card').forEach(card => {
       const range = card.dataset.weeks.split('-').map(Number);
       card.classList.toggle('active-phase', w >= range[0] && w <= range[1]);
+    });
+    $$('.rt-seg').forEach((seg, i) => {
+      if (i < phaseWeeks.length) {
+        seg.classList.toggle('rt-active', w >= phaseWeeks[i][0] && w <= phaseWeeks[i][1]);
+      }
     });
   }
   slider.addEventListener('input', update);
@@ -6735,28 +6899,27 @@ function initTracker() {
         const data = JSON.parse(ev.target.result);
         if (data.body) {
           setLS('body', data.body);
-          // Push to Flask API
-          setSyncStatus('syncing');
-          try {
-            await apiCall('/api/body/clear', 'DELETE');
-            for (const l of data.body) {
-              await apiCall('/api/body', 'POST', { date: l.date, weight: l.weight, waist: l.waist, notes: l.notes });
-            }
-          } catch (e) { console.warn('Import body via API failed:', e); }
+          const sb = getSupabase();
+          if (sb) {
+            setSyncStatus('syncing');
+            try {
+              await sb.from('body_logs').delete().neq('id', 0);
+              const rows = data.body.map(l => ({ date: l.date, weight: l.weight, waist: l.waist, notes: l.notes }));
+              if (rows.length) await sb.from('body_logs').insert(rows);
+            } catch (e) { console.warn('Import body to Supabase failed:', e); }
+          }
         }
         if (data.workout) {
           setLS('workout', data.workout);
-          try {
-            await apiCall('/api/workout/clear', 'DELETE');
-            for (const l of data.workout) {
-              await apiCall('/api/workout', 'POST', {
-                date: l.date, session: l.session, exercise: l.exercise,
-                weight: l.weight, sets: l.sets, reps: l.reps
-              });
-            }
-          } catch (e) { console.warn('Import workout via API failed:', e); }
+          const sb = getSupabase();
+          if (sb) {
+            try {
+              await sb.from('workout_logs').delete().neq('id', 0);
+              const rows = data.workout.map(l => ({ date: l.date, session: l.session, exercise: l.exercise, weight: l.weight, sets: l.sets, reps: l.reps }));
+              if (rows.length) await sb.from('workout_logs').insert(rows);
+            } catch (e) { console.warn('Import workout to Supabase failed:', e); }
+          }
         }
-        // Refresh from server
         await forgeDB.getBody();
         await forgeDB.getWorkout();
         renderBodyLogs(); renderWorkoutLogs();
@@ -6766,6 +6929,54 @@ function initTracker() {
     };
     reader.readAsText(file);
     e.target.value = '';
+  });
+
+  // Cloud config
+  const cfg = getForgeConfig();
+  if ($('#cfgSbUrl')) $('#cfgSbUrl').value = cfg.supabaseUrl || '';
+  if ($('#cfgSbKey')) $('#cfgSbKey').value = cfg.supabaseKey || '';
+  if ($('#cfgAiUrl')) $('#cfgAiUrl').value = cfg.aiEndpoint || '';
+  if ($('#cfgAiKey')) $('#cfgAiKey').value = cfg.aiKey || '';
+
+  $('#saveCloudCfg').addEventListener('click', async () => {
+    const newCfg = {
+      supabaseUrl: $('#cfgSbUrl').value.trim(),
+      supabaseKey: $('#cfgSbKey').value.trim(),
+      aiEndpoint: $('#cfgAiUrl').value.trim(),
+      aiKey: $('#cfgAiKey').value.trim()
+    };
+    setForgeConfig(newCfg);
+    _sb = null;
+    const sb = getSupabase();
+    if (sb) {
+      try {
+        await sb.from('body_logs').select('id').limit(1);
+        setSyncStatus('synced');
+        toast('Cloud connected!');
+        await forgeDB.migrateToSupabase();
+      } catch (e) {
+        toast('Connection failed: ' + e.message);
+        setSyncStatus('offline');
+      }
+    } else {
+      toast('Saved — configure Supabase URL + Key for cloud sync');
+      setSyncStatus('no-cloud');
+    }
+  });
+
+  $('#testCloudCfg').addEventListener('click', async () => {
+    const sb = getSupabase();
+    const statusEl = $('#cloudCfgStatus');
+    if (!sb) { statusEl.textContent = 'No Supabase configured'; statusEl.style.color = 'var(--red)'; return; }
+    try {
+      const { error } = await sb.from('body_logs').select('id').limit(1);
+      if (error) throw error;
+      statusEl.textContent = 'Supabase connected!';
+      statusEl.style.color = 'var(--acid)';
+    } catch (e) {
+      statusEl.textContent = 'Failed: ' + e.message;
+      statusEl.style.color = 'var(--red)';
+    }
   });
 
   // Quick LOG buttons from session tables
@@ -8631,7 +8842,9 @@ function initForgeEffects() {
   const suggestions = document.getElementById('aiSuggestions');
   if (!fab || !chat) return;
 
-  const API_URL = '/.netlify/functions/ai-coach';
+  const cfg = getForgeConfig();
+  let AI_URL = cfg.aiEndpoint || '';
+  let AI_KEY = cfg.aiKey || '';
   let messages = [];
   let sending = false;
 
@@ -8671,20 +8884,37 @@ function initForgeEffects() {
     body.scrollTop = body.scrollHeight;
 
     try {
-      const res = await fetch(API_URL, {
+      const latestCfg = getForgeConfig();
+      AI_URL = latestCfg.aiEndpoint || '';
+      AI_KEY = latestCfg.aiKey || '';
+      if (!AI_KEY) throw new Error('No AI key configured. Go to Data tab → Cloud Settings to add your Claude API key.');
+      const endpoint = AI_URL || 'https://api.anthropic.com/v1/messages';
+      const sysMsg = 'You are FORGE AI Coach — Vishnu\'s personal fitness trainer. You know his full 32-week Winter Arc program: 4+1 split (Lower Heavy/Push/Pull/Rest/Lower Light/Boxing/Rest), 7 nutrition phases, 105kg starting weight, 186cm. Keep answers concise and actionable. Use his exercise names.';
+      const apiMessages = messages.map(m => ({ role: m.role, content: m.content }));
+      const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages }),
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': AI_KEY,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model: 'claude-haiku-5-5',
+          max_tokens: 1024,
+          system: sysMsg,
+          messages: apiMessages
+        }),
       });
       const data = await res.json();
-      if (data.error) throw new Error(data.error);
-      const reply = data.reply;
+      if (data.error) throw new Error(data.error.message || JSON.stringify(data.error));
+      const reply = data.content?.[0]?.text || data.reply || 'No response';
       messages.push({ role: 'assistant', content: reply });
       typing.classList.remove('show');
       addMsg('assistant', reply);
     } catch (err) {
       typing.classList.remove('show');
-      addMsg('assistant', 'Sorry, I couldn\'t connect right now. Check your internet or try again in a moment.');
+      addMsg('assistant', err.message || 'Sorry, couldn\'t connect. Add your Claude API key in Data → Cloud Settings.');
     }
     sending = false;
     sendBtn.disabled = false;
