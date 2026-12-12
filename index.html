@@ -772,6 +772,60 @@ select.fi { cursor: pointer; }
 .rt-marker { position: absolute; top: -6px; width: 2px; height: calc(100% + 12px); background: var(--bright); z-index: 2; }
 @media (max-width: 480px) { .rt-seg-label { font-size: 7px; } }
 
+/* ── WHOOP INTEGRATION ── */
+.whoop-dash { max-width: 900px; margin: 0 auto 40px; padding: 0 20px; }
+.whoop-header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.whoop-logo { width: 32px; height: 32px; }
+.whoop-title { font-family: 'Barlow Condensed', sans-serif; font-size: 14px; letter-spacing: 2px; color: var(--acid); font-weight: 700; }
+.whoop-status { font-size: 10px; color: var(--muted); margin-left: auto; letter-spacing: 1px; }
+.whoop-status.connected { color: var(--green); }
+.whoop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.whoop-card {
+  background: var(--glass-bg); border: 1px solid var(--glass-border);
+  border-radius: 12px; padding: 16px; position: relative; overflow: hidden;
+}
+.whoop-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  border-radius: 12px 12px 0 0;
+}
+.whoop-card.recovery::before { background: linear-gradient(90deg, #ef4444, #f59e0b, #22c55e); }
+.whoop-card.strain::before { background: linear-gradient(90deg, #3b82f6, #8b5cf6); }
+.whoop-card.sleep::before { background: linear-gradient(90deg, #6366f1, #818cf8); }
+.whoop-card.hrv::before { background: linear-gradient(90deg, #06b6d4, #22d3ee); }
+.whoop-card.rhr::before { background: linear-gradient(90deg, #f43f5e, #fb7185); }
+.whoop-card.spo2::before { background: linear-gradient(90deg, #10b981, #34d399); }
+.wh-label { font-family: 'Barlow Condensed', sans-serif; font-size: 9px; letter-spacing: 2px; color: var(--muted); margin-bottom: 6px; }
+.wh-val { font-family: 'Barlow Condensed', sans-serif; font-weight: 900; font-size: 42px; line-height: 1; }
+.wh-unit { font-size: 14px; font-weight: 400; color: var(--dim); margin-left: 2px; }
+.wh-sub { font-size: 11px; color: var(--muted); margin-top: 6px; }
+.wh-bar { height: 4px; border-radius: 2px; background: var(--border); margin-top: 10px; overflow: hidden; }
+.wh-bar-fill { height: 100%; border-radius: 2px; transition: width 1.5s ease; }
+.recovery .wh-val { color: var(--green); }
+.recovery.red .wh-val { color: #ef4444; }
+.recovery.yellow .wh-val { color: #f59e0b; }
+.strain .wh-val { color: #818cf8; }
+.sleep .wh-val { color: #818cf8; }
+.hrv .wh-val { color: #22d3ee; }
+.rhr .wh-val { color: #fb7185; }
+.spo2 .wh-val { color: #34d399; }
+.recovery .wh-bar-fill { background: linear-gradient(90deg, #ef4444, #f59e0b, #22c55e); }
+.strain .wh-bar-fill { background: linear-gradient(90deg, #3b82f6, #8b5cf6); }
+.sleep .wh-bar-fill { background: linear-gradient(90deg, #6366f1, #818cf8); }
+.whoop-connect-wrap { text-align: center; padding: 24px; }
+.whoop-connect-wrap p { font-size: 12px; color: var(--dim); margin-bottom: 16px; }
+.btn-whoop {
+  font-family: 'Barlow Condensed', sans-serif; font-size: 11px; letter-spacing: 2px;
+  padding: 10px 24px; border-radius: 6px; border: 1px solid var(--acid);
+  background: none; color: var(--acid); cursor: pointer; transition: all .2s;
+}
+.btn-whoop:hover { background: var(--acid); color: #000; }
+.whoop-sleep-stages { display: flex; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 8px; gap: 1px; }
+.whoop-sleep-stages span { height: 100%; }
+.ws-awake { background: #f59e0b; }
+.ws-light { background: #818cf8; }
+.ws-sws { background: #4f46e5; }
+.ws-rem { background: #06b6d4; }
+
 /* ── QUOTE BLOCK ── */
 .quote-block { padding: 80px 64px; max-width: 900px; margin: 0 auto; text-align: center; }
 @media (max-width: 768px) { .quote-block { padding: 60px 20px; } }
@@ -4061,6 +4115,61 @@ html.forge-still #snowCanvas, html.forge-still .hero-canvas { visibility: hidden
     </div>
     <button class="btn-acid tb-btn" id="tbGoBtn">GO TO SESSION</button>
   </div>
+
+  <!-- WHOOP DASHBOARD -->
+  <div class="whoop-dash reveal" id="whoopDash" style="display:none;">
+    <div class="whoop-header">
+      <svg class="whoop-logo" viewBox="0 0 32 32" fill="none">
+        <circle cx="16" cy="16" r="15" stroke="var(--acid)" stroke-width="1.5" opacity="0.4"/>
+        <path d="M8 20 L12 12 L16 18 L20 10 L24 16" stroke="var(--acid)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        <circle cx="12" cy="12" r="2" fill="var(--acid)" opacity="0.6"/>
+        <circle cx="20" cy="10" r="2" fill="var(--acid)" opacity="0.6"/>
+      </svg>
+      <span class="whoop-title">WHOOP</span>
+      <span class="whoop-status" id="whoopStatus">NOT CONNECTED</span>
+    </div>
+    <div id="whoopCards" style="display:none;">
+      <div class="whoop-grid">
+        <div class="whoop-card recovery" id="whRecovery">
+          <div class="wh-label">RECOVERY</div>
+          <div class="wh-val"><span id="whRecVal">--</span><span class="wh-unit">%</span></div>
+          <div class="wh-sub" id="whRecSub">Calibrating...</div>
+          <div class="wh-bar"><div class="wh-bar-fill" id="whRecBar" style="width:0%"></div></div>
+        </div>
+        <div class="whoop-card strain">
+          <div class="wh-label">DAY STRAIN</div>
+          <div class="wh-val"><span id="whStrainVal">--</span></div>
+          <div class="wh-sub" id="whStrainSub">Today's load</div>
+          <div class="wh-bar"><div class="wh-bar-fill" id="whStrainBar" style="width:0%"></div></div>
+        </div>
+        <div class="whoop-card sleep">
+          <div class="wh-label">SLEEP PERFORMANCE</div>
+          <div class="wh-val"><span id="whSleepVal">--</span><span class="wh-unit">%</span></div>
+          <div class="wh-sub" id="whSleepSub">Last night</div>
+          <div class="whoop-sleep-stages" id="whSleepStages"></div>
+        </div>
+        <div class="whoop-card hrv">
+          <div class="wh-label">HRV (RMSSD)</div>
+          <div class="wh-val"><span id="whHrvVal">--</span><span class="wh-unit">ms</span></div>
+          <div class="wh-sub" id="whHrvSub">Heart rate variability</div>
+        </div>
+        <div class="whoop-card rhr">
+          <div class="wh-label">RESTING HR</div>
+          <div class="wh-val"><span id="whRhrVal">--</span><span class="wh-unit">bpm</span></div>
+          <div class="wh-sub" id="whRhrSub">During sleep</div>
+        </div>
+        <div class="whoop-card spo2">
+          <div class="wh-label">SPO₂</div>
+          <div class="wh-val"><span id="whSpo2Val">--</span><span class="wh-unit">%</span></div>
+          <div class="wh-sub" id="whSpo2Sub">Blood oxygen</div>
+        </div>
+      </div>
+    </div>
+    <div class="whoop-connect-wrap" id="whoopConnect">
+      <p>Connect your WHOOP to see recovery, strain, sleep &amp; HRV data synced to your training.</p>
+      <button class="btn-whoop" id="whoopConnectBtn">CONNECT WHOOP</button>
+    </div>
+  </div>
 </section>
 <!-- SESSIONS -->
 <section class="section" id="sessions" style="padding-bottom:0;">
@@ -5238,6 +5347,19 @@ html.forge-still #snowCanvas, html.forge-still .hero-canvas { visibility: hidden
           <button class="btn-ghost" id="testCloudCfg">TEST CONNECTION</button>
         </div>
         <div id="cloudCfgStatus" style="font-size:11px;color:var(--muted);margin-top:10px;"></div>
+      </div>
+      <div style="margin-top:32px;padding-top:24px;border-top:1px solid var(--border);">
+        <div style="font-size:10px;color:var(--muted);letter-spacing:2px;margin-bottom:14px;">WHOOP INTEGRATION</div>
+        <div class="form-grid" style="gap:12px;">
+          <div class="fg"><label class="fl" for="cfgWhoopId">WHOOP CLIENT ID</label><input type="text" class="fi" id="cfgWhoopId" placeholder="From developer.whoop.com"></div>
+          <div class="fg"><label class="fl" for="cfgWhoopSecret">WHOOP CLIENT SECRET</label><input type="password" class="fi" id="cfgWhoopSecret" placeholder="Client secret"></div>
+          <div class="fg"><label class="fl" for="cfgWhoopToken">ACCESS TOKEN (manual)</label><input type="password" class="fi" id="cfgWhoopToken" placeholder="Paste token if no OAuth proxy"></div>
+        </div>
+        <div class="btn-row" style="margin-top:16px;">
+          <button class="btn-whoop" id="whoopAuthBtn">AUTHORIZE WHOOP</button>
+          <button class="btn-ghost" id="whoopDisconnectBtn" style="display:none;">DISCONNECT</button>
+        </div>
+        <div id="whoopCfgStatus" style="font-size:11px;color:var(--muted);margin-top:10px;"></div>
       </div>
     </div>
   </div>
@@ -6943,9 +7065,13 @@ function initTracker() {
       supabaseUrl: $('#cfgSbUrl').value.trim(),
       supabaseKey: $('#cfgSbKey').value.trim(),
       aiEndpoint: $('#cfgAiUrl').value.trim(),
-      aiKey: $('#cfgAiKey').value.trim()
+      aiKey: $('#cfgAiKey').value.trim(),
+      whoopClientId: ($('#cfgWhoopId') ? $('#cfgWhoopId').value.trim() : ''),
+      whoopClientSecret: ($('#cfgWhoopSecret') ? $('#cfgWhoopSecret').value.trim() : ''),
+      whoopToken: ($('#cfgWhoopToken') ? $('#cfgWhoopToken').value.trim() : '')
     };
     setForgeConfig(newCfg);
+    if (newCfg.whoopToken && window._whoopSaveManual) window._whoopSaveManual();
     _sb = null;
     const sb = getSupabase();
     if (sb) {
@@ -8824,6 +8950,320 @@ function initForgeEffects() {
     render();
     // Re-render when visibility changes
     document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+  })();
+
+  // ══════════════════════════════════════
+  // WHOOP INTEGRATION
+  // ══════════════════════════════════════
+  (function initWhoop() {
+    const WHOOP_AUTH_URL = 'https://api.prod.whoop.com/oauth/oauth2/auth';
+    const WHOOP_TOKEN_URL = 'https://api.prod.whoop.com/oauth/oauth2/token';
+    const WHOOP_API = 'https://api.prod.whoop.com/developer/v2';
+    const WHOOP_SCOPES = 'read:recovery read:cycles read:sleep read:workout read:profile read:body_measurement offline';
+    const LS_WHOOP = 'forge_whoop';
+
+    function getWhoopStore() {
+      try { return JSON.parse(localStorage.getItem(LS_WHOOP) || '{}'); } catch { return {}; }
+    }
+    function setWhoopStore(data) { localStorage.setItem(LS_WHOOP, JSON.stringify(data)); }
+
+    const dash = document.getElementById('whoopDash');
+    const cards = document.getElementById('whoopCards');
+    const connectWrap = document.getElementById('whoopConnect');
+    const statusEl = document.getElementById('whoopStatus');
+    const connectBtn = document.getElementById('whoopConnectBtn');
+    const authBtn = document.getElementById('whoopAuthBtn');
+    const disconnectBtn = document.getElementById('whoopDisconnectBtn');
+    const cfgStatus = document.getElementById('whoopCfgStatus');
+
+    if (!dash) return;
+    dash.style.display = '';
+
+    function getRedirectUri() {
+      return window.location.origin + window.location.pathname;
+    }
+
+    function isConnected() {
+      const store = getWhoopStore();
+      return !!(store.accessToken);
+    }
+
+    function updateUI() {
+      if (isConnected()) {
+        cards.style.display = '';
+        connectWrap.style.display = 'none';
+        statusEl.textContent = 'CONNECTED';
+        statusEl.classList.add('connected');
+        if (disconnectBtn) disconnectBtn.style.display = '';
+      } else {
+        cards.style.display = 'none';
+        connectWrap.style.display = '';
+        statusEl.textContent = 'NOT CONNECTED';
+        statusEl.classList.remove('connected');
+        if (disconnectBtn) disconnectBtn.style.display = 'none';
+      }
+    }
+
+    function startOAuth() {
+      const cfg = getForgeConfig();
+      const clientId = cfg.whoopClientId;
+      if (!clientId) {
+        if (cfgStatus) cfgStatus.textContent = 'Set WHOOP Client ID in Cloud Settings first.';
+        toast('Add WHOOP Client ID in Data → Cloud Settings');
+        return;
+      }
+      const state = Math.random().toString(36).substring(2);
+      setWhoopStore({ ...getWhoopStore(), oauthState: state });
+      const params = new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: getRedirectUri(),
+        response_type: 'code',
+        scope: WHOOP_SCOPES,
+        state: state
+      });
+      window.location.href = WHOOP_AUTH_URL + '?' + params.toString();
+    }
+
+    async function exchangeCode(code) {
+      const cfg = getForgeConfig();
+      const store = getWhoopStore();
+      const clientId = cfg.whoopClientId;
+      const clientSecret = cfg.whoopClientSecret;
+
+      if (!clientId || !clientSecret) {
+        toast('WHOOP Client ID/Secret needed for token exchange');
+        return;
+      }
+
+      try {
+        const sb = getSupabase();
+        if (sb) {
+          const { data, error } = await sb.functions.invoke('whoop-token', {
+            body: { code, clientId, clientSecret, redirectUri: getRedirectUri(), grantType: 'authorization_code' }
+          });
+          if (error) throw error;
+          setWhoopStore({
+            accessToken: data.access_token,
+            refreshToken: data.refresh_token,
+            expiresAt: Date.now() + (data.expires_in || 7200) * 1000
+          });
+        } else {
+          const res = await fetch(WHOOP_TOKEN_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({
+              grant_type: 'authorization_code',
+              code,
+              client_id: clientId,
+              client_secret: clientSecret,
+              redirect_uri: getRedirectUri()
+            })
+          });
+          const data = await res.json();
+          if (data.error) throw new Error(data.error_description || data.error);
+          setWhoopStore({
+            accessToken: data.access_token,
+            refreshToken: data.refresh_token,
+            expiresAt: Date.now() + (data.expires_in || 7200) * 1000
+          });
+        }
+        toast('WHOOP connected!');
+        updateUI();
+        fetchWhoopData();
+      } catch (err) {
+        toast('WHOOP auth failed: ' + err.message);
+        console.warn('WHOOP token exchange failed:', err);
+      }
+    }
+
+    async function refreshToken() {
+      const store = getWhoopStore();
+      const cfg = getForgeConfig();
+      if (!store.refreshToken) return false;
+      try {
+        const res = await fetch(WHOOP_TOKEN_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            grant_type: 'refresh_token',
+            refresh_token: store.refreshToken,
+            client_id: cfg.whoopClientId || '',
+            client_secret: cfg.whoopClientSecret || ''
+          })
+        });
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        setWhoopStore({
+          ...store,
+          accessToken: data.access_token,
+          refreshToken: data.refresh_token || store.refreshToken,
+          expiresAt: Date.now() + (data.expires_in || 7200) * 1000
+        });
+        return true;
+      } catch { return false; }
+    }
+
+    async function whoopFetch(path) {
+      let store = getWhoopStore();
+      if (!store.accessToken) return null;
+      if (store.expiresAt && Date.now() > store.expiresAt - 60000) {
+        const ok = await refreshToken();
+        if (!ok) {
+          setWhoopStore({});
+          updateUI();
+          return null;
+        }
+        store = getWhoopStore();
+      }
+      try {
+        const res = await fetch(WHOOP_API + path, {
+          headers: { 'Authorization': 'Bearer ' + store.accessToken }
+        });
+        if (res.status === 401) {
+          const ok = await refreshToken();
+          if (!ok) { setWhoopStore({}); updateUI(); return null; }
+          store = getWhoopStore();
+          const retry = await fetch(WHOOP_API + path, {
+            headers: { 'Authorization': 'Bearer ' + store.accessToken }
+          });
+          return retry.ok ? await retry.json() : null;
+        }
+        return res.ok ? await res.json() : null;
+      } catch { return null; }
+    }
+
+    function colorForRecovery(score) {
+      if (score >= 67) return 'green';
+      if (score >= 34) return 'yellow';
+      return 'red';
+    }
+
+    async function fetchWhoopData() {
+      if (!isConnected()) return;
+      const [recoveryData, cycleData, sleepData] = await Promise.all([
+        whoopFetch('/recovery?limit=1'),
+        whoopFetch('/cycle?limit=1'),
+        whoopFetch('/activity/sleep?limit=1')
+      ]);
+
+      if (recoveryData?.records?.length) {
+        const rec = recoveryData.records[0];
+        if (rec.score_state === 'SCORED' && rec.score) {
+          const s = rec.score;
+          const recCard = document.getElementById('whRecovery');
+          document.getElementById('whRecVal').textContent = Math.round(s.recovery_score);
+          document.getElementById('whRecBar').style.width = s.recovery_score + '%';
+          const color = colorForRecovery(s.recovery_score);
+          recCard.className = 'whoop-card recovery ' + color;
+          document.getElementById('whRecSub').textContent =
+            s.recovery_score >= 67 ? 'Go hard today' :
+            s.recovery_score >= 34 ? 'Train smart, manage load' : 'Consider active recovery';
+
+          document.getElementById('whHrvVal').textContent = s.hrv_rmssd_milli ? s.hrv_rmssd_milli.toFixed(1) : '--';
+          document.getElementById('whRhrVal').textContent = s.resting_heart_rate ? Math.round(s.resting_heart_rate) : '--';
+          if (s.spo2_percentage) {
+            document.getElementById('whSpo2Val').textContent = s.spo2_percentage.toFixed(1);
+          }
+        } else {
+          document.getElementById('whRecSub').textContent = rec.score_state === 'PENDING_SCORE' ? 'Score pending...' : 'Not enough data';
+        }
+      }
+
+      if (cycleData?.records?.length) {
+        const cyc = cycleData.records[0];
+        if (cyc.score) {
+          document.getElementById('whStrainVal').textContent = cyc.score.strain ? cyc.score.strain.toFixed(1) : '--';
+          const pct = Math.min(100, (cyc.score.strain / 21) * 100);
+          document.getElementById('whStrainBar').style.width = pct + '%';
+          document.getElementById('whStrainSub').textContent =
+            cyc.score.average_heart_rate ? 'Avg HR: ' + Math.round(cyc.score.average_heart_rate) + ' bpm' : 'Today\'s load';
+        }
+      }
+
+      if (sleepData?.records?.length) {
+        const slp = sleepData.records[0];
+        if (slp.score_state === 'SCORED' && slp.score) {
+          const ss = slp.score;
+          document.getElementById('whSleepVal').textContent =
+            ss.sleep_performance_percentage ? Math.round(ss.sleep_performance_percentage) : '--';
+          if (ss.stage_summary) {
+            const st = ss.stage_summary;
+            const total = st.total_in_bed_time_milli || 1;
+            const hrs = (total / 3600000).toFixed(1);
+            document.getElementById('whSleepSub').textContent = hrs + 'h in bed · ' +
+              (ss.sleep_efficiency_percentage ? Math.round(ss.sleep_efficiency_percentage) + '% efficiency' : '');
+
+            const stages = document.getElementById('whSleepStages');
+            if (stages && total > 0) {
+              const pcts = {
+                awake: (st.total_awake_time_milli / total * 100).toFixed(1),
+                light: (st.total_light_sleep_time_milli / total * 100).toFixed(1),
+                sws: (st.total_slow_wave_sleep_time_milli / total * 100).toFixed(1),
+                rem: (st.total_rem_sleep_time_milli / total * 100).toFixed(1)
+              };
+              stages.innerHTML =
+                '<span class="ws-awake" style="flex:' + pcts.awake + '" title="Awake ' + pcts.awake + '%"></span>' +
+                '<span class="ws-light" style="flex:' + pcts.light + '" title="Light ' + pcts.light + '%"></span>' +
+                '<span class="ws-sws" style="flex:' + pcts.sws + '" title="Deep ' + pcts.sws + '%"></span>' +
+                '<span class="ws-rem" style="flex:' + pcts.rem + '" title="REM ' + pcts.rem + '%"></span>';
+            }
+          }
+        }
+      }
+
+      setWhoopStore({ ...getWhoopStore(), lastFetch: Date.now() });
+    }
+
+    // Handle OAuth callback
+    const urlParams = new URLSearchParams(window.location.search);
+    const authCode = urlParams.get('code');
+    const authState = urlParams.get('state');
+    if (authCode) {
+      const store = getWhoopStore();
+      if (authState && store.oauthState && authState === store.oauthState) {
+        window.history.replaceState({}, '', window.location.pathname);
+        exchangeCode(authCode);
+      }
+    }
+
+    // Manual token support
+    function saveManualToken() {
+      const cfg = getForgeConfig();
+      const token = cfg.whoopToken;
+      if (token) {
+        setWhoopStore({ accessToken: token, expiresAt: Date.now() + 86400000 });
+        updateUI();
+        fetchWhoopData();
+      }
+    }
+
+    // Event listeners
+    if (connectBtn) connectBtn.addEventListener('click', startOAuth);
+    if (authBtn) authBtn.addEventListener('click', startOAuth);
+    if (disconnectBtn) disconnectBtn.addEventListener('click', () => {
+      setWhoopStore({});
+      updateUI();
+      toast('WHOOP disconnected');
+    });
+
+    // Load WHOOP config fields
+    const cfg = getForgeConfig();
+    if ($('#cfgWhoopId')) $('#cfgWhoopId').value = cfg.whoopClientId || '';
+    if ($('#cfgWhoopSecret')) $('#cfgWhoopSecret').value = cfg.whoopClientSecret || '';
+    if ($('#cfgWhoopToken')) $('#cfgWhoopToken').value = cfg.whoopToken || '';
+
+    updateUI();
+
+    // Fetch data if connected
+    if (isConnected()) {
+      const store = getWhoopStore();
+      if (!store.lastFetch || Date.now() - store.lastFetch > 300000) {
+        fetchWhoopData();
+      }
+    }
+
+    // Check for manual token on config save
+    window._whoopSaveManual = saveManualToken;
   })();
 
   console.log('%c⚡ FORGE ULTRA-PREMIUM ENGINE v6.0', 'color:#1dacd6;font-weight:bold;font-size:16px;background:linear-gradient(135deg,#0a0a0b,#141416);padding:6px 16px;border-radius:6px;border:1px solid rgba(29,172,214,0.3);');
