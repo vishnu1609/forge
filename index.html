@@ -475,6 +475,202 @@ body {
 .log-quick-btn:hover { background: var(--acid); color: #000; }
 }
 
+/* ── PREMIUM GRAPHICS ── */
+
+/* Animated gradient border on expanded sessions */
+@keyframes borderGlow {
+  0% { border-color: rgba(29,172,214,0.15); box-shadow: 0 0 15px rgba(29,172,214,0.05), inset 0 0 15px rgba(29,172,214,0.02); }
+  50% { border-color: rgba(29,172,214,0.3); box-shadow: 0 0 30px rgba(29,172,214,0.1), inset 0 0 20px rgba(29,172,214,0.03); }
+  100% { border-color: rgba(29,172,214,0.15); box-shadow: 0 0 15px rgba(29,172,214,0.05), inset 0 0 15px rgba(29,172,214,0.02); }
+}
+.sb:has(.sb-body.open) {
+  animation: borderGlow 3s ease-in-out infinite;
+}
+
+/* Ambient orb behind expanded session */
+.sb:has(.sb-body.open)::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 60%;
+  height: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse, rgba(29,172,214,0.04) 0%, transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+  filter: blur(40px);
+}
+
+/* Staggered exercise row fade-in */
+@keyframes exRowIn {
+  from { opacity: 0; transform: translateX(-12px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.sb-body.open .ex-table tbody tr {
+  animation: exRowIn 0.4s ease-out both;
+}
+.sb-body.open .ex-table tbody tr:nth-child(1) { animation-delay: 0.05s; }
+.sb-body.open .ex-table tbody tr:nth-child(2) { animation-delay: 0.1s; }
+.sb-body.open .ex-table tbody tr:nth-child(3) { animation-delay: 0.15s; }
+.sb-body.open .ex-table tbody tr:nth-child(4) { animation-delay: 0.2s; }
+.sb-body.open .ex-table tbody tr:nth-child(5) { animation-delay: 0.25s; }
+.sb-body.open .ex-table tbody tr:nth-child(6) { animation-delay: 0.3s; }
+.sb-body.open .ex-table tbody tr:nth-child(7) { animation-delay: 0.35s; }
+.sb-body.open .ex-table tbody tr:nth-child(8) { animation-delay: 0.4s; }
+.sb-body.open .ex-table tbody tr:nth-child(9) { animation-delay: 0.45s; }
+.sb-body.open .ex-table tbody tr:nth-child(10) { animation-delay: 0.5s; }
+.sb-body.open .ex-table tbody tr:nth-child(11) { animation-delay: 0.55s; }
+.sb-body.open .ex-table tbody tr:nth-child(12) { animation-delay: 0.6s; }
+.sb-body.open .ex-table tbody tr:nth-child(13) { animation-delay: 0.65s; }
+
+/* Glowing S1/S2 strength badges */
+.ex-num[style*="color:var(--acid)"] {
+  text-shadow: 0 0 8px rgba(29,172,214,0.6), 0 0 20px rgba(29,172,214,0.3);
+  position: relative;
+}
+.ex-num[style*="color:var(--acid)"]::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(29,172,214,0.12) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+/* Enhanced exercise hover — left accent glow + lift */
+@media (hover: hover) and (pointer: fine) {
+  .ex-table tbody tr:hover {
+    background: linear-gradient(90deg, rgba(29,172,214,0.06) 0%, rgba(29,172,214,0.02) 15%, rgba(255,255,255,0.02) 100%) !important;
+    box-shadow: inset 3px 0 0 var(--acid);
+  }
+  .ex-table tbody tr:hover .ex-name {
+    text-shadow: 0 0 12px rgba(29,172,214,0.3);
+  }
+}
+
+/* Shimmer effect on technique tags */
+@keyframes tagShimmer {
+  0% { background-position: -100% 0; }
+  100% { background-position: 200% 0; }
+}
+.ttag {
+  position: relative;
+  overflow: hidden;
+}
+.ttag::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0;
+  width: 100%; height: 100%;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.1) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: tagShimmer 3s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* Animated gradient on session name when expanded */
+@keyframes nameGradient {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+.sb:has(.sb-body.open) .sb-name {
+  background: linear-gradient(90deg, var(--bright), var(--acid), var(--teal), var(--bright));
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: nameGradient 4s ease infinite;
+}
+
+/* Color bar expand animation */
+.sb:has(.sb-body.open) .color-bar {
+  box-shadow: 0 0 12px currentColor, 0 0 24px currentColor;
+  transition: box-shadow 0.6s ease;
+}
+
+/* Pulsing coaching cue bold text */
+.note-cell strong {
+  transition: color 0.3s;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ex-table tbody tr:hover .note-cell strong {
+    color: var(--bright);
+    text-shadow: 0 0 6px rgba(29,172,214,0.2);
+  }
+}
+
+/* Warm-up section subtle glow */
+.sb-body.open .sb-inner > div:first-child {
+  position: relative;
+}
+.sb-body.open .sb-inner > div:first-child::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 80px;
+  height: 80px;
+  background: radial-gradient(circle, rgba(29,172,214,0.08) 0%, transparent 70%);
+  border-radius: 50%;
+  pointer-events: none;
+  filter: blur(15px);
+}
+
+/* Volume summary glow bar */
+.daily-totals {
+  position: relative;
+  overflow: hidden;
+}
+.daily-totals::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(29,172,214,0.3), rgba(51,153,204,0.2), transparent);
+}
+
+/* LOG button enhanced hover */
+@media (hover: hover) and (pointer: fine) {
+  .log-quick-btn:hover {
+    box-shadow: 0 0 12px rgba(29,172,214,0.4), 0 2px 8px rgba(0,0,0,0.3);
+    transform: scale(1.05);
+  }
+}
+
+/* Neck exercise row special styling */
+.ex-num[style*="color:var(--purple)"] {
+  text-shadow: 0 0 8px rgba(177,135,255,0.5);
+}
+
+/* Core exercise rows ambient */
+.abs-row {
+  background: linear-gradient(90deg, rgba(127,212,236,0.03) 0%, rgba(29,172,214,0.02) 50%, transparent 100%);
+}
+@media (hover: hover) and (pointer: fine) {
+  .abs-row:hover {
+    background: linear-gradient(90deg, rgba(127,212,236,0.06) 0%, rgba(29,172,214,0.03) 50%, rgba(255,255,255,0.02) 100%) !important;
+  }
+}
+
+/* Section title reveal animation */
+@keyframes sectionReveal {
+  from { opacity: 0; transform: translateY(8px); filter: blur(4px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+.sb-body.open .sb-inner > div:first-child {
+  animation: sectionReveal 0.5s ease-out;
+}
+.sb-body.open .ex-table-wrap {
+  animation: sectionReveal 0.5s ease-out 0.1s both;
+}
+.sb-body.open .daily-totals {
+  animation: sectionReveal 0.5s ease-out 0.3s both;
+}
+
 /* ── NUTRITION ── */
 .nutrition-section { padding: 80px 64px; max-width: 1400px; margin: 0 auto; }
 @media (max-width: 768px) { .nutrition-section { padding: 60px 20px; } }
