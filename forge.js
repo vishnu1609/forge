@@ -358,10 +358,10 @@ const extraRows = d => window.forgeFood.list(d).map(x => `<li><button data-food=
 const addFood = '<div class="fx-row fd-two"><button class="fx-quiet wide fd-add" data-food="add">Add food</button><button class="fx-quiet wide fd-add" data-scan="open">Scan barcode</button></div>';
 let lastWater = 0;
 function renderFuel() {
-  const N = API().NUTRITION['p' + (program().phase + 1)], d = fuelDay();
+  const N = window.forgeTune.target(program().phase), d = fuelDay();
   const e = eatenToday(N, d), { cal, pro, carb, fat } = e;
   const meter = (n, v, t, u) => `<div class="fx-meter"><span>${n}</span><b>${v.toLocaleString('en-US')}<i> / ${t.toLocaleString('en-US')}${u}</i></b><div role="meter" aria-label="${n}" aria-valuenow="${v}" aria-valuemin="0" aria-valuemax="${t}"><div style="--v:${Math.min(1, v / t)}"></div></div></div>`;
-  const html = `<div class="fx-cardhead"><h2>Fuel</h2><span>${leftText(N, e)}</span></div>
+  const html = `<div class="fx-cardhead"><h2>Fuel</h2><span>${leftText(N, e)}</span></div>${window.forgeTune.check().s === 'ask' ? '<button class="tn-tip" data-go="fuel" data-to="fxTune">Your weight trend suggests a new calorie target<b>See it</b></button>' : ''}
     <div class="fx-meters">${meter('Calories', cal, N.cal, '')}${meter('Protein', pro, N.protein, ' g')}${meter('Carbs', carb, N.carbs, ' g')}${meter('Fat', fat, N.fat, ' g')}</div>
     <ul class="fx-meals">${N.meals.map((m, i) => `<li><button role="checkbox" aria-checked="${d.meals.includes(i)}" data-meal="${i}"><span class="fx-tick">${ICON.check}</span><span class="fx-n">${esc(m.name.replace(/^Meal \d+:\s*/, ''))}<i>${esc(m.time)}</i></span><span class="fx-t"><b>${macro(m, /P:\s*(\d+)/)} g</b><i>${macro(m, /(\d+)\s*kcal/)} kcal</i></span></button></li>`).join('')}${extraRows(d)}</ul>${addFood}
     <div class="fx-water"><span>Water<i>${(d.water * .5).toFixed(1)} of 3.5 L</i></span><canvas class="fm-water" data-level="${Math.min(1, d.water / 7)}" data-from="${lastWater}" aria-hidden="true"></canvas><button data-water="-1" aria-label="Remove half a litre" ${d.water ? '' : 'disabled'}>${ICON.minus}</button><button data-water="1" aria-label="Add half a litre">${ICON.plus}</button></div>`;
@@ -406,7 +406,7 @@ function renderPhase() {
   $('#fxPhase').innerHTML = `<div class="fx-cardhead"><h2>${p.set ? `Week ${p.week} of 32` : 'Your 32 weeks'}</h2><span>${p.set ? ph[2] : ''}</span></div>
     <div class="fx-phases" aria-hidden="true">${PHASES.map((x, i) => `<i style="flex:${x[1] - x[0] + 1}" class="${p.set && i < p.phase ? 'past' : i === p.phase && p.set ? 'now' : ''}"><u style="width:${p.set && i === p.phase ? (p.week - x[0] + 1) / (x[1] - x[0] + 1) * 100 : 0}%"></u></i>`).join('')}</div>
     <p class="fx-note">${p.set ? (p.deload ? 'Deload week. Sets are halved for you.' : !p.began ? 'Week 1 starts with your first workout.' : p.week < 32 ? `Next: ${(PHASES[p.phase + 1] || ph)[2].toLowerCase()}, week ${(PHASES[p.phase + 1] || ph)[0]}.` : 'Final week.') : 'Tell FORGE which week you’re in and it sets your calories and deloads.'}</p>
-    ${p.set ? `<dl class="fx-dl">${[['Eat', API().NUTRITION['p' + (p.phase + 1)].cal.toLocaleString('en-US') + ' kcal'], ['Protein', API().NUTRITION['p' + (p.phase + 1)].protein + ' g'], ['Weeks left in phase', ph[1] - p.week]].map(x => `<div><dt>${x[0]}</dt><dd>${x[1]}</dd></div>`).join('')}</dl>` : ''}${p.set ? '<button class="fx-text" data-go="plan">Open the plan</button>' : `<div class="fx-pick"><label for="fxWk">I’m in week</label><select id="fxWk">${Array.from({ length: 32 }, (_, i) => `<option>${i + 1}</option>`).join('')}</select><button class="fx-go" data-setweek>Set week</button></div>`}`;
+    ${p.set ? `<dl class="fx-dl">${[['Eat', window.forgeTune.target(p.phase).cal.toLocaleString('en-US') + ' kcal'], ['Protein', window.forgeTune.target(p.phase).protein + ' g'], ['Weeks left in phase', ph[1] - p.week]].map(x => `<div><dt>${x[0]}</dt><dd>${x[1]}</dd></div>`).join('')}</dl>` : ''}${p.set ? '<button class="fx-text" data-go="plan">Open the plan</button>' : `<div class="fx-pick"><label for="fxWk">I’m in week</label><select id="fxWk">${Array.from({ length: 32 }, (_, i) => `<option>${i + 1}</option>`).join('')}</select><button class="fx-go" data-setweek>Set week</button></div>`}`;
 }
 function renderResume() {
   const a = read('active', null), b = $('#fxResume'); b.hidden = !a || !$('#fxPlayer').hidden;
@@ -641,7 +641,7 @@ function suppRow(s, on) { const g = s.w && !on ? suppAgo(s.n) : null, ok = g != 
   return `<li><div><button class="tk" role="checkbox" aria-checked="${on}" data-supp="${esc(s.n)}" aria-label="${esc(s.n)} taken"><span class="fx-tick">${ICON.check}</span></button><button data-suppedit="${esc(s.id)}" aria-label="Edit ${esc(s.n)}"><span class="fx-n">${esc(s.n)}<i>${esc(s.d)}${w ? `${s.d ? '<br>' : ''}${w}` : ''}</i></span><span class="fx-t"><i>Edit</i></span></button></div></li>`; }
 let openMeal = null, seePhase = null;
 function renderFuelTab() {
-  const N = API().NUTRITION['p' + phaseNow()], d = fuelDay(), E = eatenToday(N, d), eaten = E.meals, { cal, pro } = E, next = N.meals.findIndex((_, i) => !d.meals.includes(i));
+  const N = window.forgeTune.target(program().phase), d = fuelDay(), E = eatenToday(N, d), eaten = E.meals, { cal, pro } = E, next = N.meals.findIndex((_, i) => !d.meals.includes(i));
   hero('fxFuelHero', { kind: 'upper', bar: N.label ? `Phase ${phaseNow()} of 7` : '', title: E.over ? (cal - N.cal).toLocaleString('en-US') : next < 0 ? 'Done' : (N.cal - cal).toLocaleString('en-US'), sub: E.over ? 'kcal over today’s target' : next < 0 ? 'Every meal eaten today' : 'kcal left today', facts: [`${pro} of ${N.protein} g protein`, `${(d.water * .5).toFixed(1)} of 3.5 L water`], btn: next < 0 ? '<button class="fx-quiet" data-water="1">Add water</button>' : `<button class="fx-go" data-meal="${next}">I ate ${esc(next === 0 ? 'meal 1' : 'meal ' + (next + 1))}</button><button class="fx-quiet" data-water="1">Add water</button>` });
   $('#fxFuelHero .fm-tank').dataset.level = Math.max(0, 1 - cal / N.cal);
   const bar = (n, v, t) => `<div class="fx-meter"><span>${n}</span><b>${v}<i> / ${t} g</i></b><div role="meter" aria-label="${n}" aria-valuenow="${v}" aria-valuemin="0" aria-valuemax="${t}"><div style="--v:${Math.min(1, v / t)}"></div></div></div>`;
@@ -649,8 +649,9 @@ function renderFuelTab() {
     <ul class="fx-meals split">${N.meals.map((m, i) => `<li><div><button class="tk" role="checkbox" aria-checked="${d.meals.includes(i)}" data-meal="${i}" aria-label="${esc(mealName(m))} eaten"><span class="fx-tick">${ICON.check}</span></button><button data-mealinfo="${i}" aria-expanded="${openMeal === i}"><span class="fx-n">${esc(mealName(m))}<i>${esc(m.time)}</i></span><span class="fx-t"><b>${macro(m, /P:\s*(\d+)/)} g</b><i>${macro(m, /(\d+)\s*kcal/)} kcal</i></span></button></div>${openMeal === i ? `<ul class="fx-dots">${m.desc.replace(/\.$/, '').split(/ · /).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</li>`).join('')}${extraRows(d)}</ul>${addFood}<a class="fx-quiet wide" href="diet.html#p${phaseNow()}">Recipes and swaps</a>`;
   $('#fxWater').innerHTML = `<div class="fx-cardhead"><h2>Water</h2><span>Goal 3.5 L</span></div><div class="fx-pool"><canvas class="fm-water" data-level="${Math.min(1, d.water / 7)}" data-from="${lastWater}" aria-hidden="true"></canvas><b>${(d.water * .5).toFixed(1)}<i> L</i></b></div><div class="fx-row"><button class="fx-quiet" data-water="-1" ${d.water ? '' : 'disabled'} aria-label="Remove half a litre">Undo</button><button class="fx-go" data-water="1">Drank half a litre</button></div>`; lastWater = Math.min(1, d.water / 7);
   const sp = d.supps || [], SL = SUPPS(), got = SL.filter(x => sp.includes(x.n)).length; $('#fxSupps').innerHTML = `<div class="fx-cardhead"><h2>Supplements</h2><span>${got ? `${got} of ${SL.length} taken` : SL.length ? 'Tap when taken' : ''}</span></div>${SL.length ? `<ul class="fx-meals split">${SL.map(x => suppRow(x, sp.includes(x.n))).join('')}</ul>` : '<p class="fx-note">Nothing on your list yet.</p>'}<button class="fx-quiet wide fd-add" data-suppedit="">Add supplement</button>`;
-  const v = seePhase || phaseNow(), V = API().NUTRITION['p' + v], ph = PHASES[v - 1];
+  const v = seePhase || phaseNow(), V = window.forgeTune.target(v - 1), ph = PHASES[v - 1];
   $('#fxTargets').innerHTML = `<div class="fx-cardhead"><h2>Targets by phase</h2><span>Weeks ${ph[0]}–${ph[1]}</span></div><div class="fx-seg nums" role="group" aria-label="Phase">${PHASES.map((p, i) => `<button data-phase="${i + 1}" aria-pressed="${v === i + 1}" aria-label="Phase ${i + 1}, ${p[2]}">${i + 1}</button>`).join('')}</div><h3 id="fxPhaseName">${esc(ph[2])}${v === phaseNow() ? '<em>Now</em>' : ''}</h3><dl class="fx-big four"><div><dd id="fxKcal">${V.cal.toLocaleString('en-US')}</dd><dt>kcal</dt></div><div><dd>${V.protein}</dd><dt>g protein</dt></div><div><dd>${V.carbs}</dd><dt>g carbs</dt></div><div><dd>${V.fat}</dd><dt>g fat</dt></div></dl><ul class="fx-recs" id="fxPhaseMeals">${V.meals.map(m => `<li><span>${esc(mealName(m))}<i>${esc(m.time)}</i></span><b>${macro(m, /(\d+)\s*kcal/)} kcal</b></li>`).join('')}</ul><p class="fx-note">${esc(V.note.replace(/ Full recipes.*$/, ''))}</p>`;
+  window.forgeTune.render();
   if (!$('#fxRules').innerHTML) { const li = c => $$(`#nutrition .${c} li`).map(l => [l.textContent.trim(), '']); $('#fxRules').innerHTML = `<div class="fx-cardhead"><h2>Food rules</h2></div><details class="fx-more"><summary>Do</summary>${list2(li('rules-do'))}</details><details class="fx-more"><summary>Don’t</summary>${list2(li('rules-dont'))}</details>`; }
   if (FM()) FM().scan();
 }
@@ -678,7 +679,7 @@ function roadPlay() {
   const t0 = performance.now(), step = n => { const k = Math.min(1, (n - t0) / 6500), s = $('#fxRoad'); if (!s || !s.offsetParent) return; road(32 * (k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2)); if (k < 1) roadRun = requestAnimationFrame(step); }; roadRun = requestAnimationFrame(step);
 }
 function renderPlanTab() {
-  const p = program(), ph = PHASES[p.phase], N = API().NUTRITION['p' + (p.phase + 1)], w = bodyLog('weight').pop();
+  const p = program(), ph = PHASES[p.phase], N = window.forgeTune.target(p.phase), w = bodyLog('weight').pop();
   hero('fxPlanHero', { kind: 'upper', bar: '32-week plan', title: p.set ? 'Week ' + p.week : '32 weeks', sub: p.set ? ph[2] : 'From 107 kg to 91–94 kg', facts: p.set ? [32 - p.week + ' weeks to go', p.deload ? 'deload week' : ''] : ['7 phases'], btn: '' });
   /* the road ahead: expected weight week by week, with you on it */
   const X = k => 16 + k / 32 * 328, Y = v => 30 + (107 - v) / 16 * 120, path = PATH, pt = path.map((q, i) => (i ? 'L' : 'M') + X(q[0]).toFixed(1) + ' ' + Y(q[1]).toFixed(1)).join(''), me = w && p.set ? [X(p.week), Y(Math.max(91, Math.min(109, w.y)))] : null;
@@ -981,7 +982,7 @@ async function click(e) {
   if (b.closest('#fxPlayer')) { playerClick(b); return; }
   const d = b.dataset;
   if (b.classList.contains('log-quick-btn')) { e.stopImmediatePropagation(); e.preventDefault(); const id = b.closest('.sb').id; if (PROGRAM[id]) start(id, PROGRAM[id].ex.findIndex(x => key(x.name) === key(b.dataset.exercise))); return; }
-  if (d.go) return show(d.go);
+  if (d.go) { show(d.go); if (d.to) setTimeout(() => { const t = document.getElementById(d.to); if (t) t.scrollIntoView({ block: 'center', behavior: calm.matches ? 'instant' : 'smooth' }); }, 420); return; }
   if (d.start) return start(d.start);
   if (d.span) { span = +d.span; return renderSum(); }
   if (d.muscle) return pickMuscle(d.muscle, true);
@@ -1036,7 +1037,7 @@ function syncWeek() {
 const setsOf = h => h.sets.map(s => (s.w ? kg(s.w) + 'x' : '') + s.r).join(' ');
 function coachProgram() { return WEEK.map(d => { const id = byDay(d), P = id && PROGRAM[id]; return DAYNAME[d] + ': ' + (P ? P.name + ' (' + P.sub + ')' + (P.ex.length ? ': ' + P.ex.map(e => `${e.name} ${e.sets}x${e.lo === e.hi ? e.lo : e.lo + '-' + e.hi}`).join('; ') : '') : 'Rest and mobility'); }).join('\n') + '\nPhases: ' + PHASES.map((p, i) => { const n = API().NUTRITION['p' + (i + 1)]; return `weeks ${p[0]}-${p[1]} ${p[2]} ${n.cal} kcal, ${n.protein} g protein`; }).join('; ') + '\nExpected weight: ' + MILES.map(m => `week ${m[0]} ${m[1]} kg`).join(', '); }
 function coachData() {
-  const p = program(), N = API().NUTRITION['p' + (p.phase + 1)], f = fuelDay(), now = new Date(), id = byDay(now.getDay()), P = id && PROGRAM[id], meal = m => `${mealName(m)} (${m.time}, ${macro(m, /(\d+)\s*kcal/)} kcal, ${macro(m, /P:\s*(\d+)/)} g protein): ${m.desc}`, F = read('fuel', {}), w = worked();
+  const p = program(), N = window.forgeTune.target(p.phase), f = fuelDay(), now = new Date(), id = byDay(now.getDay()), P = id && PROGRAM[id], meal = m => `${mealName(m)} (${m.time}, ${macro(m, /(\d+)\s*kcal/)} kcal, ${macro(m, /P:\s*(\d+)/)} g protein): ${m.desc}`, F = read('fuel', {}), w = worked();
   const names = [...new Set(logs().map(l => key(l.exercise)))].filter(k => EX[k]);
   return {
     now: DAYNAME[now.getDay()] + ' ' + today() + ', ' + ['night', 'morning', 'afternoon', 'evening'][Math.floor(now.getHours() / 6)], plan: p.set ? { week: p.week, phase: PHASES[p.phase][2], deload: p.deload } : 'week not set yet',
@@ -1052,7 +1053,7 @@ function phaseOn(D) { const p = program(), w = Math.max(1, p.week - (!D.sunday &
 /* the panther's mood follows today's recovery score: 1 recovered, 0 okay or unknown, -1 low */
 const mood = () => { const d = read('whoop', null), v = d && d.v === 2 && !d.old && d.rec && d.rec.day === today() ? d.rec.v : null; return typeof v !== 'number' ? 0 : v >= 67 ? 1 : v >= 34 ? 0 : -1; };
 document.addEventListener('input', e => { if (e.target.id === 'wuW' || e.target.id === 'wuBar') warmOut(); });
-window.forgeUI = { altsFor, best, mood, muscles: (from, to) => { const got = {}; logs().forEach(l => { const e = EX[key(l.exercise)]; if (e && l.date >= from && l.date <= to) e.groups.forEach((g, i) => { got[g] = (got[g] || 0) + (repList(l).length || +l.sets || 0) * (i ? .35 : 1); }); }); return got; }, gname: g => GNAME[g], history, e1rm, eatenToday, bodyLog, phaseOn, metres: n => !!(EX[key(n)] || {}).meters, coachData, coachProgram,  $, $$, esc, ICON, toast, openSheet, closeSheet, hideSheet, lineChart, hero, today, iso, parse, daysAgo, shortDate, ago, kg, field, card, show, dirty: v => { if (S) S.dirty = v; }, view: () => view };
+window.forgeUI = { plan: program, PHASES, expect, altsFor, best, mood, muscles: (from, to) => { const got = {}; logs().forEach(l => { const e = EX[key(l.exercise)]; if (e && l.date >= from && l.date <= to) e.groups.forEach((g, i) => { got[g] = (got[g] || 0) + (repList(l).length || +l.sets || 0) * (i ? .35 : 1); }); }); return got; }, gname: g => GNAME[g], history, e1rm, eatenToday, bodyLog, phaseOn, metres: n => !!(EX[key(n)] || {}).meters, coachData, coachProgram,  $, $$, esc, ICON, toast, openSheet, closeSheet, hideSheet, lineChart, hero, today, iso, parse, daysAgo, shortDate, ago, kg, field, card, show, dirty: v => { if (S) S.dirty = v; }, view: () => view };
 
 document.addEventListener('DOMContentLoaded', () => {
   if (!API()) return;

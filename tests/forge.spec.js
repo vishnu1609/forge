@@ -466,6 +466,26 @@ test.describe('Private database sync', () => {
     await page.evaluate(() => localStorage.removeItem('forge_workout')); await sync(page); expect(await stored(page, 'workout')).toHaveLength(5); expect(await srv(page)).toHaveLength(5);
   });
 
+  const foods = { 8901058851311: { n: 'Rolled Oats', kcal: 380, p: 13, c: 60, f: 7, serve: 40 } }, reminders = { train: { on: true, at: '18:30' }, food: { on: false, at: '21:30' } };
+  test('scanned foods and reminder times go up, come back on a new phone, and an older version cannot delete them', async ({ page }) => {
+    await fake(page); await open(page, '', { ...cfg, foods, reminders }); expect(await sync(page)).toBe('synced'); expect((await srv(page)).map(r => r.id).sort()).toEqual(['foods:8901058851311', 'reminders:1']);
+    await page.evaluate(() => ['foods', 'reminders', 'sync'].forEach(k => localStorage.removeItem('forge_' + k))); await sync(page); expect(await stored(page, 'foods')).toEqual(foods); expect(await stored(page, 'reminders')).toEqual(reminders);
+    /* lost on this phone without the sync memory being lost too */
+    await page.evaluate(() => localStorage.removeItem('forge_foods')); await sync(page); expect(await stored(page, 'foods')).toEqual(foods);
+    await put(page, [{ id: 'foods:8901058851311', kind: 'foods', data: null, deleted: true }, { id: 'reminders:1', kind: 'reminders', data: null, deleted: true }]); await sync(page); expect(await stored(page, 'foods')).toEqual(foods); expect(await stored(page, 'reminders')).toEqual(reminders); expect(await srv(page)).toHaveLength(2);
+  });
+
+  test('scanned foods and reminders are in the backup, and bad ones are left out', async ({ page }) => {
+    await open(page, '', { foods, reminders }); const b = await page.evaluate(() => window.forgeStore.backup()); b.app.foods.bad = { n: 'x', kcal: 1 }; b.app.foods['12345678'] = { n: 'Ok', kcal: '"><img>', p: 1, c: 1, f: 1 };
+    await page.evaluate(async t => { localStorage.removeItem('forge_foods'); localStorage.removeItem('forge_reminders'); await window.forgeStore.restore(new File([t], 'b.json')); }, JSON.stringify(b));
+    const f = await stored(page, 'foods'); expect(Object.keys(f).sort()).toEqual(['12345678', '8901058851311']); expect(f['12345678'].kcal).toBe(0); expect(await stored(page, 'reminders')).toEqual(reminders);
+  });
+
+  test('a calorie step from each phone is kept, newest tap wins', async ({ page }) => {
+    await fake(page); await page.addInitScript(d => localStorage.getItem('srv') || localStorage.setItem('srv', JSON.stringify([{ id: 'program:1', kind: 'program', deleted: false, updated_at: '2026-01-01T00:00:00Z', data: { eat: [{ ph: 0, d: -150, at: d[0], t: 1 }, { ph: 0, d: -300, at: d[1], t: 5 }] } }])), [day(-9), day(-1)]);
+    await open(page, '', { ...cfg, program: { eat: [{ ph: 0, d: 0, at: day(-1), t: 9 }] } }); await sync(page); expect((await stored(page, 'program')).eat.map(x => x.d)).toEqual([-150, 0]);
+  });
+
   test('offline sync says so and keeps every log; secret keys are refused', async ({ page }) => {
     await fake(page); await page.addInitScript(() => { window.offline = true; }); await open(page, '', { ...cfg, workout: bench([6, 6]) });
     expect(await sync(page)).toBe('error'); expect(await stored(page, 'workout')).toHaveLength(1);
@@ -949,5 +969,49 @@ test.describe('Layout', () => {
         T.forEach((a, i) => { if (a[3] > innerWidth + 1 || a[2] < -1) out.push('off: ' + a[1]); for (let j = i + 1; j < T.length; j++) { const b = T[j]; if (a[0] !== b[0] && Math.min(a[3], b[3]) - Math.max(a[2], b[2]) > 3 && Math.min(a[5], b[5]) - Math.max(a[4], b[4]) > 3) out.push(a[1] + ' / ' + b[1]); } }); return out; });
       expect(bad, v + ' at ' + w).toEqual([]);
     } }
+  });
+});
+
+test.describe('Calorie target', () => {
+  /* three trained weeks, then a weigh-in every other day and food every day. per: kilos a week, meals: which were ticked */
+  const make = (per, { meals = [0, 1, 2], extra = 0, food = 14, weigh = 21, program } = {}) => ({ workout: [-21, -14, -7].map((n, i) => ({ ...bench([6, 6])[0], date: day(n), id: i + 1 })), ...(program ? { program } : {}),
+    body: Array.from({ length: Math.ceil(weigh / 2) }, (_, i) => ({ id: i + 1, date: day(-2 * i), weight: +(105 + per * -2 * i / 7 + (i % 2 ? .3 : -.3)).toFixed(1) })), fuel: Object.fromEntries(Array.from({ length: food }, (_, i) => [day(-1 - i), { meals, water: 0, ...(extra ? { extra: [{ id: 'e', n: 'Biryani', q: '', kcal: extra, p: 0, c: 0, f: 0 }] } : {}) }])) });
+  const card = page => page.locator('#fxTune');
+
+  test('too slow: suggests one step, changes nothing until approved, then meals, totals and Coach follow', async ({ page }) => {
+    const errors = trackErrors(page); await open(page, '#fuel', make(-.1)); await expect(card(page)).toContainText('Try 2,230 kcal'); await expect(card(page)).toContainText('Leave out the rotte at lunch'); expect(await stored(page, 'program')).toBeNull(); await expect(page.locator('#fxFuelHero h1')).toHaveText('2,380'); await noHorizontalScroll(page);
+    await page.locator('#fxNav [data-go="today"]').last().click(); await page.locator('.tn-tip').click(); await expect(card(page)).toBeInViewport();
+    await page.locator('[data-tune="yes"]').click(); await expect(page.locator('#fxFuelHero h1')).toHaveText('2,230'); await expect(page.locator('#fxKcal')).toHaveText('2,230'); await expect(card(page)).toContainText('Still learning');
+    await page.locator('[data-mealinfo="1"]').click(); await expect(page.locator('#fxMeals .fx-dots')).not.toContainText('rotte'); await expect(page.locator('#fxMeals')).toContainText('715 kcal');
+    const N = await page.evaluate(() => { const n = window.forgeTune.target(0), k = re => n.meals.reduce((s, m) => s + +m.macros.match(re)[1], 0); return [n.cal, k(/(\d+)\s*kcal/), n.carbs, k(/C:\s*(\d+)/), n.protein, k(/P:\s*(\d+)/), window.forgeUI.coachData().food.target]; }); expect(N[0]).toBe(N[1]); expect(N[2]).toBe(N[3]); expect(N[4]).toBe(N[5]); expect(N[6]).toContain('2230 kcal');
+    await page.reload(); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 6000 }); await expect(page.locator('#fxFuelHero h1')).toHaveText('2,230'); await page.locator('[data-tune="back"]').click(); await expect(page.locator('#fxFuelHero h1')).toHaveText('2,380'); expect(errors).toEqual([]);
+  });
+
+  test('every step in every phase keeps meals equal to the target', async ({ page }) => {
+    await open(page, '#fuel'); const bad = await page.evaluate(d => { const out = []; for (let ph = 0; ph < 7; ph++) for (const s of [-300, -150, 0, 150, 300]) { localStorage.setItem('forge_program', JSON.stringify({ eat: [{ ph, d: s, at: d, t: 1 }] })); const n = window.forgeTune.target(ph), b = window.forgeAPI.NUTRITION['p' + (ph + 1)], k = re => n.meals.reduce((t, m) => t + +m.macros.match(re)[1], 0), same = JSON.stringify(n.meals.map(m => m.desc)) === JSON.stringify(b.meals.map(m => m.desc)); if (n.cal !== b.cal + s || k(/(\d+)\s*kcal/) !== n.cal || k(/C:\s*(\d+)/) !== n.carbs || same !== (s === 0)) out.push([ph, s]); } return out; }, day(0)); expect(bad).toEqual([]);
+  });
+
+  for (const [name, per, o, want] of [['on plan', -.75, {}, 'On track'], ['too fast', -1.6, {}, 'Try 2,530 kcal'], ['slow but eating over', -.1, { extra: 500 }, 'Hit this target first'], ['slow but barely logged', -.1, { meals: [0] }, 'Log everything first'], ['fast because he eats too little', -1.6, { meals: [0, 1], extra: 300 }, 'Eat the full target first'], ['too few food days', -.1, { food: 5 }, '5 of 10'], ['too few weigh-ins', -.1, { weigh: 6 }, '3 of 5']])
+    test(`${name}: ${want}`, async ({ page }) => { await open(page, '#fuel', make(per, o)); await expect(card(page)).toContainText(want); if (!/^Try/.test(want)) await expect(page.locator('[data-tune="yes"]')).toHaveCount(0); });
+
+  test('Not now waits a week, and the step stops at 300 kcal', async ({ page }) => {
+    await open(page, '#fuel', make(-.1)); await page.locator('[data-tune="no"]').click(); await expect(card(page)).toContainText('Left as it is'); await page.evaluate(d => localStorage.setItem('forge_eat_skip', JSON.stringify(d)), day(-7)); await page.reload(); await expect(card(page)).toContainText('Try 2,230');
+    await page.evaluate(d => localStorage.setItem('forge_program', JSON.stringify({ eat: [{ ph: 0, d: -300, at: d, t: 1 }] })), day(-20)); await page.reload(); await expect(card(page)).toContainText('Time to ask someone');
+  });
+});
+
+test.describe('Blood tests', () => {
+  const rep = (n, ago, v, u = 'mg/dL', hi = 7.2) => ({ id: 'r' + ago + n.replace(/\W/g, ''), type: 'report', date: day(-ago), files: [], title: 'Blood test', kind: 'Blood test', from: '', notes: '', values: [{ n, v, u, lo: 3.5, hi }] });
+
+  test('type a whole test: only filled rows are saved, wrong numbers are explained, results chart', async ({ page }) => {
+    const errors = trackErrors(page); await open(page, '#health', { health: [rep('Uric acid', 90, 8.1)] }); await page.locator('#hxTrend [data-hx="labs"]').click(); const row = n => page.locator('.lb-row', { hasText: n });
+    await page.locator('#fxSheet .fx-go.wide').click(); await expect(page.locator('#lbErr')).toContainText('at least one');
+    await row('Uric acid').locator('input').first().fill('6,9'); await expect(row('Uric acid').locator('[name^=hi]')).toHaveValue('7.2'); await row('HbA1c').locator('input').first().fill('abc'); await page.locator('#fxSheet .fx-go.wide').click(); await expect(page.locator('#lbErr')).toContainText('HbA1c'); await noHorizontalScroll(page);
+    await row('HbA1c').locator('input').first().fill('5.4'); await page.locator('#fxSheet .fx-go.wide').click(); await expect(page.locator('#fxSheet')).toBeHidden(); const h = await stored(page, 'health'); expect(h).toHaveLength(2); expect(h[1].values.map(v => [v.n, v.v, v.hi])).toEqual([['Uric acid', 6.9, 7.2], ['HbA1c', 5.4, null]]);
+    await expect(page.locator('#hxNow')).toContainText('In range'); await expect(page.locator('#hxNow')).toContainText('Down 1.2'); await expect(page.locator('#hxChart svg')).toBeVisible(); await page.locator('[data-hx="test"][data-n="HbA1c"]').click(); await expect(page.locator('#hxNow')).toContainText('5.4 %'); await noHorizontalScroll(page); expect(errors).toEqual([]);
+  });
+
+  test('values in another unit are never joined into one line', async ({ page }) => {
+    await open(page, '#health', { health: [rep('Fasting glucose', 200, 5.6, 'mmol/L', 6), rep('fasting glucose', 100, 101, 'mg/dL', 100), rep('Fasting glucose', 5, 95, 'mg/dL', 100)] }); await expect(page.locator('#hxChart')).toContainText('Upper limit 100'); await expect(page.locator('#hxNow')).toContainText('Down 6'); await expect(page.locator('#hxNow')).toContainText('In range'); await expect(page.locator('#hxChart svg circle.raw')).toHaveCount(0); await expect(page.locator('.hx-tests')).toHaveCount(0);
   });
 });

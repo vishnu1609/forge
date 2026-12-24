@@ -1,4 +1,4 @@
-const CACHE_NAME = 'forge-v23';
+const CACHE_NAME = 'forge-v24';
 const ASSETS = [
   './',
   './index.html',
@@ -16,7 +16,7 @@ const ASSETS = [
   './forge.js',
   './forge-health.js',
   './forge-coach.js',
-  './forge-food.js',
+  './forge-food.js', './forge-tune.js',
   './forge-whoop.js', './forge-week.js', './forge-photos.js', './forge-share.js', './forge-voice.js', './forge-scan.js', './forge-remind.js',
   './icons/panther-face.png'
 ];
