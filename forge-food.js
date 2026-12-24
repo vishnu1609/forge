@@ -22,7 +22,7 @@ function open(keep) {
   sheet(`<h1>Add food</h1><p class="sh-sub">Anything you ate outside your plan.</p>
     <form class="fx-form" data-form="food">${U().field('What did you eat?', `<textarea name="what" rows="3" maxlength="400" placeholder="2 samosas and a cup of chai" enterkeyhint="done">${esc(words)}</textarea>`, 'Add amounts if you know them. It makes the numbers closer.')}
     <p class="fx-err" id="fdErr" role="alert" hidden></p>${ai ? '<button class="fx-go wide" id="fdAsk">Work out calories</button>' : '<button type="button" class="fx-go wide" data-food="key">Set up free AI</button>'}<button type="button" class="fx-quiet wide" data-food="self">Type the numbers myself</button></form>
-    <p class="fx-note">${ai ? `Only what you type here goes to ${C().who()}.` : 'The AI needs a free Gemini key. It is the same one Coach uses.'}</p>
+    <p class="fx-note">${ai ? `Only what you type here goes to ${C().goesTo()}.` : 'The AI needs a free Gemini or Groq key. It is the same one Coach uses.'}</p>
     ${old.length ? `<h2 class="fd-h">Add again</h2><div class="co-ask">${old.map((x, i) => `<button data-food="again" data-i="${i}">${esc(x.n)}<i>${x.q ? esc(x.q) + ', ' : ''}${x.kcal} kcal</i></button>`).join('')}</div>` : ''}`);
 }
 
@@ -30,7 +30,7 @@ const row = (x, i) => `<fieldset class="hx-row" data-fd="${i}"><legend>${items.l
 const pull = () => { document.querySelectorAll('[data-fd]').forEach(e => { const x = items[+e.dataset.fd], v = k => e.querySelector(`[name="${k}"]`).value; if (!x) return; x.n = v('n').trim(); x.q = v('q').trim(); NUM.forEach(([k, , m]) => { x[k] = v(k).trim() === '' ? '' : num(v(k), m); }); }); };
 const sum = () => items.reduce((s, x) => s + (+x.kcal || 0), 0).toLocaleString('en-US');
 function review(ai) {
-  sheet(`<h1>${editing ? 'Edit food' : ai ? 'Check it' : 'Add food'}</h1><p class="sh-sub">${ai ? `${C().who()}’s best estimate. Fix anything that looks wrong.` : 'Calories are enough. The rest is optional.'}</p>
+  sheet(`<h1>${editing ? 'Edit food' : ai ? 'Check it' : 'Add food'}</h1><p class="sh-sub">${ai ? `${C().by()}’s best estimate. Fix anything that looks wrong.` : 'Calories are enough. The rest is optional.'}</p>
     <form class="fx-form" data-form="foodsave">${items.map(row).join('')}<p class="fd-sum" aria-live="polite"><span>Total</span><b id="fdSum">${sum()}</b><i>kcal</i></p><p class="fx-err" id="fdErr" role="alert" hidden></p><button class="fx-go wide">${editing ? 'Save' : 'Add to today'}</button></form>${editing ? '<button class="fx-text danger" data-food="remove">Remove from today</button>' : ''}`);
   if (ai) U().dirty(true);
 }

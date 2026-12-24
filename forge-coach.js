@@ -1,17 +1,20 @@
-/* FORGE Coach: Gemini (free) or Claude (paid), called straight from this phone with the owner's own API key. The key decides which.
+/* FORGE Coach: Gemini or Groq (free) or Claude (paid), called straight from this phone with the owner's own API key. The key decides which.
+   With both free keys saved, Groq answers when Gemini cannot. A Claude key is never backed up by Groq, because Claude may hold health data.
    Google may use free-tier questions to improve its products, so medicines, results and the owner's name are never sent there.
    The key stays in localStorage: it is never synced and never in a backup. */
 (function () {
 'use strict';
 const U = () => window.forgeUI, D = () => window.forgeStore, esc = s => U().esc(s);
-const MODEL = 'claude-opus-5-6', GEMINI = 'gemini-3.8-flash', SPARE = 'gemini-3.5-flash-lite';
+const MODEL = 'claude-opus-5-6', GEMINI = 'gemini-3.8-flash', SPARE = 'gemini-3.5-flash-lite', GROQ = 'openai/gpt-oss-120b';
 /* talk: what the API gets, only ever appended to. shown: what is on screen. */
 let talk = [], shown = [], sent = '', busy = null, live = '';
 const key = () => D().config().aiKey || '';
-const free = () => !!key() && !/^sk-ant-/.test(key()), who = () => free() ? 'Gemini' : 'Claude';
+const groq = () => D().config().groqKey || '', ready = () => !!(key() || groq());
+const free = () => ready() && !/^sk-ant-/.test(key()), who = () => !free() ? 'Claude' : key() ? 'Gemini' : 'Groq';
+const backup = () => free() && !!key() && !!groq(), goesTo = () => backup() ? 'Gemini, or to Groq if Gemini cannot answer' : who(); let by = '';
 const shares = () => !free() && D().get('coach_health', false) === true;
 
-const rules = () => (free() ? RULES.replace(', Vishnu.', '.') : RULES).replace('You are Claude', 'You are ' + who()) + '\n\nHis weekly program:\n' + U().coachProgram();
+const rules = (name = who()) => (free() ? RULES.replace(', Vishnu.', '.') : RULES).replace('You are Claude', 'You are ' + (name === 'Groq' ? 'an open model running on Groq' : name)) + '\n\nHis weekly program:\n' + U().coachProgram();
 const RULES = `You are the coach inside FORGE, a personal training app used by one person, Vishnu. You are Claude; say so if asked.
 
 A system message gives you the current logs, today's plan and food. Newer ones replace older ones. Base every answer on that data and quote the numbers that matter. If something was never logged, say so instead of guessing.
@@ -32,12 +35,12 @@ function data() {
   return { ...o, health: { medicines: H.filter(h => h.type === 'rx').flatMap(h => (h.meds || []).filter(m => !m.until || m.until >= t).map(m => ({ name: m.name, dose: m.dose, when: m.when, food: m.food }))), results: H.filter(h => h.type === 'report').sort((a, b) => b.date.localeCompare(a.date)).flatMap(h => (h.values || []).map(v => ({ date: h.date, test: v.n, value: v.v, unit: v.u, labLow: v.lo, labHigh: v.hi }))).slice(0, 30) } };
 }
 
-async function lines(res, each) { const rd = res.body.getReader(), dec = new TextDecoder(); let buf = ''; for (;;) { const { done, value } = await rd.read(); buf += done ? '\n' : dec.decode(value, { stream: true }); const l = buf.split('\n'); buf = l.pop(); l.forEach(x => { if (x.startsWith('data:')) each(JSON.parse(x.slice(5))); }); if (done) return; } }
+async function lines(res, each) { const rd = res.body.getReader(), dec = new TextDecoder(); let buf = ''; for (;;) { const { done, value } = await rd.read(); buf += done ? '\n' : dec.decode(value, { stream: true }); const l = buf.split('\n'); buf = l.pop(); l.forEach(x => { if (x.startsWith('data:') && x.slice(5).trim() !== '[DONE]') each(JSON.parse(x.slice(5))); }); if (done) return; } }
 /* Google says why it turned a key down: blocked after being shared, not known (or minutes old), or no free use on that account */
 const refused = (m, status) => Object.assign(new Error(m), { status, blocked: /leaked|blocked/i.test(m), badKey: status === 401 || /api key not valid|api key expired/i.test(m) });
 /* Google's servers get overloaded: try the main model twice, then the lighter free one twice */
 async function gemini(call, body, signal) {
-  let res; const tries = [[GEMINI, 0], [GEMINI, 1000], [SPARE, 0], [SPARE, 2000]];
+  let res; const tries = [[GEMINI, 0], [GEMINI, 1000], [SPARE, 0], [SPARE, 2000]].slice(0, groq() ? 3 : 4);
   for (const [model, wait] of tries) {
     if (wait) await new Promise(ok => setTimeout(ok, wait + Math.random() * 300)); if (signal) signal.throwIfAborted();
     res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:${call}`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': key() }, body: JSON.stringify(body) });
@@ -54,9 +57,28 @@ async function askGemini(messages, onText, signal) {
   if (!stop) throw new Error('cut'); return { stop, content: [{ type: 'text', text: out }] };
 }
 
+/* Groq's free plan allows about 8,000 tokens a minute, so it gets the newest data once and only the last few messages */
+async function groqCall(body, signal) {
+  const no = (m, status, code) => Object.assign(new Error(m), { from: 'Groq', status, code });
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', signal, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + groq() }, body: JSON.stringify({ model: GROQ, reasoning_effort: 'low', include_reasoning: false, max_completion_tokens: 2000, ...body }) });
+  if (!res.ok) { const e = (await res.json().catch(() => ({}))).error || {}; throw no(e.message || '', res.status, e.code); } return res;
+}
+async function askGroq(messages, onText, signal) {
+  const text = m => typeof m.content === 'string' ? m.content : m.content.map(b => b.text || '').join(''), now = messages.filter(m => m.role === 'system').pop();
+  const res = await groqCall({ stream: true, messages: [{ role: 'system', content: rules('Groq') + (now ? '\n\n' + text(now) : '') }, ...messages.filter(m => m.role !== 'system').slice(-7).map(m => ({ role: m.role, content: text(m) }))] }, signal);
+  let out = '', stop = null;
+  await lines(res, ev => { if (ev.error) throw Object.assign(new Error(ev.error.message || ''), { from: 'Groq', status: 500 }); const c = ev.choices && ev.choices[0]; if (!c) return; if (c.delta && c.delta.content) { out += c.delta.content; onText(out); } if (c.finish_reason) stop = c.finish_reason === 'content_filter' ? 'refusal' : 'end_turn'; });
+  if (!stop) throw new Error('cut'); return { stop, content: [{ type: 'text', text: out }] };
+}
+/* Gemini first; Groq when Gemini is busy, used up or refuses the key. No connection or a closed sheet is not Gemini's fault. */
+async function either(first, second, signal) {
+  if (!key()) { by = 'Groq'; return second(); } by = 'Gemini';
+  try { return await first(); } catch (e) { if (!groq() || signal && signal.aborted || !(e.status || e.message === 'cut')) throw e; by = 'Groq'; return second(); }
+}
+
 /* one streamed reply. Returns the finished message with every block intact, so it can be sent back unchanged. */
 async function ask(messages, onText, signal) {
-  if (free()) return askGemini(messages, onText, signal);
+  if (free()) return either(() => askGemini(messages, onText, signal), () => askGroq(messages, onText, signal), signal); by = 'Claude';
   const res = await fetch(D().config().aiEndpoint || 'https://api.anthropic.com/v1/messages', {
     method: 'POST', signal,
     headers: { 'content-type': 'application/json', 'x-api-key': key(), 'anthropic-version': '2023-06-01', 'anthropic-beta': 'server-side-fallback-2026-07-01', 'anthropic-dangerous-direct-browser-access': 'true' },
@@ -81,19 +103,30 @@ const FOOD = `Estimate the nutrition of what someone in Hyderabad, India ate. Th
 Make one item per food or drink, for the whole amount eaten. When no amount is given, use one normal home or restaurant serving. Count cooking oil, ghee, sugar and milk where they are usual. Calories must agree with the grams (protein 4, carbs 4, fat 9 per gram).
 "amount" is the portion you assumed, short, such as "2 pieces, 100 g". Whole numbers only. If the message names no food, return an empty list.
 Reply with JSON only: {"items":[{"name":"Samosa","amount":"2 pieces, 100 g","kcal":300,"protein":5,"carbs":32,"fat":17}]}`;
+const num = { type: 'number' }, str = { type: 'string' }, SHAPE = { type: 'object', additionalProperties: false, required: ['items'], properties: { items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'amount', 'kcal', 'protein', 'carbs', 'fat'], properties: { name: str, amount: str, kcal: num, protein: num, carbs: num, fat: num } } } } };
+const foodFrom = {
+  async Gemini(text, signal) {
+    const res = await gemini('generateContent', { systemInstruction: { parts: [{ text: FOOD }] }, contents: [{ role: 'user', parts: [{ text }] }], generationConfig: { responseMimeType: 'application/json' } }, signal), j = await res.json().catch(() => ({}));
+    if (!res.ok) throw refused(j.error && j.error.message || '', res.status); const c = ((j.candidates || [])[0] || {}).content; return (c && c.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
+  },
+  async Groq(text, signal) {
+    const res = await groqCall({ messages: [{ role: 'system', content: FOOD }, { role: 'user', content: text }], response_format: { type: 'json_schema', json_schema: { name: 'food', strict: true, schema: SHAPE } } }, signal).catch(e => { if (e.code === 'json_validate_failed') return null; throw e; });
+    const j = res ? await res.json().catch(() => ({})) : {}, c = (j.choices || [])[0]; return c && c.message && c.message.content || '';
+  },
+  async Claude(text, signal) {
+    by = 'Claude'; const res = await fetch(D().config().aiEndpoint || 'https://api.anthropic.com/v1/messages', { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-api-key': key(), 'anthropic-version': '2023-06-01', 'anthropic-beta': 'server-side-fallback-2026-07-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model: MODEL, max_tokens: 8000, fallbacks: 'default', system: FOOD, messages: [{ role: 'user', content: text }], output_config: { effort: 'low', format: { type: 'json_schema', schema: SHAPE } } }) }), j = await res.json().catch(() => ({}));
+    if (!res.ok) throw Object.assign(new Error(j.error && j.error.message || ''), { status: res.status }); return j.stop_reason === 'end_turn' ? (j.content || []).filter(p => p.type === 'text').map(p => p.text).join('') : '';
+  }
+};
 async function food(text, signal) {
-  const g = free(), num = { type: 'number' }, str = { type: 'string' };
-  const res = await (g ? gemini('generateContent', { systemInstruction: { parts: [{ text: FOOD }] }, contents: [{ role: 'user', parts: [{ text }] }], generationConfig: { responseMimeType: 'application/json' } }, signal)
-    : fetch(D().config().aiEndpoint || 'https://api.anthropic.com/v1/messages', { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-api-key': key(), 'anthropic-version': '2023-06-01', 'anthropic-beta': 'server-side-fallback-2026-07-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: MODEL, max_tokens: 8000, fallbacks: 'default', system: FOOD, messages: [{ role: 'user', content: text }], output_config: { effort: 'low', format: { type: 'json_schema', schema: { type: 'object', additionalProperties: false, required: ['items'], properties: { items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'amount', 'kcal', 'protein', 'carbs', 'fat'], properties: { name: str, amount: str, kcal: num, protein: num, carbs: num, fat: num } } } } } } } }) }));
-  const j = await res.json().catch(() => ({}));
-  if (!res.ok) { const m = j.error && j.error.message || ''; throw g ? refused(m, res.status) : Object.assign(new Error(m), { status: res.status }); }
-  const parts = g ? ((j.candidates || [])[0] || {}).content : j; let out = null;
-  if (g || j.stop_reason === 'end_turn') try { out = JSON.parse(((g ? parts && parts.parts : parts.content) || []).filter(p => p.text && !p.thought && (g || p.type === 'text')).map(p => p.text).join('').replace(/^\s*```(?:json)?|```\s*$/g, '')); } catch { /* not JSON */ }
-  const l = Array.isArray(out) ? out : out && out.items; if (!Array.isArray(l)) throw Object.assign(new Error(), { say: who() + ' could not work that out. Try other words, or type the numbers yourself.' });
+  const raw = await (free() ? either(() => foodFrom.Gemini(text, signal), () => foodFrom.Groq(text, signal), signal) : foodFrom.Claude(text, signal)); let out = null;
+  try { out = JSON.parse(raw.replace(/^\s*```(?:json)?|```\s*$/g, '')); } catch { /* not JSON */ }
+  const l = Array.isArray(out) ? out : out && out.items; if (!Array.isArray(l)) throw Object.assign(new Error(), { say: by + ' could not work that out. Try other words, or type the numbers yourself.' });
   return l.filter(x => x && typeof x === 'object');
 }
-const why = e => e.blocked ? 'Google blocked this key because it was shared somewhere. Make a new one at aistudio.google.com and paste it only in Coach settings.' : e.badKey ? 'Google did not accept that key. A new key can take a minute to start working, so wait and try again. If it still fails, copy it again in Coach settings.' : free() && e.status === 403 ? 'Google said no: ' + (e.message || 'this key has no access') : e.status === 401 ? 'That key does not work. Check it in Coach settings.' : e.status === 429 && free() ? 'You have used up the free Gemini questions for now. Wait a minute. If it still says this, try again tomorrow.' : e.status === 429 ? 'Too many questions at once. Wait a minute and ask again.' : e.status === 529 || e.status >= 500 ? who() + ' is busy. Try again in a moment.' : /credit/i.test(e.message) ? 'Your Claude API account is out of credit. Add some at platform.claude.com, under Billing.' : e.status ? e.message || who() + ' could not take that question.' : 'No connection. Try again when you are online.';
+const whyGroq = e => (backup() ? 'Gemini could not answer, and ' : '') + (e.status === 401 ? 'Groq did not accept your Groq key. Copy it again in Coach settings.' : e.status === 429 ? 'you have used up the free Groq questions for now. Wait a minute. If it still says this, try again tomorrow.' : e.status === 413 ? 'this chat is too long for free Groq. Start a new chat.' : e.status >= 500 ? 'Groq is busy. Try again in a few minutes.' : 'Groq said no: ' + (e.message || 'no reason given'));
+const why = e => e.from === 'Groq' ? whyGroq(e).replace(/^./, c => c.toUpperCase()) : e.blocked ? 'Google blocked this key because it was shared somewhere. Make a new one at aistudio.google.com and paste it only in Coach settings.' : e.badKey ? 'Google did not accept that key. A new key can take a minute to start working, so wait and try again. If it still fails, copy it again in Coach settings.' : free() && e.status === 403 ? 'Google said no: ' + (e.message || 'this key has no access') : e.status === 401 ? 'That key does not work. Check it in Coach settings.' : e.status === 429 && free() ? 'You have used up the free Gemini questions for now. Wait a minute. If it still says this, try again tomorrow.' : e.status === 429 ? 'Too many questions at once. Wait a minute and ask again.' : e.status === 529 || e.status >= 500 ? who() + ' is busy. Try again in a moment.' : /credit/i.test(e.message) ? 'Your Claude API account is out of credit. Add some at platform.claude.com, under Billing.' : e.status ? e.message || who() + ' could not take that question.' : 'No connection. Try again when you are online.';
 
 async function send(text) {
   text = text.trim(); if (!text || busy) return; const n = talk.length;
@@ -103,7 +136,7 @@ async function send(text) {
   try {
     const r = await ask(talk, t => { if (busy === mine) { live = t; paintLive(); } }, mine.signal); if (busy !== mine) return;
     const words = r.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
-    if (r.stop === 'refusal' || !words) { talk.length = n; shown.push({ bad: 1, text: who() + ' would not answer that one. Try asking it another way.' }); }
+    if (r.stop === 'refusal' || !words) { talk.length = n; shown.push({ bad: 1, text: by + ' would not answer that one. Try asking it another way.' }); }
     else { talk.push({ role: 'assistant', content: r.content }); sent = now; shown.push({ text: words }); }
   } catch (e) { if (busy !== mine) return; talk.length = n; shown.push({ bad: 1, text: why(e), again: text }); }
   busy = null; live = ''; draw();
@@ -125,30 +158,31 @@ function draw() {
 function paintLive() { const e = $('#coLive'), s = $('#fxSheet'); if (!e) return; const low = s.scrollHeight - s.scrollTop - s.clientHeight < 140; e.innerHTML = rich(live); if (low) s.scrollTop = s.scrollHeight; }
 let after = null;
 function setup(then) {
-  after = typeof then === 'function' ? then : null; const k = key();
-  U().openSheet(`<h1>${k ? 'Coach settings' : 'Meet your coach'}</h1><p class="sh-sub">${k ? who() + (free() ? ', free' : ' Opus 5.6') + ', reading' : 'Free with Gemini, and it reads'} your own FORGE logs.</p>
+  after = typeof then === 'function' ? then : null; const k = ready();
+  U().openSheet(`<h1>${k ? 'Coach settings' : 'Meet your coach'}</h1><p class="sh-sub">${k ? (backup() ? 'Gemini, with Groq as backup' : who()) + (free() ? ', free' : ' Opus 5.6') + ', reading' : 'Free with Gemini or Groq, and it reads'} your own FORGE logs.</p>
     ${k ? '' : '<ol class="fx-num"><li>Open aistudio.google.com and sign in with Google</li><li>Tap Get API key, then create one. Do not turn on billing</li><li>Paste the key here</li></ol>'}
-    <form class="fx-form" data-form="coach">${U().field('API key', `<input name="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${k ? 'Saved. Paste a new one to replace it' : 'Your Gemini key'}">`, 'Stays on this phone. Never synced or put in a backup.')}
-    <label class="co-share"><input type="checkbox" name="health" ${D().get('coach_health', false) === true ? 'checked' : ''}><span>Let Coach see my medicines and test results<i>Claude keys only. Never sent to Gemini. Photos, PDFs, notes and doctors’ names are never sent.</i></span></label>
+    ${free() && !groq() ? '<p class="fx-note"><b>Add a free backup.</b> At console.groq.com, sign in, open API Keys, create one and paste it here. Groq then answers when Gemini is busy.</p>' : ''}
+    <form class="fx-form" data-form="coach">${U().field('API key', `<input name="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${k ? 'Saved. Paste another to add or replace' : 'Your Gemini or Groq key'}">`, 'Stays on this phone. Never synced or put in a backup.')}
+    <label class="co-share"><input type="checkbox" name="health" ${D().get('coach_health', false) === true ? 'checked' : ''}><span>Let Coach see my medicines and test results<i>Claude keys only. Never sent to Gemini or Groq. Photos, PDFs, notes and doctors’ names are never sent.</i></span></label>
     <p class="fx-err" id="coErr" role="alert" hidden></p><button class="fx-go wide">Save</button></form>
-    <p class="fx-note">Each question goes out with your lifts, weight, food and plan. <b>Gemini</b> is free, but Google may use what you send to improve its products and people there may read it, so don’t type anything private. A paid <b>Claude</b> key (sk-ant-) works here too: Anthropic keeps questions for 30 days and charges per question.</p>
-    ${k ? '<button class="fx-text" data-co="forget">Remove my key from this phone</button>' : ''}`, { title: '', kind: 'upper' });
+    <p class="fx-note">Each question goes out with your lifts, weight, food and plan. <b>Gemini</b> is free, but Google may use what you send to improve its products and people there may read it, so don’t type anything private. <b>Groq</b> is free too, and says it normally does not keep what you send, or keeps it up to 30 days to fix faults or check misuse. A paid <b>Claude</b> key (sk-ant-) works here too: Anthropic keeps questions for 30 days and charges per question.</p>
+    ${k ? `<button class="fx-text" data-co="forget">Remove my key${key() && groq() ? 's' : ''} from this phone</button>` : ''}`, { title: '', kind: 'upper' });
 }
 function open() {
-  if (!key()) return setup();
+  if (!ready()) return setup();
   U().openSheet('<div id="coLog" aria-live="polite"></div>', { title: 'Coach', kind: 'upper', action: `<button class="px-ic" data-co="set" aria-label="Coach settings">${U().ICON.more}</button>` });
   $('#fxSheet').insertAdjacentHTML('beforeend', `<form class="co-bar" data-form="ask"><input id="coQ" name="q" aria-label="Ask your coach" placeholder="Ask your coach" autocomplete="off" enterkeyhint="send" maxlength="2000"><button class="fx-go" id="coSend">Ask</button>${shown.length ? '<button type="button" class="fx-text" data-co="new">New chat</button>' : ''}</form>`); draw();
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-co]'); if (!b) return; const k = b.dataset.co;
   if (k === 'q') send(b.textContent); if (k === 'again') { shown.splice(-2); send(b.dataset.q); } if (k === 'set') setup(); if (k === 'new') { fresh(); open(); }
-  if (k === 'forget') { const { aiKey, ...c } = D().config(); D().put('cloud_config', c); fresh(); U().closeSheet(true); U().toast('Key removed'); }
+  if (k === 'forget') { const { aiKey, groqKey, ...c } = D().config(); D().put('cloud_config', c); fresh(); U().closeSheet(true); U().toast('Key removed'); }
 });
 document.addEventListener('submit', e => {
   const f = e.target.closest('[data-form="ask"], [data-form="coach"]'); if (!f) return; e.preventDefault();
   if (f.dataset.form === 'ask') { const q = f.elements.q.value; if (!busy) { f.elements.q.value = ''; send(q); } return; }
-  const k = f.elements.key.value.trim(), err = $('#coErr'); if (k ? !/^[\w.-]{20,}$/.test(k) : !key()) { err.textContent = 'That does not look like a full key. Copy it again.'; err.hidden = false; return; }
-  const share = f.elements.health.checked; if (k || share !== (D().get('coach_health', false) === true)) { fresh(); D().put('coach_health', share); } if (k) D().put('cloud_config', { ...D().config(), aiKey: k }); if (after && key()) { const go = after; after = null; go(); } else open();
+  const k = f.elements.key.value.trim(), err = $('#coErr'); if (k ? !/^[\w.-]{20,}$/.test(k) : !ready()) { err.textContent = 'That does not look like a full key. Copy it again.'; err.hidden = false; return; }
+  const share = f.elements.health.checked; if (k || share !== (D().get('coach_health', false) === true)) { fresh(); D().put('coach_health', share); } if (k) D().put('cloud_config', { ...D().config(), [/^gsk_/.test(k) ? 'groqKey' : 'aiKey']: k }); if (after && ready()) { const go = after; after = null; go(); } else open();
 });
-window.forgeCoach = { open, setup, food, why, who, ready: () => !!key() };
+window.forgeCoach = { open, setup, food, why, who, goesTo, by: () => by || who(), ready };
 })();
