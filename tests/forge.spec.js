@@ -610,6 +610,25 @@ test.describe('Coach', () => {
     await page.fill('#coQ', 'more'); await page.locator('#coSend').click(); await expect.poll(() => seen.length).toBe(2); expect(seen[0].url).not.toContain(G); expect(JSON.stringify(seen)).not.toMatch(/Testmed|Secretname|Vishnu|You are Claude/); expect(seen[0].body.contents[1].parts[0].text).toContain('80x6 80x6'); expect(seen[1].body.contents.map(c => c.role)).toEqual(['user', 'user', 'model', 'user']);
   });
 
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, both = { cloud_config: { aiKey: 'AIzaTest_0123456789-abcdef', groqKey: 'gsk_Test0123456789abcdefgh' } }, sse = l => l.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join('');
+  const gem = (page, seen, wait, answer) => page.route('https://generativelanguage.googleapis.com/**', async r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors }); const b = r.request().postDataJSON(); seen.push(b); await new Promise(f => setTimeout(f, wait)); await r.fulfill(answer(b)).catch(() => {}); });
+  const good = () => ({ status: 200, headers: { ...cors, 'content-type': 'text/event-stream' }, body: sse([{ candidates: [{ content: { parts: [{ text: 'From Gemini' }] }, finishReason: 'STOP' }] }]) });
+  const groqs = (page, seen, status = 200) => page.route('https://api.groq.com/**', r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors }); seen.push(1); return r.fulfill(status === 200 ? { status, headers: { ...cors, 'content-type': 'text/event-stream' }, body: sse([{ choices: [{ delta: { content: 'From Groq' } }] }, { choices: [{ delta: {}, finish_reason: 'stop' }] }]) } : { status, headers: cors, json: { error: { message: 'x' } } }); });
+  const say = async page => { await page.locator('#fxDate ~ div [data-coach]').click(); await page.fill('#coQ', 'hi'); await page.locator('#coSend').click(); };
+
+  test('slow Gemini: Groq answers after four seconds, and the late answer never shows', async ({ page }) => {
+    const g = [], q = [], errors = trackErrors(page); await gem(page, g, 9000, good); await groqs(page, q); await open(page, '', both); await say(page); await expect(page.locator('.co-m').last()).toHaveText('From Groq', { timeout: 7000 }); await page.waitForTimeout(5500); await expect(page.locator('.co-m')).toHaveCount(2); await expect(page.locator('.co-m').last()).toHaveText('From Groq'); expect(errors).toEqual([]);
+  });
+  test('quick Gemini: short thinking is asked for, and Groq is never used', async ({ page }) => {
+    const g = [], q = []; await gem(page, g, 300, good); await groqs(page, q); await open(page, '', both); await say(page); await expect(page.locator('.co-m').last()).toHaveText('From Gemini'); await page.waitForTimeout(4500); expect(q).toHaveLength(0); expect(g[0].generationConfig.thinkingConfig.thinkingLevel).toBe('low');
+  });
+  test('slow Gemini and Groq used up: still waits for Gemini', async ({ page }) => {
+    const g = [], q = []; await gem(page, g, 6500, good); await groqs(page, q, 429); await open(page, '', both); await say(page); await expect(page.locator('.co-m').last()).toHaveText('From Gemini', { timeout: 12000 }); expect(q).toHaveLength(1);
+  });
+  test('a model that refuses the thinking setting is asked again without it', async ({ page }) => {
+    const g = []; await gem(page, g, 0, b => b.generationConfig.thinkingConfig ? { status: 400, headers: cors, json: { error: { message: 'Thinking level is not supported' } } } : good()); await open(page, '', { cloud_config: { aiKey: both.cloud_config.aiKey } }); await say(page); await expect(page.locator('.co-m').last()).toHaveText('From Gemini'); expect(g).toHaveLength(2);
+  });
+
   test('medicines are shared only after opting in, never the doctor', async ({ page }) => {
     const seen = []; await reply(page, seen, [{ type: 'text', text: 'ok' }]); await open(page, '', { health, cloud_config: { aiKey: KEY } });
     await page.locator('#fxDate ~ div [data-coach]').click(); await page.locator('[data-co="set"]').click(); await page.check('[name=health]'); await page.locator('[data-form="coach"] .fx-go').click(); await page.fill('#coQ', 'hi'); await page.locator('#coSend').click();

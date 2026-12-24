@@ -1,5 +1,5 @@
 /* FORGE Coach: Gemini or Groq (free) or Claude (paid), called straight from this phone with the owner's own API key. The key decides which.
-   With both free keys saved, Groq answers when Gemini cannot. A Claude key is never backed up by Groq, because Claude may hold health data.
+   With both free keys saved, Groq answers when Gemini cannot, or has written nothing after four seconds. A Claude key is never backed up by Groq, because Claude may hold health data.
    Google may use free-tier questions to improve its products, so medicines, results and the owner's name are never sent there.
    The key stays in localStorage: it is never synced and never in a backup. */
 (function () {
@@ -11,7 +11,7 @@ let talk = [], shown = [], sent = '', busy = null, live = '';
 const key = () => D().config().aiKey || '';
 const groq = () => D().config().groqKey || '', ready = () => !!(key() || groq());
 const free = () => ready() && !/^sk-ant-/.test(key()), who = () => !free() ? 'Claude' : key() ? 'Gemini' : 'Groq';
-const backup = () => free() && !!key() && !!groq(), goesTo = () => backup() ? 'Gemini, or to Groq if Gemini cannot answer' : who(); let by = '';
+const backup = () => free() && !!key() && !!groq(), goesTo = () => backup() ? 'Gemini, or to Groq if Gemini is slow or cannot answer' : who(); let by = '';
 const shares = () => !free() && D().get('coach_health', false) === true;
 
 const rules = (name = who()) => (free() ? RULES.replace(', Vishnu.', '.') : RULES).replace('You are Claude', 'You are ' + (name === 'Groq' ? 'an open model running on Groq' : name)) + '\n\nHis weekly program:\n' + U().coachProgram();
@@ -40,10 +40,12 @@ async function lines(res, each) { const rd = res.body.getReader(), dec = new Tex
 const refused = (m, status) => Object.assign(new Error(m), { status, blocked: /leaked|blocked/i.test(m), badKey: status === 401 || /api key not valid|api key expired/i.test(m) });
 /* Google's servers get overloaded: try the main model twice, then the lighter free one twice */
 async function gemini(call, body, signal) {
-  let res; const tries = [[GEMINI, 0], [GEMINI, 1000], [SPARE, 0], [SPARE, 2000]].slice(0, groq() ? 3 : 4);
+  /* long thinking is what made answers slow. If a model ever refuses the setting, ask once more without it */
+  body = { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingLevel: 'low' } } }; let res; const tries = [[GEMINI, 0], [GEMINI, 1000], [SPARE, 0], [SPARE, 2000]].slice(0, groq() ? 3 : 4);
   for (const [model, wait] of tries) {
     if (wait) await new Promise(ok => setTimeout(ok, wait + Math.random() * 300)); if (signal) signal.throwIfAborted();
-    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:${call}`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': key() }, body: JSON.stringify(body) });
+    const go = () => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:${call}`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': key() }, body: JSON.stringify(body) }); res = await go();
+    if (res.status === 400 && /thinking/i.test(await res.clone().text())) { const { thinkingConfig, ...g } = body.generationConfig; body = { ...body, generationConfig: g }; res = await go(); }
     if (res.status < 500) break;
   }
   return res;
@@ -76,8 +78,21 @@ async function either(first, second, signal) {
   try { return await first(); } catch (e) { if (!groq() || signal && signal.aborted || !(e.status || e.message === 'cut')) throw e; by = 'Groq'; return second(); }
 }
 
+/* a chat answer: Gemini gets a head start, then Groq joins in. Whoever writes first answers and the other is stopped. */
+const HEAD = 4000;
+function quickest(messages, onText, signal) {
+  return new Promise((ok, no) => {
+    let won = '', gErr = null, q = null, qErr = null; const C = {}; by = 'Gemini';
+    const run = (n, f) => { const c = C[n] = new AbortController(), stop = () => c.abort(); signal.addEventListener('abort', stop); if (signal.aborted) stop(); const take = () => { if (won) return; won = by = n; for (const o in C) if (o !== n) C[o].abort(); }; return f(messages, t => { take(); if (won === n) onText(t); }, c.signal).then(r => { take(); if (won === n) ok(r); }).finally(() => signal.removeEventListener('abort', stop)); };
+    const join = () => { if (q || won) return; q = run('Groq', askGroq).catch(e => { qErr = e; if (gErr || won === 'Groq' || signal.aborted) no(e); }); };
+    const timer = setTimeout(join, HEAD);
+    run('Gemini', askGemini).catch(e => { clearTimeout(timer); if (signal.aborted) return no(e); if (won === 'Groq') return; gErr = e; if (won) { won = ''; q = qErr = null; } if (qErr) return no(qErr); if (!(e.status || e.message === 'cut')) { if (!q) no(e); return; } join(); });
+  });
+}
+
 /* one streamed reply. Returns the finished message with every block intact, so it can be sent back unchanged. */
 async function ask(messages, onText, signal) {
+  if (key() && groq() && free()) return quickest(messages, onText, signal);
   if (free()) return either(() => askGemini(messages, onText, signal), () => askGroq(messages, onText, signal), signal); by = 'Claude';
   const res = await fetch(D().config().aiEndpoint || 'https://api.anthropic.com/v1/messages', {
     method: 'POST', signal,
@@ -161,7 +176,7 @@ function setup(then) {
   after = typeof then === 'function' ? then : null; const k = ready();
   U().openSheet(`<h1>${k ? 'Coach settings' : 'Meet your coach'}</h1><p class="sh-sub">${k ? (backup() ? 'Gemini, with Groq as backup' : who()) + (free() ? ', free' : ' Opus 5.6') + ', reading' : 'Free with Gemini or Groq, and it reads'} your own FORGE logs.</p>
     ${k ? '' : '<ol class="fx-num"><li>Open aistudio.google.com and sign in with Google</li><li>Tap Get API key, then create one. Do not turn on billing</li><li>Paste the key here</li></ol>'}
-    ${free() && !groq() ? '<p class="fx-note"><b>Add a free backup.</b> At console.groq.com, sign in, open API Keys, create one and paste it here. Groq then answers when Gemini is busy.</p>' : ''}
+    ${free() && !groq() ? '<p class="fx-note"><b>Add a free backup.</b> At console.groq.com, sign in, open API Keys, create one and paste it here. Groq then answers when Gemini is busy or slow.</p>' : ''}
     <form class="fx-form" data-form="coach">${U().field('API key', `<input name="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${k ? 'Saved. Paste another to add or replace' : 'Your Gemini or Groq key'}">`, 'Stays on this phone. Never synced or put in a backup.')}
     <label class="co-share"><input type="checkbox" name="health" ${D().get('coach_health', false) === true ? 'checked' : ''}><span>Let Coach see my medicines and test results<i>Claude keys only. Never sent to Gemini or Groq. Photos, PDFs, notes and doctors’ names are never sent.</i></span></label>
     <p class="fx-err" id="coErr" role="alert" hidden></p><button class="fx-go wide">Save</button></form>
