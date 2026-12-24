@@ -184,5 +184,7 @@ document.addEventListener('submit', e => {
   const k = f.elements.key.value.trim(), err = $('#coErr'); if (k ? !/^[\w.-]{20,}$/.test(k) : !ready()) { err.textContent = 'That does not look like a full key. Copy it again.'; err.hidden = false; return; }
   const share = f.elements.health.checked; if (k || share !== (D().get('coach_health', false) === true)) { fresh(); D().put('coach_health', share); } if (k) D().put('cloud_config', { ...D().config(), [/^gsk_/.test(k) ? 'groqKey' : 'aiKey']: k }); if (after && ready()) { const go = after; after = null; go(); } else open();
 });
+/* an older version saved a Groq key in Gemini's place */
+document.addEventListener('DOMContentLoaded', () => { const { aiKey, ...c } = D().config(); if (/^gsk_/.test(aiKey || '')) D().put('cloud_config', { ...c, groqKey: c.groqKey || aiKey }); });
 window.forgeCoach = { open, setup, food, why, who, goesTo, by: () => by || who(), ready };
 })();

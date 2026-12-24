@@ -502,6 +502,10 @@ test.describe('Extra food', () => {
     const n = sent.length; await page.evaluate(k => localStorage.setItem('forge_cloud_config', JSON.stringify({ aiKey: 'sk-ant-test0123456789abcdef', groqKey: k })), K); await page.route('https://api.anthropic.com/**', r => r.fulfill({ status: 529, headers: cors, json: {} })); await page.reload(); await page.waitForFunction(() => window.forgeCoach && window.forgeUI); expect(await said()).toContain('Claude is busy'); expect(sent).toHaveLength(n);
   });
 
+  test('a Groq key saved by an older version moves to its own place', async ({ page }) => {
+    await open(page, '#fuel', { cloud_config: { aiKey: 'gsk_Test0123456789abcdefgh' } }); expect(await page.evaluate(() => [window.forgeCoach.who(), JSON.parse(localStorage.forge_cloud_config).aiKey || ''])).toEqual(['Groq', '']);
+  });
+
   test('a refused Gemini key says what Google said', async ({ page }) => {
     let a; await page.route('https://generativelanguage.googleapis.com/**', r => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 200, headers: cors }) : r.fulfill({ status: a[0], headers: cors, json: { error: { message: a[1] } } })); await open(page, '#fuel', { cloud_config: { aiKey: G } }); await page.locator('#fxMeals [data-food="add"]').click(); await page.fill('[name=what]', 'dosa');
     for (const [code, msg, want] of [[403, 'Your API key was reported as leaked. Please use another API key.', 'blocked this key'], [401, 'API key not valid. Please pass a valid API key.', 'can take a minute'], [400, 'API key not valid. Please pass a valid API key.', 'can take a minute'], [403, 'Free tier unavailable', 'Google said no: Free tier unavailable'], [429, 'quota', 'used up the free']]) { a = [code, msg]; await page.locator('#fdAsk').click(); await expect(page.locator('#fdErr')).toContainText(want); }

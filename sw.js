@@ -1,4 +1,4 @@
-const CACHE_NAME = 'forge-v13';
+const CACHE_NAME = 'forge-v14';
 const ASSETS = [
   './',
   './index.html',
@@ -24,7 +24,7 @@ const ASSETS = [
 // Install — cache core assets
 self.addEventListener('install', e => {
   e.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS))
+    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' }))))
   );
   self.skipWaiting();
 });
@@ -50,7 +50,8 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
 
   e.respondWith(
-    fetch(e.request)
+    /* always ask the server if FORGE's own files changed, so an update shows on the next open, not 10 minutes later */
+    (url.origin === self.location.origin ? fetch(e.request, { cache: 'no-cache' }) : fetch(e.request))
       .then(response => {
         // Cache successful responses
         if (response.ok) {
