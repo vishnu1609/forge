@@ -52,7 +52,7 @@ function snapshot() {
   const p = get('program', null); if (p) m.set('program:1', { kind: 'program', data: p });
   get('health', []).forEach(h => m.set('health:' + h.id, { kind: 'health', data: h })); return m;
 }
-const union = (kind, a, b) => kind === 'taken' ? { ...a, ...b } : { ...a, ...b, meals: [...new Set([...(a.meals || []), ...(b.meals || [])])], supps: [...new Set([...(a.supps || []), ...(b.supps || [])])], water: Math.max(a.water || 0, b.water || 0) };
+const union = (kind, a, b) => kind === 'taken' ? { ...a, ...b } : { ...a, ...b, meals: [...new Set([...(a.meals || []), ...(b.meals || [])])], supps: [...new Set([...(a.supps || []), ...(b.supps || [])])], water: Math.max(a.water || 0, b.water || 0), ...(a.extra || b.extra ? { extra: [...new Map([].concat(a.extra || [], b.extra || []).filter(x => x && x.id).map(x => [x.id, x])).values()] } : {}) };
 /* write a batch of changes: [id, kind, data | null] */
 function apply(rows) {
   const by = {}; rows.forEach(r => (by[r[1]] = by[r[1]] || []).push(r));

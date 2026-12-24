@@ -401,6 +401,12 @@ test.describe('Private database sync', () => {
     await sync(page); const f = (await stored(page, 'fuel'))[day(0)]; expect(f.meals.sort()).toEqual([0, 1, 2]); expect(f.water).toBe(3); expect(await stored(page, 'workout')).toHaveLength(0);
   });
 
+  test('extra food added on two devices is kept from both', async ({ page }) => {
+    const x = (id, kcal) => ({ id, n: id, q: '', kcal, p: 0, c: 0, f: 0 }), f = l => ({ [day(0)]: { meals: [], water: 0, extra: l } }); await fake(page); await open(page, '', { ...cfg, fuel: f([x('a', 10)]) }); await sync(page);
+    await page.evaluate(d => { const r = JSON.parse(localStorage.getItem('srv')); r[0].data.extra.push({ id: 'b', n: 'b', q: '', kcal: 20, p: 0, c: 0, f: 0 }); r[0].updated_at = new Date().toISOString(); localStorage.setItem('srv', JSON.stringify(r)); const l = JSON.parse(localStorage.getItem('forge_fuel')); l[d].extra.push({ id: 'c', n: 'c', q: '', kcal: 30, p: 0, c: 0, f: 0 }); localStorage.setItem('forge_fuel', JSON.stringify(l)); }, day(0));
+    await sync(page); expect((await stored(page, 'fuel'))[day(0)].extra.map(e => e.id).sort()).toEqual(['a', 'b', 'c']); expect((await srv(page))[0].data.extra).toHaveLength(3);
+  });
+
   test('a list that vanished is restored, not deleted from the database', async ({ page }) => {
     const w = [1, 2, 3, 4, 5].map(i => ({ ...bench([6, 6])[0], date: day(-i), id: i })); await fake(page); await open(page, '', { ...cfg, workout: w }); await sync(page);
     await page.evaluate(() => localStorage.removeItem('forge_workout')); await sync(page); expect(await stored(page, 'workout')).toHaveLength(5); expect(await srv(page)).toHaveLength(5);
@@ -410,6 +416,43 @@ test.describe('Private database sync', () => {
     await fake(page); await page.addInitScript(() => { window.offline = true; }); await open(page, '', { ...cfg, workout: bench([6, 6]) });
     expect(await sync(page)).toBe('error'); expect(await stored(page, 'workout')).toHaveLength(1);
     expect(await page.evaluate(() => window.forgeStore.connect('https://x.supabase.co', 'sb_secret_' + 'a'.repeat(30)))).toContain('secret');
+  });
+});
+
+test.describe('Extra food', () => {
+  const G = 'AIzaTest_0123456789-abcdef', cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, two = { items: [{ name: 'Samosa <img src=x onerror=alert(1)>', amount: '2 pieces', kcal: 300.4, protein: 5, carbs: 32, fat: 17 }, { name: 'Chai', amount: '1 cup', kcal: 90, protein: 2, carbs: 12, fat: 3 }] };
+  const today = async page => (await stored(page, 'fuel'))[day(0)];
+  const gem = (page, seen, body, status = 200) => page.route('https://generativelanguage.googleapis.com/**', r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors }); seen.push(r.request().postDataJSON()); return r.fulfill({ status, headers: cors, json: status === 200 ? { candidates: [{ content: { parts: [{ text: 'hm', thought: true }, { text: body }] } }] } : { error: { message: 'x' } } }); });
+
+  test('Gemini works out the calories, he fixes a number, it counts, edits and removes', async ({ page }) => {
+    const seen = [], errors = trackErrors(page); await gem(page, seen, JSON.stringify(two)); await open(page, '#fuel', { workout: bench([6, 6]), fuel: { [day(0)]: { meals: [0], water: 2 } }, cloud_config: { aiKey: G } });
+    const left = async () => +(await page.locator('#fxFuelHero h1').innerText()).replace(/\D/g, ''), before = await left();
+    await page.locator('#fxMeals [data-food="add"]').click(); await page.locator('#fdAsk').click(); await expect(page.locator('#fdErr')).toBeVisible(); expect(seen).toHaveLength(0);
+    await page.fill('[name=what]', '2 samosas and chai'); await page.locator('#fdAsk').click(); await expect(page.locator('[data-fd]')).toHaveCount(2); await expect(page.locator('#fdSum')).toHaveText('390'); await expect(page.locator('#fxSheet img')).toHaveCount(0); await noHorizontalScroll(page);
+    expect(seen[0].contents).toEqual([{ role: 'user', parts: [{ text: '2 samosas and chai' }] }]); expect(JSON.stringify(seen[0])).not.toMatch(/Vishnu|Bench|80x6/); expect(seen[0].generationConfig.responseMimeType).toBe('application/json');
+    await page.locator('[data-fd="1"] [name=kcal]').fill('100'); await expect(page.locator('#fdSum')).toHaveText('400'); await page.locator('[data-form="foodsave"] .fx-go').click(); await expect(page.locator('#fxSheet')).toBeHidden();
+    await expect.poll(left).toBe(before - 400); let d = await today(page); expect(d.extra).toHaveLength(2); expect(d.meals).toEqual([0]); expect(d.water).toBe(2); await expect(page.locator('#fxMeals [data-food="edit"]')).toHaveCount(2);
+    await page.locator('#fxMeals [data-meal="1"]').click(); await page.locator('#fxWater .fx-go').click(); expect((await today(page)).extra).toHaveLength(2);
+    await page.locator('#fxMeals [data-food="edit"]').nth(1).click(); await page.locator('[name=kcal]').fill('50'); await page.locator('[data-form="foodsave"] .fx-go').click(); await expect(page.locator('#fxSheet')).toBeHidden(); expect((await today(page)).extra[1].kcal).toBe(50);
+    await page.locator('#fxMeals [data-food="edit"]').first().click(); await page.locator('[data-food="remove"]').click(); await expect(page.locator('#fxSheet')).toBeHidden(); await expect(page.locator('#fxMeals [data-food="edit"]')).toHaveCount(1);
+    await page.locator('#fxMeals [data-food="add"]').click(); await page.locator('[data-food="again"]').first().click(); await expect(page.locator('#fxSheet')).toBeHidden(); d = await today(page); expect(d.extra).toHaveLength(2); expect(d.extra[0].id).not.toBe(d.extra[1].id); expect(errors).toEqual([]);
+  });
+
+  test('no key: numbers can be typed, over the target says so, Today and Coach know', async ({ page }) => {
+    await open(page, '#today'); await page.locator('#fxFuelToday [data-food="add"]').click(); await expect(page.locator('[data-food="key"]')).toBeVisible(); await page.fill('[name=what]', 'Biryani'); await page.locator('[data-food="self"]').click(); await expect(page.locator('[name=n]')).toHaveValue('Biryani');
+    await page.locator('[data-form="foodsave"] .fx-go').click(); await expect(page.locator('#fdErr')).toBeVisible(); await page.locator('[name=kcal]').fill('9000'); await page.locator('[data-form="foodsave"] .fx-go').click(); await expect(page.locator('#fxSheet')).toBeHidden();
+    await expect(page.locator('#fxFuelToday .fx-cardhead')).toContainText('kcal over'); await expect(page.locator('#fxFuelToday [data-food="edit"]')).toContainText('Biryani'); expect(await page.evaluate(() => window.forgeUI.coachData().food.extraFood[0])).toContain('9000 kcal'); await page.reload(); await expect(page.locator('#fxFuelToday [data-food="edit"]')).toHaveCount(1); await noHorizontalScroll(page);
+  });
+
+  test('setting up the key comes back to the food, a bad answer or no network is explained', async ({ page }) => {
+    const seen = []; await gem(page, seen, 'sorry'); await open(page, '#fuel'); await page.locator('#fxMeals [data-food="add"]').click(); await page.fill('[name=what]', 'dosa'); await page.locator('[data-food="key"]').click(); await page.fill('[name=key]', G); await page.locator('[data-form="coach"] .fx-go').click();
+    await expect(page.locator('[name=what]')).toHaveValue('dosa'); await page.locator('#fdAsk').click(); await expect(page.locator('#fdErr')).toContainText('could not work that out'); await page.unrouteAll(); await gem(page, seen, '{"items":[]}'); await page.locator('#fdAsk').click(); await expect(page.locator('#fdErr')).toContainText('could not find any food');
+    await page.unrouteAll(); await page.route('https://generativelanguage.googleapis.com/**', r => r.abort()); await page.locator('#fdAsk').click(); await expect(page.locator('#fdErr')).toContainText('No connection'); await expect(page.locator('#fdAsk')).toBeEnabled();
+  });
+
+  test('a Claude key works too', async ({ page }) => {
+    let b; await page.route('https://api.anthropic.com/**', r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors }); b = r.request().postDataJSON(); return r.fulfill({ status: 200, headers: cors, json: { stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: JSON.stringify(two) }] } }); });
+    await open(page, '#fuel', { cloud_config: { aiKey: 'sk-ant-test-0123456789' } }); await page.locator('#fxMeals [data-food="add"]').click(); await page.fill('[name=what]', 'chai'); await page.locator('#fdAsk').click(); await expect(page.locator('[data-fd]')).toHaveCount(2); expect(b.output_config.format.type).toBe('json_schema');
   });
 });
 
