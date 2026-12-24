@@ -21,10 +21,24 @@ const SAY = {
 async function call(body) {
   const c = await St().signedIn(); if (!c) return { error: 'signin' };
   try {
-    const { data, error } = await c.sb.functions.invoke('whoop', { body }); if (!error) return data || { error: 'failed' };
+    const { data, error } = await c.sb.functions.invoke('whoop', { body }); if (!error) return data && body.do === 'data' ? await byDate(data, c) : data || { error: 'failed' };
     const r = error.context; if (r && r.status === 404) return { error: 'missing' }; if (r && r.status === 401) return { error: 'signin' };
     return { error: navigator.onLine === false ? 'offline' : r && r.status ? 'failed' : 'missing' };
   } catch { return { error: navigator.onLine === false ? 'offline' : 'failed' }; }
+}
+/* WHOOP lists scores by record number, and since 14 Dec 2026 its numbers wrap to negative: its "latest" recoveries can be old ones.
+   So: sort by date, and when the current day has no recovery in that list, fetch the last days by date through the private database. */
+async function byDate(r, c) {
+  if (!r.connected || !Array.isArray(r.recovery)) return r;
+  const t = x => Date.parse(x.start || x.created_at) || 0, sort = l => (l || []).slice().sort((a, b) => t(b) - t(a)), o = { ...r }; for (const k of ['recovery', 'cycle', 'sleep', 'workout']) o[k] = sort(r[k]);
+  const now = o.cycle[0]; if (!now || now.id == null || o.recovery.some(x => x.cycle_id === now.id)) return o;
+  const ago = d => new Date(Date.now() - d * 864e5).toISOString();
+  try { await c.sb.functions.invoke('whoop', { body: { do: 'pull', kind: 'recovery', next: '', since: ago(4) } }); } catch { /* what is already saved still helps */ }
+  try {
+    const { data: rows } = await c.sb.from('forge_whoop_data').select('kind,at,data').gte('at', ago(14)).order('at').range(0, 999), all = new Map(o.recovery.map(x => [x.cycle_id, x]));
+    (rows || []).forEach(x => { if (x.kind === 'recovery' && x.data) all.set(x.data.cycle_id, x.data); }); o.recovery = sort([...all.values()]);
+  } catch { /* the list from WHOOP is still shown, marked as an older score */ }
+  return o;
 }
 function take(r) {
   err = '';

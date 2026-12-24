@@ -661,7 +661,7 @@ test.describe('WHOOP', () => {
     if (!localStorage.getItem('forge_cloud_config')) localStorage.setItem('forge_cloud_config', JSON.stringify(cfg)); window.asked = []; localStorage.setItem('forge_welcomed', '1');
     const none = { data: [], error: null }, t = () => { const q = { select: () => q, gte: () => q, order: () => q, range: async () => none, upsert: async () => none, then: f => f(none) }; return q; };
     const invoke = async (n, { body }) => { window.asked.push(body); const m = localStorage.getItem('wh') || 'off'; if (m === 'missing') return { error: { context: { status: 404 } } }; if (body.do === 'finish') { localStorage.setItem('wh', 'on'); return { data: { connected: true } }; } if (body.do === 'pull') return { data: { connected: true, saved: 7, next: '' } }; if (body.do === 'disconnect') { localStorage.setItem('wh', 'off'); return { data: { connected: false } }; } return { data: m === 'on' ? { connected: true, ...D } : { connected: false } }; };
-    const api = { createClient: () => ({ auth: { getSession: async () => ({ data: { session: { user: { id: 'u1', email: 'a@b.test' } } } }) }, from: t, functions: { invoke }, storage: { from: () => ({}) } }) }; Object.defineProperty(window, 'supabase', { get: () => api, set() {} });
+    const api = { createClient: () => ({ auth: { getSession: async () => ({ data: { session: { user: { id: 'u1', email: 'a@b.test' } } } }) }, from: t, functions: { invoke }, storage: { from: () => ({}) } }) }; Object.defineProperty(window, 'supabase', { get: () => api, set() {}, configurable: true });
   }, [DATA, cfg]);
   const cfg = { supabaseUrl: 'https://x.test', supabaseKey: 'k'.repeat(30) }, go = async (page, u) => { await page.goto(u); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 6000 }); };
 
@@ -675,6 +675,16 @@ test.describe('WHOOP', () => {
   test('Today shows the ring with fresh numbers, and tapping it opens everything', async ({ page }) => {
     const errors = trackErrors(page); await fake(page, cfg); await page.addInitScript(() => localStorage.setItem('wh', 'on')); await go(page, './'); const c = page.locator('#fxWhoop'); await expect(c).toContainText('71%'); await expect(c).toContainText('12.3 of 21'); await expect(c).toContainText('7h 30m'); await expect(c).toContainText('Updated now'); await expect(c.locator('.wh-ring .ar')).toHaveCount(3);
     await c.locator('.wh-card').click(); const g = page.locator('#fxWhoopGrid'); await expect(g).toBeVisible(); await expect(g).toContainText('Blood oxygen'); await page.locator('[data-whmetric="hrv"]').click(); await expect(page.locator('[data-whmetric="hrv"]')).toHaveAttribute('aria-pressed', 'true'); await noHorizontalScroll(page); expect(errors).toEqual([]);
+  });
+
+  test('today\'s recovery is found when WHOOP lists old scores first', async ({ page }) => {
+    await fake(page, cfg); await page.addInitScript(([d0, d1, d9, D]) => {
+      localStorage.setItem('wh', 'on'); const rec = (id, d, v) => ({ cycle_id: id, created_at: d + 'T03:00:00Z', score_state: 'SCORED', score: { recovery_score: v, hrv_rmssd_milli: 37, resting_heart_rate: 62 } }), cyc = (id, d) => ({ ...D.cycle[0], id, start: d + 'T00:00:00Z' }); let pulled = false;
+      const rows = () => ({ data: pulled ? [rec(-9, d1, 56), rec(-5, d0, 73)].map(x => ({ kind: 'recovery', at: x.created_at, data: x })) : [], error: null }), q = { select: () => q, gte: () => q, order: () => q, range: async () => rows(), upsert: async () => rows(), then: f => f({ data: [], error: null }) };
+      const invoke = async (n, { body }) => { if (body.do === 'pull') { if (body.kind === 'recovery') pulled = true; return { data: { connected: true, saved: 1, next: '' } }; } return { data: { ...D, connected: true, recovery: [rec(2032, d9, 34)], cycle: [cyc(2032, d9), cyc(-9, d1), cyc(-5, d0)] } }; };
+      const api = { createClient: () => ({ auth: { getSession: async () => ({ data: { session: { user: { id: 'u1', email: 'a@b.test' } } } }) }, from: () => q, functions: { invoke }, storage: { from: () => ({}) } }) }; Object.defineProperty(window, 'supabase', { get: () => api, set() {}, configurable: true });
+    }, [day(0), day(-1), day(-9), DATA]);
+    await go(page, './'); const c = page.locator('#fxWhoop'); await expect(c).toContainText('73%'); await expect(c).toContainText('Recovered'); await expect(c).not.toContainText('34%'); await expect(c).not.toContainText('Last score');
   });
 
   test('Today without WHOOP offers to connect it', async ({ page }) => { await go(page, './'); await expect(page.locator('#fxWhoop')).toContainText(/Connect your WHOOP|Sign in to see your WHOOP/); await noHorizontalScroll(page); });
