@@ -8,7 +8,8 @@ const API = 'https://api.prod.whoop.com/developer/v2';
 const SCOPE = 'read:recovery read:cycles read:sleep read:workout read:body_measurement offline';
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
 
-const env = (k: string) => Deno.env.get(k) || '';
+/* also finds the two WHOOP keys when they were saved without the WHOOP_ in front, and ignores stray spaces */
+const env = (k: string) => (Deno.env.get(k) || Deno.env.get(k.replace(/^WHOOP_/, '')) || '').trim();
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const adminKey = () => { try { const k = JSON.parse(env('SUPABASE_SECRET_KEYS')).default; if (k) return k; } catch { /* older project */ } return env('SUPABASE_SERVICE_ROLE_KEY'); };
 const admin = () => { const k = adminKey(); return { apikey: k, 'Content-Type': 'application/json', ...(k.startsWith('sb_') ? {} : { Authorization: 'Bearer ' + k }) }; };

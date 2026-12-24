@@ -581,6 +581,11 @@ test.describe('WHOOP', () => {
     w.env.WHOOP_CLIENT_SECRET = ''; expect(await w.ask({ do: 'data' })).toEqual({ error: 'secrets' });
   });
 
+  test('server: keys saved without WHOOP_ in front, or with a stray space, still work', async () => {
+    const w = server(); delete w.env.WHOOP_CLIENT_ID; delete w.env.WHOOP_CLIENT_SECRET; w.env.CLIENT_ID = 'cid '; w.env.CLIENT_SECRET = ' shh\n'; expect(new URL((await w.ask({ do: 'start', redirect: 'https://me.test/forge/' })).url).searchParams.get('client_id')).toBe('cid');
+    expect((await w.ask({ do: 'finish', code: 'c1', state: w.row.state })).connected).toBe(true); w.env.CLIENT_SECRET = ''; expect(await w.ask({ do: 'data' })).toEqual({ error: 'secrets' });
+  });
+
   test('server: renews an expired sign-in, also when two devices ask at once', async () => {
     const w = server(); await connect(w); w.row.expires_at = '2020-01-01T00:00:00Z'; const both = await Promise.all([w.ask({ do: 'data' }), w.ask({ do: 'data' })]); expect(both.map(b => b.connected)).toEqual([true, true]);
     w.access = 'revoked-early'; expect((await w.ask({ do: 'data' })).connected).toBe(true);
