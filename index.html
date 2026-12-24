@@ -4213,6 +4213,7 @@ input.fi, select.fi, textarea.fi { background: var(--panel) !important; border: 
 <script src="forge-coach.js" defer></script>
 <script src="forge-food.js" defer></script>
 <script src="forge-whoop.js" defer></script>
+<script src="forge-week.js" defer></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;">
@@ -4244,6 +4245,7 @@ input.fi, select.fi, textarea.fi { background: var(--panel) !important; border: 
 </section>
 <div class="fx-wrap" data-view="today"><div class="fx-grid">
   <section class="fx-card fx-span" id="fxWhoop"></section>
+  <section class="fx-card fx-span" id="fxReportToday" hidden></section>
   <section class="fx-card fx-span" id="fxWeek"></section>
   <section class="fx-card fx-7" id="fxPlan"></section>
   <section class="fx-card fx-5 fx-fuel" id="fxFuelToday"></section>
@@ -4270,6 +4272,7 @@ input.fi, select.fi, textarea.fi { background: var(--panel) !important; border: 
 </div></div>
 <section class="fx-hero fx-hero2" data-view="progress" id="fxProgHero" data-kind="rest"><div class="fx-heroart" aria-hidden="true"></div><div class="fx-herobar"><span></span><button data-go="more">Menu</button></div><div class="fx-herotext"></div></section>
 <div class="fx-wrap" data-view="progress"><div class="fx-grid">
+  <section class="fx-card fx-span" id="fxReport"></section>
   <section class="fx-card fx-7"><div class="fx-cardhead"><h2>Strength</h2><span>Estimated 1-rep max</span></div><div class="fx-lifthead"><select id="fxLift" aria-label="Choose a lift"></select><span id="fxLiftFact"></span></div><div class="fx-chart" id="fxLiftChart"></div></section>
   <section class="fx-card fx-5" id="fxCal"></section>
   <section class="fx-card fx-7"><div class="fx-cardhead"><h2>Body weight</h2><span>7-day average</span></div><div class="fx-chart" id="fxWeightChart"></div></section>

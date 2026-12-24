@@ -732,6 +732,48 @@ test.describe('WHOOP', () => {
   });
 });
 
+test.describe('Weekly report', () => {
+  /* the clock is set, so the week never depends on the day the test runs: 2026-12-27 is a Sunday, 12-23 a Wednesday */
+  const at = async (page, date, store, hash = '#progress') => { await page.clock.install({ time: new Date(date + 'T10:00:00') }); await open(page, hash, store); };
+  const lift = (date, w, r = '6,6', exercise = BENCH) => ({ date, session: 'Upper A (Push)', exercise, weight: w, sets: 2, reps: r, id: date + exercise });
+  const days = (from, n, f) => Object.fromEntries(Array.from({ length: n }, (_, i) => ['2026-12-' + (from + i), f(i)]));
+  const all = { meals: [0, 1, 2, 3, 4, 5, 6], water: 6 }, good = { workout: [14, 15, 17, 18, 21, 22, 24, 25].map(d => lift('2026-12-' + d, d < 20 ? 80 : 82.5)), body: [14, 16, 21, 23].map(d => ({ date: '2026-12-' + d, weight: d < 20 ? 105 : 104.4 })), fuel: days(21, 6, () => all), whoop_days: { slept: days(21, 7, () => 7.5), need: days(21, 7, () => 7.8), rec: days(21, 7, () => 60) } };
+
+  test('Sunday: sums up this week, right numbers, on Today too', async ({ page }) => {
+    const errors = trackErrors(page); await at(page, '2026-12-27', good); const g = page.locator('#fxReport');
+    await expect(g).toContainText('21 Dec to 27 Dec'); await expect(g).toContainText('4 of 5'); await expect(g).toContainText('−0.6 kg'); await expect(g).toContainText('1 up'); await expect(g).toContainText('+3 kg'); await expect(g).toContainText('New best'); await expect(g).toContainText('6 days logged'); await expect(g).toContainText('7h 30m'); await expect(g).toContainText('Recovery 60%'); await expect(g).toContainText('Nothing to fix'); await noHorizontalScroll(page);
+    await page.evaluate(() => { location.hash = 'today'; }); await expect(page.locator('#fxReportToday')).toContainText('Nothing to fix'); await page.locator('#fxReportToday [data-go]').click(); await expect(g).toBeVisible(); expect(errors).toEqual([]);
+  });
+
+  test('midweek: shows the last full week, and leaves Today alone', async ({ page }) => {
+    await at(page, '2026-12-23', good); await expect(page.locator('#fxReport')).toContainText('14 Dec to 20 Dec'); await expect(page.locator('#fxReport')).toContainText('105 kg');
+    await page.evaluate(() => { location.hash = 'today'; }); await expect(page.locator('#fxPlan')).toBeVisible(); await expect(page.locator('#fxReportToday')).toBeHidden();
+  });
+
+  test('picks the biggest gap as the one thing to fix', async ({ page }) => {
+    const fixOf = async s => { await page.evaluate(s => { for (const k in s) localStorage.setItem('forge_' + k, JSON.stringify(s[k])); }, { ...good, ...s }); await page.reload(); return page.locator('#fxReport .wk-fix'); };
+    await at(page, '2026-12-27', good); await expect(await fixOf({ whoop_days: { slept: days(21, 7, () => 5), need: days(21, 7, () => 8) } })).toContainText('Go to bed 60 minutes earlier');
+    await expect(await fixOf({ fuel: days(21, 6, () => ({ meals: [0], water: 1 })) })).toContainText('Eat more protein'); await expect(await fixOf({ workout: good.workout.slice(0, 5) })).toContainText('You trained 1 of 5 days');
+    await expect(await fixOf({ fuel: days(21, 2, () => all) })).toContainText('Food was logged on 2 days'); await expect(await fixOf({ body: [14, 16, 21, 23].map(d => ({ date: '2026-12-' + d, weight: d < 20 ? 105 : 103 })) })).toContainText('Slow the weight loss');
+  });
+
+  test('today\'s unfinished food is left out, and an empty week says so', async ({ page }) => {
+    await at(page, '2026-12-27', { fuel: days(26, 2, i => i ? { meals: [0], water: 0 } : all) }); await expect(page.locator('#fxReport')).toContainText('1 day logged');
+    await page.evaluate(() => localStorage.setItem('forge_fuel', '{}')); await page.reload(); await expect(page.locator('#fxReport')).toContainText('Nothing logged that week'); await page.evaluate(() => { location.hash = 'today'; }); await expect(page.locator('#fxPlan')).toBeVisible(); await expect(page.locator('#fxReportToday')).toBeHidden();
+  });
+
+  test('sleep comes from the WHOOP history in the private database, and goes when WHOOP is disconnected', async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('forge_cloud_config', JSON.stringify({ supabaseUrl: 'https://x.test', supabaseKey: 'k'.repeat(30) })); let on = true;
+      const rows = ['24', '25', '26', '27'].map(d => ({ kind: 'sleep', at: `2026-12-${d}T01:00:00Z`, data: { nap: false, score_state: 'SCORED', end: `2026-12-${d}T06:00:00`, score: { stage_summary: { total_slow_wave_sleep_time_milli: 72e5, total_rem_sleep_time_milli: 72e5, total_light_sleep_time_milli: 72e5 }, sleep_needed: { baseline_milli: 288e5 } } } }));
+      const q = { select: () => q, gte: () => q, order: () => q, range: async () => ({ data: rows, error: null }), upsert: async () => ({ data: [], error: null }), then: f => f({ data: [], error: null }) }, invoke = async (n, { body }) => { if (body.do === 'disconnect') on = false; return { data: on ? { connected: true, recovery: [], cycle: [], sleep: [], workout: [], saved: 0, next: '' } : { connected: false } }; };
+      const api = { createClient: () => ({ auth: { getSession: async () => ({ data: { session: { user: { id: 'u1', email: 'a@b.test' } } } }) }, from: () => q, functions: { invoke }, storage: { from: () => ({}) } }) }; Object.defineProperty(window, 'supabase', { get: () => api, set() {}, configurable: true });
+    });
+    await at(page, '2026-12-27', {}); await expect(page.locator('#fxReport')).toContainText('6h 00m'); await expect(page.locator('#fxReport')).toContainText('needed 8h 00m');
+    await page.evaluate(() => { location.hash = 'whoop'; }); const o = page.locator('[data-whoop="out"]'); await o.click(); await o.click(); await expect(page.locator('#fxWhoopGrid')).toContainText('Connect WHOOP'); expect(await stored(page, 'whoop_days')).toBeNull();
+  });
+});
+
 test.describe('Layout', () => {
   test('no text overlaps or leaves the screen on any tab', async ({ page, isMobile }) => {
     test.setTimeout(90000); await open(page, '', { whoop: { v: 2, at: Date.now(), work: [], days: [], rec: { v: 50, hrv: 40, rhr: 60, day: day(0) }, strain: null, sleep: null }, body: Array.from({ length: 12 }, (_, i) => ({ date: day(-i), weight: 105 + i / 10 })), workout: bench([6, 6, 5]), fuel: { [day(0)]: { meals: [0], water: 3, extra: [{ id: 'x', n: 'Chicken biryani with extra raita and salan', q: '1 full plate, about 450 g', kcal: 900, p: 40, c: 90, f: 30 }] } } });

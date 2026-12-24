@@ -43,7 +43,7 @@ async function byDate(r, c) {
 function take(r) {
   err = '';
   if (r.connected) { at = 'on'; if (Array.isArray(r.recovery)) { const was = JSON.stringify((cached() || {}).rec); data = trim(r); write('whoop', data); last = Date.now(); if (was !== JSON.stringify(data.rec)) window.dispatchEvent(new Event('forge:ready')); } dropOld(); }
-  else if (r.connected === false) { at = 'off'; data = null; localStorage.removeItem('forge_whoop'); localStorage.removeItem('forge_whoop_history'); window.dispatchEvent(new Event('forge:ready')); if (r.again) err = 'WHOOP signed FORGE out. Connect again.'; }
+  else if (r.connected === false) { at = 'off'; data = null; localStorage.removeItem('forge_whoop'); localStorage.removeItem('forge_whoop_history'); localStorage.removeItem('forge_whoop_days'); trend = null; window.dispatchEvent(new Event('forge:ready')); if (r.again) err = 'WHOOP signed FORGE out. Connect again.'; }
   else if (r.error === 'signin') at = 'signin';
   else if (['missing', 'secrets', 'table'].includes(r.error)) { at = 'setup'; err = SAY[r.error] || ''; }
   else { err = r.error === 'offline' ? 'No connection. Showing the last scores.' : SAY[r.error] || 'That did not work. Try again.'; at = data ? 'on' : at === 'load' ? 'off' : at; }
@@ -76,10 +76,10 @@ async function loadTrend() {
     const t = {}, put = (k, d, y) => { if (y != null) (t[k] = t[k] || {})[d] = y; };
     rows.forEach(({ kind, data: x }) => { if (!ok(x)) return; const s = x.score;
       if (kind === 'recovery') { const d = day(x.created_at); put('rec', d, n(s.recovery_score)); put('hrv', d, n(s.hrv_rmssd_milli)); put('rhr', d, n(s.resting_heart_rate)); }
-      if (kind === 'sleep' && !x.nap && s.stage_summary) put('slept', day(x.end), n(asleep(s.stage_summary), 1));
+      if (kind === 'sleep' && !x.nap && s.stage_summary) { put('slept', day(x.end), n(asleep(s.stage_summary), 1)); put('need', day(x.end), needed(s.sleep_needed)); }
       /* the day still running would always look low */
       if (kind === 'cycle' && x.end) { put('strain', day(x.start), n(s.strain, 1)); put('steps', day(x.start), n(x.step_count)); } });
-    trend = {}; for (const k in t) trend[k] = Object.keys(t[k]).sort().map(date => ({ date, y: t[k][date] })); render();
+    trend = {}; for (const k in t) trend[k] = Object.keys(t[k]).sort().map(date => ({ date, y: t[k][date] })); write('whoop_days', { rec: t.rec, slept: t.slept, need: t.need }); render(); window.dispatchEvent(new Event('forge:history'));
   } catch { /* the page works without trends */ }
 }
 const usual = k => { const l = trend && trend[k]; return l && l.length > 6 ? Math.round(l.reduce((s, p) => s + p.y, 0) / l.length) : null; };
@@ -166,7 +166,7 @@ async function open() {
   if (Date.now() - last > 6e4) await run({ do: 'data' }); if (at === 'on' && due()) pull();
 }
 /* fresh numbers whenever FORGE is opened or comes back to the front, not only on this page */
-async function refresh() { if (back || busy || document.hidden || document.body.classList.contains('in-workout') || Date.now() - last < 12e4) return; if (!data) { const d = cached(); if (d) { data = d; at = 'on'; } } last = Date.now(); await run({ do: 'data' }); if (at === 'on' && due()) pull(); }
+async function refresh() { if (back || busy || document.hidden || document.body.classList.contains('in-workout') || Date.now() - last < 12e4) return; if (!data) { const d = cached(); if (d) { data = d; at = 'on'; } } last = Date.now(); await run({ do: 'data' }); if (at === 'on') { if (due()) pull(); else daily(); } }
 async function copy(text, done) { try { await navigator.clipboard.writeText(text); U().toast(done); } catch { U().toast('Could not copy. Address: ' + text.slice(0, 80)); } }
 document.addEventListener('click', async ev => {
   const m = ev.target.closest('[data-whmetric]'); if (m) { metric = m.dataset.whmetric; const y = scrollY; render(); scrollTo({ top: y, behavior: 'instant' }); const f = $(`[data-whmetric="${metric}"]`); if (f) f.focus({ preventScroll: true }); return; }
@@ -180,5 +180,7 @@ document.addEventListener('click', async ev => {
 document.addEventListener('DOMContentLoaded', () => setTimeout(refresh, 1500));
 document.addEventListener('visibilitychange', refresh); setInterval(refresh, 3e5);
 window.addEventListener('forge:sync', e => { if (e.detail && e.detail.state === 'synced' && at !== 'on') { if (at === 'signin') last = 0; refresh(); } });
-window.forgeWhoop = { open, render, today };
+/* the weekly report needs the daily numbers: get them once when a tab that shows it opens */
+let asked = 0; const daily = () => { if (!trend && Date.now() - asked > 6e4) { asked = Date.now(); loadTrend(); } };
+window.forgeWhoop = { open, render, today, history: daily };
 })();

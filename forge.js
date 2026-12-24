@@ -624,13 +624,13 @@ async function syncForm(f, btn) {
   document.activeElement && document.activeElement.blur(); await renderSync(); syncErr = '';
 }
 function render() {
-  if (view === 'today') { renderHero(); renderWeek(); renderPlan(); renderFuel(); renderWeight(); renderRecovery(); renderPhase(); if (window.forgeWhoop) window.forgeWhoop.today(); }
+  if (view === 'today') { renderHero(); renderWeek(); renderPlan(); renderFuel(); renderWeight(); renderRecovery(); renderPhase(); if (window.forgeWhoop) window.forgeWhoop.today(); window.forgeWeek.render(); }
   if (view === 'fuel') renderFuelTab();
   if (view === 'plan') renderPlanTab();
   if (view === 'health' && window.forgeHealth) window.forgeHealth.render();
   if (view === 'whoop' && window.forgeWhoop) window.forgeWhoop.open();
   if (['more', 'waist', 'kegel', 'glossary', 'sync'].includes(view)) renderSmall(view);
-  if (view === 'progress') { renderProgHero(); renderProgress(); renderSum(); }
+  if (view === 'progress') { renderProgHero(); renderProgress(); renderSum(); window.forgeWeek.render(); if (window.forgeWhoop) window.forgeWhoop.history(); }
   if (view === 'train') renderTrain();
   renderResume();
 }
@@ -872,7 +872,9 @@ function coachData() {
   };
 }
 
-window.forgeUI = { coachData, coachProgram,  $, $$, esc, ICON, toast, openSheet, closeSheet, hideSheet, lineChart, hero, today, iso, parse, daysAgo, shortDate, ago, kg, field, card, show, dirty: v => { if (S) S.dirty = v; }, view: () => view };
+/* the phase the reported week belonged to: a week with a workout has already moved the plan on */
+function phaseOn(D) { const p = program(), w = Math.max(1, p.week - (!D.sunday && ((read('program', null) || {}).start || trainedWeeks().includes(D.from)) ? 1 : 0)); return PHASES.findIndex(x => w >= x[0] && w <= x[1]); }
+window.forgeUI = { history, e1rm, eatenToday, bodyLog, phaseOn, metres: n => !!(EX[key(n)] || {}).meters, coachData, coachProgram,  $, $$, esc, ICON, toast, openSheet, closeSheet, hideSheet, lineChart, hero, today, iso, parse, daysAgo, shortDate, ago, kg, field, card, show, dirty: v => { if (S) S.dirty = v; }, view: () => view };
 
 document.addEventListener('DOMContentLoaded', () => {
   if (!API()) return;
