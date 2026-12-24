@@ -1,5 +1,5 @@
 /* FORGE Coach: Gemini or Groq (free) or Claude (paid), called straight from this phone with the owner's own API key. The key decides which.
-   With both free keys saved, Groq answers when Gemini cannot, or has written nothing after four seconds. A Claude key is never backed up by Groq, because Claude may hold health data.
+   With both free keys saved, Groq answers when Gemini cannot, or has written nothing after two and a half seconds. A Claude key is never backed up by Groq, because Claude may hold health data.
    Google may use free-tier questions to improve its products, so medicines, results and the owner's name are never sent there.
    The key stays in localStorage: it is never synced and never in a backup. */
 (function () {
@@ -38,21 +38,22 @@ function data() {
 async function lines(res, each) { const rd = res.body.getReader(), dec = new TextDecoder(); let buf = ''; for (;;) { const { done, value } = await rd.read(); buf += done ? '\n' : dec.decode(value, { stream: true }); const l = buf.split('\n'); buf = l.pop(); l.forEach(x => { if (x.startsWith('data:') && x.slice(5).trim() !== '[DONE]') each(JSON.parse(x.slice(5))); }); if (done) return; } }
 /* Google says why it turned a key down: blocked after being shared, not known (or minutes old), or no free use on that account */
 const refused = (m, status) => Object.assign(new Error(m), { status, blocked: /leaked|blocked/i.test(m), badKey: status === 401 || /api key not valid|api key expired/i.test(m) });
-/* Google's servers get overloaded: try the main model twice, then the lighter free one twice */
-async function gemini(call, body, signal) {
+/* Chat asks the light model first because it starts writing soonest; food asks the bigger one first because the numbers matter more.
+   Google's servers get overloaded, so each has the other as a stand-in, twice. */
+async function gemini(call, body, signal, quick) {
   /* long thinking is what made answers slow. If a model ever refuses the setting, ask once more without it */
-  body = { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingLevel: 'low' } } }; let res; const tries = [[GEMINI, 0], [GEMINI, 1000], [SPARE, 0], [SPARE, 2000]].slice(0, groq() ? 3 : 4);
+  let res, plain = false; const A = quick ? SPARE : GEMINI, B = quick ? GEMINI : SPARE; const tries = (quick ? [[A, 0], [B, 0], [A, 1000], [B, 2000]] : [[A, 0], [A, 1000], [B, 0], [B, 2000]]).slice(0, groq() ? 3 : 4);
   for (const [model, wait] of tries) {
     if (wait) await new Promise(ok => setTimeout(ok, wait + Math.random() * 300)); if (signal) signal.throwIfAborted();
-    const go = () => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:${call}`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': key() }, body: JSON.stringify(body) }); res = await go();
-    if (res.status === 400 && /thinking/i.test(await res.clone().text())) { const { thinkingConfig, ...g } = body.generationConfig; body = { ...body, generationConfig: g }; res = await go(); }
+    const go = () => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:${call}`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': key() }, body: JSON.stringify(plain ? body : { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingLevel: model === SPARE ? 'minimal' : 'low' } } }) }); res = await go();
+    if (res.status === 400 && !plain && /thinking/i.test(await res.clone().text())) { plain = true; res = await go(); }
     if (res.status < 500) break;
   }
   return res;
 }
 async function askGemini(messages, onText, signal) {
   const text = m => typeof m.content === 'string' ? m.content : m.content.map(b => b.text || '').join('');
-  const res = await gemini('streamGenerateContent?alt=sse', { systemInstruction: { parts: [{ text: rules() }] }, contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: text(m) }] })) }, signal);
+  const res = await gemini('streamGenerateContent?alt=sse', { systemInstruction: { parts: [{ text: rules() }] }, contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: text(m) }] })) }, signal, true);
   if (!res.ok) { const e = await res.json().catch(() => ({})), m = e.error && e.error.message || ''; throw refused(m, res.status); }
   let out = '', stop = null;
   await lines(res, ev => { const c = ev.candidates && ev.candidates[0]; if (ev.promptFeedback && ev.promptFeedback.blockReason) stop = 'refusal'; if (!c) return; (c.content && c.content.parts || []).forEach(p => { if (p.text && !p.thought) out += p.text; }); if (out) onText(out); if (c.finishReason) stop = /^(STOP|MAX_TOKENS)$/.test(c.finishReason) ? 'end_turn' : 'refusal'; });
@@ -79,7 +80,7 @@ async function either(first, second, signal) {
 }
 
 /* a chat answer: Gemini gets a head start, then Groq joins in. Whoever writes first answers and the other is stopped. */
-const HEAD = 4000;
+const HEAD = 2500;
 function quickest(messages, onText, signal) {
   return new Promise((ok, no) => {
     let won = '', gErr = null, q = null, qErr = null; const C = {}; by = 'Gemini';
@@ -147,12 +148,12 @@ async function send(text) {
   text = text.trim(); if (!text || busy) return; const n = talk.length;
   shown.push({ me: 1, text }); talk.push({ role: 'user', content: text });
   const now = JSON.stringify(data()); if (now !== sent) talk.push({ role: 'system', content: 'Current FORGE data:\n' + now });
-  const mine = busy = new AbortController(); live = ''; draw();
+  const mine = busy = new AbortController(), t0 = performance.now(); let first = 0; live = ''; draw();
   try {
-    const r = await ask(talk, t => { if (busy === mine) { live = t; paintLive(); } }, mine.signal); if (busy !== mine) return;
+    const r = await ask(talk, t => { if (busy === mine) { first = first || performance.now() - t0; live = t; paintLive(); } }, mine.signal); if (busy !== mine) return;
     const words = r.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
     if (r.stop === 'refusal' || !words) { talk.length = n; shown.push({ bad: 1, text: by + ' would not answer that one. Try asking it another way.' }); }
-    else { talk.push({ role: 'assistant', content: r.content }); sent = now; shown.push({ text: words }); }
+    else { talk.push({ role: 'assistant', content: r.content }); sent = now; shown.push({ text: words, how: `${by}, ${((first || performance.now() - t0) / 1000).toFixed(1)} s` }); }
   } catch (e) { if (busy !== mine) return; talk.length = n; shown.push({ bad: 1, text: why(e), again: text }); }
   busy = null; live = ''; draw();
 }
@@ -167,7 +168,7 @@ const thinking = '<p class="co-wait"><i></i>Reading your logs</p>';
 function draw() {
   const box = $('#coLog'); if (!box) return;
   box.innerHTML = (shown.length ? '' : `<div class="co-hi"><h1>Ask me anything</h1><p>I’m ${who()}. I can see your lifts, weight, food and plan${shares() ? ', plus your medicines and results' : ''}.</p></div><div class="co-ask">${starters().map(q => `<button data-co="q">${esc(q)}</button>`).join('')}</div>`)
-    + shown.map(m => `<div class="co-m ${m.me ? 'me' : m.bad ? 'bad' : ''}">${m.me || m.bad ? `<p>${esc(m.text)}</p>` : rich(m.text)}${m.again ? `<button class="fx-text" data-co="again" data-q="${esc(m.again)}">Try again</button>` : ''}</div>`).join('') + (busy ? `<div class="co-m" id="coLive">${live ? rich(live) : thinking}</div>` : '');
+    + shown.map(m => `<div class="co-m ${m.me ? 'me' : m.bad ? 'bad' : ''}">${m.me || m.bad ? `<p>${esc(m.text)}</p>` : rich(m.text)}${m.again ? `<button class="fx-text" data-co="again" data-q="${esc(m.again)}">Try again</button>` : ''}</div>${m.how ? `<p class="co-t">${esc(m.how)}</p>` : ''}`).join('') + (busy ? `<div class="co-m" id="coLive">${live ? rich(live) : thinking}</div>` : '');
   $('#coSend').disabled = !!busy; const l = box.lastElementChild; if (shown.length && l) l.scrollIntoView({ block: 'nearest' });
 }
 function paintLive() { const e = $('#coLive'), s = $('#fxSheet'); if (!e) return; const low = s.scrollHeight - s.scrollTop - s.clientHeight < 140; e.innerHTML = rich(live); if (low) s.scrollTop = s.scrollHeight; }

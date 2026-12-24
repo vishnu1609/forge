@@ -611,22 +611,25 @@ test.describe('Coach', () => {
   });
 
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, both = { cloud_config: { aiKey: 'AIzaTest_0123456789-abcdef', groqKey: 'gsk_Test0123456789abcdefgh' } }, sse = l => l.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join('');
-  const gem = (page, seen, wait, answer) => page.route('https://generativelanguage.googleapis.com/**', async r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors }); const b = r.request().postDataJSON(); seen.push(b); await new Promise(f => setTimeout(f, wait)); await r.fulfill(answer(b)).catch(() => {}); });
+  const gem = (page, seen, wait, answer) => page.route('https://generativelanguage.googleapis.com/**', async r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors }); const b = r.request().postDataJSON(); b.url = r.request().url(); seen.push(b); await new Promise(f => setTimeout(f, wait)); await r.fulfill(answer(b)).catch(() => {}); });
   const good = () => ({ status: 200, headers: { ...cors, 'content-type': 'text/event-stream' }, body: sse([{ candidates: [{ content: { parts: [{ text: 'From Gemini' }] }, finishReason: 'STOP' }] }]) });
   const groqs = (page, seen, status = 200) => page.route('https://api.groq.com/**', r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors }); seen.push(1); return r.fulfill(status === 200 ? { status, headers: { ...cors, 'content-type': 'text/event-stream' }, body: sse([{ choices: [{ delta: { content: 'From Groq' } }] }, { choices: [{ delta: {}, finish_reason: 'stop' }] }]) } : { status, headers: cors, json: { error: { message: 'x' } } }); });
   const say = async page => { await page.locator('#fxDate ~ div [data-coach]').click(); await page.fill('#coQ', 'hi'); await page.locator('#coSend').click(); };
 
-  test('slow Gemini: Groq answers after four seconds, and the late answer never shows', async ({ page }) => {
-    const g = [], q = [], errors = trackErrors(page); await gem(page, g, 9000, good); await groqs(page, q); await open(page, '', both); await say(page); await expect(page.locator('.co-m').last()).toHaveText('From Groq', { timeout: 7000 }); await page.waitForTimeout(5500); await expect(page.locator('.co-m')).toHaveCount(2); await expect(page.locator('.co-m').last()).toHaveText('From Groq'); expect(errors).toEqual([]);
+  test('slow Gemini: Groq answers instead, and the late answer never shows', async ({ page }) => {
+    const g = [], q = [], errors = trackErrors(page); await gem(page, g, 9000, good); await groqs(page, q); await open(page, '', both); await say(page); await expect(page.locator('.co-m').last()).toHaveText('From Groq', { timeout: 7000 }); await expect(page.locator('.co-t')).toHaveText(/^Groq, \d+\.\d s$/); await page.waitForTimeout(5500); await expect(page.locator('.co-m')).toHaveCount(2); await expect(page.locator('.co-m').last()).toHaveText('From Groq'); expect(errors).toEqual([]);
   });
   test('quick Gemini: short thinking is asked for, and Groq is never used', async ({ page }) => {
-    const g = [], q = []; await gem(page, g, 300, good); await groqs(page, q); await open(page, '', both); await say(page); await expect(page.locator('.co-m').last()).toHaveText('From Gemini'); await page.waitForTimeout(4500); expect(q).toHaveLength(0); expect(g[0].generationConfig.thinkingConfig.thinkingLevel).toBe('low');
+    const g = [], q = []; await gem(page, g, 300, good); await groqs(page, q); await open(page, '', both); await say(page); await expect(page.locator('.co-m').last()).toHaveText('From Gemini'); await page.waitForTimeout(4500); expect(q).toHaveLength(0); expect(g[0].generationConfig.thinkingConfig.thinkingLevel).toBe('minimal'); expect(g[0].url).toContain('flash-lite'); await expect(page.locator('.co-t')).toHaveText(/^Gemini, /);
+  });
+  test('light Gemini model busy: the bigger one answers straight away', async ({ page }) => {
+    const g = []; await gem(page, g, 0, b => /lite/.test(b.url) ? { status: 503, headers: cors, json: { error: { message: 'busy' } } } : good()); await open(page, '', { cloud_config: { aiKey: both.cloud_config.aiKey } }); await say(page); await expect(page.locator('.co-m').last()).toHaveText('From Gemini'); expect(g).toHaveLength(2); expect(g[1].generationConfig.thinkingConfig.thinkingLevel).toBe('low');
   });
   test('slow Gemini and Groq used up: still waits for Gemini', async ({ page }) => {
     const g = [], q = []; await gem(page, g, 6500, good); await groqs(page, q, 429); await open(page, '', both); await say(page); await expect(page.locator('.co-m').last()).toHaveText('From Gemini', { timeout: 12000 }); expect(q).toHaveLength(1);
   });
   test('a model that refuses the thinking setting is asked again without it', async ({ page }) => {
-    const g = []; await gem(page, g, 0, b => b.generationConfig.thinkingConfig ? { status: 400, headers: cors, json: { error: { message: 'Thinking level is not supported' } } } : good()); await open(page, '', { cloud_config: { aiKey: both.cloud_config.aiKey } }); await say(page); await expect(page.locator('.co-m').last()).toHaveText('From Gemini'); expect(g).toHaveLength(2);
+    const g = []; await gem(page, g, 0, b => b.generationConfig && b.generationConfig.thinkingConfig ? { status: 400, headers: cors, json: { error: { message: 'Thinking level is not supported' } } } : good()); await open(page, '', { cloud_config: { aiKey: both.cloud_config.aiKey } }); await say(page); await expect(page.locator('.co-m').last()).toHaveText('From Gemini'); expect(g).toHaveLength(2);
   });
 
   test('medicines are shared only after opting in, never the doctor', async ({ page }) => {

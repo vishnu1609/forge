@@ -461,3 +461,4 @@ input[type="date"], input[type="time"], input[type="month"] { -webkit-appearance
 .lb-row { display: grid; grid-template-columns: minmax(0, 1fr) 116px; gap: 10px 14px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); } .lb-row label { color: #fff; font-size: 16px; line-height: 1.3; } .lb-row label i { display: block; font-style: normal; font-size: 13px; color: var(--dim); margin-top: 2px; } .fx-form .lb-row input { width: 100%; min-width: 0; text-align: right; }
 .lb-rg { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 84px 84px auto; gap: 8px; align-items: center; font-size: 14px; color: var(--dim); } .lb-rg[hidden] { display: none; }
 #fxTune .tn-need + .fx-note { margin-top: 14px; } @media (max-width: 350px) { [data-form="labs"] .hx-two { grid-template-columns: 1fr; } }
+.co-t { margin: -14px 0 22px; font-size: 13px; color: var(--dim); }
