@@ -1,9 +1,23 @@
-const CACHE_NAME = 'forge-v3';
+const CACHE_NAME = 'forge-v9';
 const ASSETS = [
   './',
   './index.html',
   './diet.html',
-  './manifest.json'
+  './manifest.json',
+  './forge.css',
+  './forge-lifts.js',
+  './forge-athlete.js',
+  './athlete.bin',
+  './athlete-skin.webp',
+  './athlete-norm.webp',
+  './athlete-kit.webp',
+  './forge-motion.js',
+  './forge-store.js',
+  './forge.js',
+  './forge-health.js',
+  './forge-coach.js',
+  './forge-whoop.js',
+  './icons/panther-face.png'
 ];
 
 // Install — cache core assets

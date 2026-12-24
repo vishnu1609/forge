@@ -1,12 +1,12 @@
 {
   "name": "FORGE — Personal Training Tracker",
   "short_name": "FORGE",
-  "description": "6-day PPL training tracker with body metrics, workout logs, and progress reports.",
+  "description": "32-week training, food and progress tracker.",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0a0a0b",
-  "theme_color": "#0a0a0b",
+  "background_color": "#050506",
+  "theme_color": "#050506",
   "categories": [
     "fitness",
     "health",

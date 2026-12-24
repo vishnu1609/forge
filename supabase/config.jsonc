@@ -1,0 +1,14 @@
+{
+  // Only what FORGE needs. Anything not listed here is left as it is in the hosted project.
+  "project_id": "forge",
+  "auth": {
+    // Where the "confirm your email" link brings you back to.
+    "site_url": "https://vishnu1609.github.io/forge/",
+    "additional_redirect_urls": ["https://vishnu1609.github.io/forge/", "http://localhost:8766/"],
+    "minimum_password_length": 8
+  },
+  "functions": {
+    // The function checks the signed-in user itself, so it also works with the new signing keys.
+    "whoop": { "verify_jwt": false, "entrypoint": "./functions/whoop/index.ts" }
+  }
+}

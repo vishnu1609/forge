@@ -1,0 +1,127 @@
+/* FORGE Coach: Gemini (free) or Claude (paid), called straight from this phone with the owner's own API key. The key decides which.
+   Google may use free-tier questions to improve its products, so medicines, results and the owner's name are never sent there.
+   The key stays in localStorage: it is never synced and never in a backup. */
+(function () {
+'use strict';
+const U = () => window.forgeUI, D = () => window.forgeStore, esc = s => U().esc(s);
+const MODEL = 'claude-opus-5-6', GEMINI = 'gemini-3.8-flash';
+/* talk: what the API gets, only ever appended to. shown: what is on screen. */
+let talk = [], shown = [], sent = '', busy = null, live = '';
+const key = () => D().config().aiKey || '';
+const free = () => !!key() && !/^sk-ant-/.test(key()), who = () => free() ? 'Gemini' : 'Claude';
+const shares = () => !free() && D().get('coach_health', false) === true;
+
+const rules = () => (free() ? RULES.replace(', Vishnu.', '.') : RULES).replace('You are Claude', 'You are ' + who()) + '\n\nHis weekly program:\n' + U().coachProgram();
+const RULES = `You are the coach inside FORGE, a personal training app used by one person, Vishnu. You are Claude; say so if asked.
+
+A system message gives you the current logs, today's plan and food. Newer ones replace older ones. Base every answer on that data and quote the numbers that matter. If something was never logged, say so instead of guessing.
+
+How to answer:
+- Start with the answer. Usually under 120 words; go longer only when asked for a plan or an explanation.
+- Plain words, short sentences, no hype. Be honest when progress is slow or a choice is poor.
+- Format for a narrow phone: short paragraphs, "- " lists and **bold** only. No tables, no headings.
+- Use the lift names and meals from the data. FORGE picks the weights with its own rule; if you disagree, say what you would lift and why.
+- Food is Telangana home cooking and low purine. Never suggest organ meat, red meat, shellfish, sardines, soya chunks, alcohol, isabgol or dosakaya. Chicken is weighed raw.
+- You cannot change anything in the app. Tell him what to tap or log.
+
+Health: you are not a doctor. Never tell him to start, stop or change the dose of a medicine; send that to the doctor who prescribed it. For sharp or lasting pain, chest pain, fainting, numbness or a swollen joint, tell him to stop training and get it checked.`;
+
+function data() {
+  const o = U().coachData(); if (!shares()) return o;
+  const t = U().today(), H = D().get('health', []);
+  return { ...o, health: { medicines: H.filter(h => h.type === 'rx').flatMap(h => (h.meds || []).filter(m => !m.until || m.until >= t).map(m => ({ name: m.name, dose: m.dose, when: m.when, food: m.food }))), results: H.filter(h => h.type === 'report').sort((a, b) => b.date.localeCompare(a.date)).flatMap(h => (h.values || []).map(v => ({ date: h.date, test: v.n, value: v.v, unit: v.u, labLow: v.lo, labHigh: v.hi }))).slice(0, 30) } };
+}
+
+async function lines(res, each) { const rd = res.body.getReader(), dec = new TextDecoder(); let buf = ''; for (;;) { const { done, value } = await rd.read(); buf += done ? '\n' : dec.decode(value, { stream: true }); const l = buf.split('\n'); buf = l.pop(); l.forEach(x => { if (x.startsWith('data:')) each(JSON.parse(x.slice(5))); }); if (done) return; } }
+async function askGemini(messages, onText, signal) {
+  const text = m => typeof m.content === 'string' ? m.content : m.content.map(b => b.text || '').join('');
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI}:streamGenerateContent?alt=sse`, {
+    method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': key() },
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: rules() }] }, contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: text(m) }] })) })
+  });
+  if (!res.ok) { const e = await res.json().catch(() => ({})), m = e.error && e.error.message || ''; throw Object.assign(new Error(m), { status: /api key/i.test(m) ? 401 : res.status }); }
+  let out = '', stop = null;
+  await lines(res, ev => { const c = ev.candidates && ev.candidates[0]; if (ev.promptFeedback && ev.promptFeedback.blockReason) stop = 'refusal'; if (!c) return; (c.content && c.content.parts || []).forEach(p => { if (p.text && !p.thought) out += p.text; }); if (out) onText(out); if (c.finishReason) stop = /^(STOP|MAX_TOKENS)$/.test(c.finishReason) ? 'end_turn' : 'refusal'; });
+  if (!stop) throw new Error('cut'); return { stop, content: [{ type: 'text', text: out }] };
+}
+
+/* one streamed reply. Returns the finished message with every block intact, so it can be sent back unchanged. */
+async function ask(messages, onText, signal) {
+  if (free()) return askGemini(messages, onText, signal);
+  const res = await fetch(D().config().aiEndpoint || 'https://api.anthropic.com/v1/messages', {
+    method: 'POST', signal,
+    headers: { 'content-type': 'application/json', 'x-api-key': key(), 'anthropic-version': '2023-06-01', 'anthropic-beta': 'server-side-fallback-2026-07-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+    body: JSON.stringify({ model: MODEL, max_tokens: 16000, stream: true, fallbacks: 'default', output_config: { effort: 'medium' }, cache_control: { type: 'ephemeral' }, system: rules(), messages })
+  });
+  if (!res.ok) { const e = await res.json().catch(() => ({})); throw Object.assign(new Error(e.error && e.error.message || ''), { status: res.status }); }
+  const content = []; let stop = null;
+  const event = ev => {
+    if (ev.type === 'error') throw Object.assign(new Error(ev.error.message), { status: ev.error.type === 'overloaded_error' ? 529 : 500 });
+    if (ev.type === 'content_block_start') content[ev.index] = { ...ev.content_block };
+    if (ev.type === 'content_block_delta') { const b = content[ev.index], d = ev.delta; if (d.type === 'text_delta') { b.text += d.text; onText(content.filter(x => x && x.type === 'text').map(x => x.text).join('')); } if (d.type === 'thinking_delta') b.thinking += d.thinking; if (d.type === 'signature_delta') b.signature = d.signature; }
+    if (ev.type === 'message_delta' && ev.delta.stop_reason) stop = ev.delta.stop_reason;
+  };
+  await lines(res, event);
+  if (!stop) throw new Error('cut');
+  /* thinking written before another model took over must not be sent back */
+  const last = content.map(b => b.type).lastIndexOf('fallback');
+  return { stop, content: content.filter((b, i) => i >= last || !/thinking/.test(b.type)) };
+}
+const why = e => e.status === 401 ? 'That key does not work. Check it in Coach settings.' : e.status === 429 && free() ? 'You have used up the free Gemini questions for now. Wait a minute. If it still says this, try again tomorrow.' : e.status === 429 ? 'Too many questions at once. Wait a minute and ask again.' : e.status === 529 || e.status >= 500 ? who() + ' is busy. Try again in a moment.' : /credit/i.test(e.message) ? 'Your Claude API account is out of credit. Add some at platform.claude.com, under Billing.' : e.status ? e.message || who() + ' could not take that question.' : 'No connection. Try again when you are online.';
+
+async function send(text) {
+  text = text.trim(); if (!text || busy) return; const n = talk.length;
+  shown.push({ me: 1, text }); talk.push({ role: 'user', content: text });
+  const now = JSON.stringify(data()); if (now !== sent) talk.push({ role: 'system', content: 'Current FORGE data:\n' + now });
+  const mine = busy = new AbortController(); live = ''; draw();
+  try {
+    const r = await ask(talk, t => { if (busy === mine) { live = t; paintLive(); } }, mine.signal); if (busy !== mine) return;
+    const words = r.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
+    if (r.stop === 'refusal' || !words) { talk.length = n; shown.push({ bad: 1, text: who() + ' would not answer that one. Try asking it another way.' }); }
+    else { talk.push({ role: 'assistant', content: r.content }); sent = now; shown.push({ text: words }); }
+  } catch (e) { if (busy !== mine) return; talk.length = n; shown.push({ bad: 1, text: why(e), again: text }); }
+  busy = null; live = ''; draw();
+}
+function fresh() { if (busy) busy.abort(); busy = null; talk = []; shown = []; sent = live = ''; }
+
+/* ───────── screen ───────── */
+const line = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+function rich(t) { let out = '', list = false; t.split('\n').forEach(l => { const m = l.match(/^\s*(?:[-•]|\d+\.)\s+(.*)/); if (m) { if (!list) out += '<ul>'; list = true; out += `<li>${line(m[1])}</li>`; return; } if (list) out += '</ul>'; list = false; if (l.trim()) out += `<p>${line(l.replace(/^#+\s*/, ''))}</p>`; }); return out + (list ? '</ul>' : ''); }
+const $ = s => document.querySelector(s);
+function starters() { const d = U().coachData(), w = d.weight.length > 1; return [d.today.lifts ? 'How should I approach today’s workout?' : 'What should I do on a day like today?', d.food.notEaten.length ? 'What should I eat next, and why?' : 'How was my food today?', w ? 'Am I losing weight at the right speed?' : 'What should I track first?', d.recentWorkouts.length ? 'Which lift is stuck, and how do I fix it?' : 'How do I pick my starting weights?']; }
+const thinking = '<p class="co-wait"><i></i>Reading your logs</p>';
+function draw() {
+  const box = $('#coLog'); if (!box) return;
+  box.innerHTML = (shown.length ? '' : `<div class="co-hi"><h1>Ask me anything</h1><p>I’m ${who()}. I can see your lifts, weight, food and plan${shares() ? ', plus your medicines and results' : ''}.</p></div><div class="co-ask">${starters().map(q => `<button data-co="q">${esc(q)}</button>`).join('')}</div>`)
+    + shown.map(m => `<div class="co-m ${m.me ? 'me' : m.bad ? 'bad' : ''}">${m.me || m.bad ? `<p>${esc(m.text)}</p>` : rich(m.text)}${m.again ? `<button class="fx-text" data-co="again" data-q="${esc(m.again)}">Try again</button>` : ''}</div>`).join('') + (busy ? `<div class="co-m" id="coLive">${live ? rich(live) : thinking}</div>` : '');
+  $('#coSend').disabled = !!busy; const l = box.lastElementChild; if (shown.length && l) l.scrollIntoView({ block: 'nearest' });
+}
+function paintLive() { const e = $('#coLive'), s = $('#fxSheet'); if (!e) return; const low = s.scrollHeight - s.scrollTop - s.clientHeight < 140; e.innerHTML = rich(live); if (low) s.scrollTop = s.scrollHeight; }
+function setup() {
+  const k = key();
+  U().openSheet(`<h1>${k ? 'Coach settings' : 'Meet your coach'}</h1><p class="sh-sub">${k ? who() + (free() ? ', free' : ' Opus 5.6') + ', reading' : 'Free with Gemini, and it reads'} your own FORGE logs.</p>
+    ${k ? '' : '<ol class="fx-num"><li>Open aistudio.google.com and sign in with Google</li><li>Tap Get API key, then create one. Do not turn on billing</li><li>Paste the key here</li></ol>'}
+    <form class="fx-form" data-form="coach">${U().field('API key', `<input name="key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${k ? 'Saved. Paste a new one to replace it' : 'Your Gemini key'}">`, 'Stays on this phone. Never synced or put in a backup.')}
+    <label class="co-share"><input type="checkbox" name="health" ${D().get('coach_health', false) === true ? 'checked' : ''}><span>Let Coach see my medicines and test results<i>Claude keys only. Never sent to Gemini. Photos, PDFs, notes and doctors’ names are never sent.</i></span></label>
+    <p class="fx-err" id="coErr" role="alert" hidden></p><button class="fx-go wide">Save</button></form>
+    <p class="fx-note">Each question goes out with your lifts, weight, food and plan. <b>Gemini</b> is free, but Google may use what you send to improve its products and people there may read it, so don’t type anything private. A paid <b>Claude</b> key (sk-ant-) works here too: Anthropic keeps questions for 30 days and charges per question.</p>
+    ${k ? '<button class="fx-text" data-co="forget">Remove my key from this phone</button>' : ''}`, { title: '', kind: 'upper' });
+}
+function open() {
+  if (!key()) return setup();
+  U().openSheet('<div id="coLog" aria-live="polite"></div>', { title: 'Coach', kind: 'upper', action: `<button class="px-ic" data-co="set" aria-label="Coach settings">${U().ICON.more}</button>` });
+  $('#fxSheet').insertAdjacentHTML('beforeend', `<form class="co-bar" data-form="ask"><input id="coQ" name="q" aria-label="Ask your coach" placeholder="Ask your coach" autocomplete="off" enterkeyhint="send" maxlength="2000"><button class="fx-go" id="coSend">Ask</button>${shown.length ? '<button type="button" class="fx-text" data-co="new">New chat</button>' : ''}</form>`); draw();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-co]'); if (!b) return; const k = b.dataset.co;
+  if (k === 'q') send(b.textContent); if (k === 'again') { shown.splice(-2); send(b.dataset.q); } if (k === 'set') setup(); if (k === 'new') { fresh(); open(); }
+  if (k === 'forget') { const { aiKey, ...c } = D().config(); D().put('cloud_config', c); fresh(); U().closeSheet(true); U().toast('Key removed'); }
+});
+document.addEventListener('submit', e => {
+  const f = e.target.closest('[data-form="ask"], [data-form="coach"]'); if (!f) return; e.preventDefault();
+  if (f.dataset.form === 'ask') { const q = f.elements.q.value; if (!busy) { f.elements.q.value = ''; send(q); } return; }
+  const k = f.elements.key.value.trim(), err = $('#coErr'); if (k ? !/^[\w.-]{20,}$/.test(k) : !key()) { err.textContent = 'That does not look like a full key. Copy it again.'; err.hidden = false; return; }
+  const share = f.elements.health.checked; if (k || share !== (D().get('coach_health', false) === true)) { fresh(); D().put('coach_health', share); } if (k) D().put('cloud_config', { ...D().config(), aiKey: k }); open();
+});
+window.forgeCoach = { open };
+})();
