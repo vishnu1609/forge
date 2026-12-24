@@ -4,7 +4,7 @@
 (function () {
 'use strict';
 const U = () => window.forgeUI, D = () => window.forgeStore, esc = s => U().esc(s);
-const MODEL = 'claude-opus-5-6', GEMINI = 'gemini-3.8-flash';
+const MODEL = 'claude-opus-5-6', GEMINI = 'gemini-3.8-flash', SPARE = 'gemini-3.5-flash-lite';
 /* talk: what the API gets, only ever appended to. shown: what is on screen. */
 let talk = [], shown = [], sent = '', busy = null, live = '';
 const key = () => D().config().aiKey || '';
@@ -33,13 +33,22 @@ function data() {
 }
 
 async function lines(res, each) { const rd = res.body.getReader(), dec = new TextDecoder(); let buf = ''; for (;;) { const { done, value } = await rd.read(); buf += done ? '\n' : dec.decode(value, { stream: true }); const l = buf.split('\n'); buf = l.pop(); l.forEach(x => { if (x.startsWith('data:')) each(JSON.parse(x.slice(5))); }); if (done) return; } }
+/* Google says why it turned a key down: blocked after being shared, not known (or minutes old), or no free use on that account */
+const refused = (m, status) => Object.assign(new Error(m), { status, blocked: /leaked|blocked/i.test(m), badKey: status === 401 || /api key not valid|api key expired/i.test(m) });
+/* Google's servers get overloaded: try the main model twice, then the lighter free one twice */
+async function gemini(call, body, signal) {
+  let res; const tries = [[GEMINI, 0], [GEMINI, 1000], [SPARE, 0], [SPARE, 2000]];
+  for (const [model, wait] of tries) {
+    if (wait) await new Promise(ok => setTimeout(ok, wait + Math.random() * 300)); if (signal) signal.throwIfAborted();
+    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:${call}`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': key() }, body: JSON.stringify(body) });
+    if (res.status < 500) break;
+  }
+  return res;
+}
 async function askGemini(messages, onText, signal) {
   const text = m => typeof m.content === 'string' ? m.content : m.content.map(b => b.text || '').join('');
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI}:streamGenerateContent?alt=sse`, {
-    method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': key() },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: rules() }] }, contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: text(m) }] })) })
-  });
-  if (!res.ok) { const e = await res.json().catch(() => ({})), m = e.error && e.error.message || ''; throw Object.assign(new Error(m), { status: /api key/i.test(m) ? 401 : res.status }); }
+  const res = await gemini('streamGenerateContent?alt=sse', { systemInstruction: { parts: [{ text: rules() }] }, contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: text(m) }] })) }, signal);
+  if (!res.ok) { const e = await res.json().catch(() => ({})), m = e.error && e.error.message || ''; throw refused(m, res.status); }
   let out = '', stop = null;
   await lines(res, ev => { const c = ev.candidates && ev.candidates[0]; if (ev.promptFeedback && ev.promptFeedback.blockReason) stop = 'refusal'; if (!c) return; (c.content && c.content.parts || []).forEach(p => { if (p.text && !p.thought) out += p.text; }); if (out) onText(out); if (c.finishReason) stop = /^(STOP|MAX_TOKENS)$/.test(c.finishReason) ? 'end_turn' : 'refusal'; });
   if (!stop) throw new Error('cut'); return { stop, content: [{ type: 'text', text: out }] };
@@ -74,17 +83,17 @@ Make one item per food or drink, for the whole amount eaten. When no amount is g
 Reply with JSON only: {"items":[{"name":"Samosa","amount":"2 pieces, 100 g","kcal":300,"protein":5,"carbs":32,"fat":17}]}`;
 async function food(text, signal) {
   const g = free(), num = { type: 'number' }, str = { type: 'string' };
-  const res = await (g ? fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI}:generateContent`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': key() }, body: JSON.stringify({ systemInstruction: { parts: [{ text: FOOD }] }, contents: [{ role: 'user', parts: [{ text }] }], generationConfig: { responseMimeType: 'application/json' } }) })
+  const res = await (g ? gemini('generateContent', { systemInstruction: { parts: [{ text: FOOD }] }, contents: [{ role: 'user', parts: [{ text }] }], generationConfig: { responseMimeType: 'application/json' } }, signal)
     : fetch(D().config().aiEndpoint || 'https://api.anthropic.com/v1/messages', { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-api-key': key(), 'anthropic-version': '2023-06-01', 'anthropic-beta': 'server-side-fallback-2026-07-01', 'anthropic-dangerous-direct-browser-access': 'true' },
       body: JSON.stringify({ model: MODEL, max_tokens: 8000, fallbacks: 'default', system: FOOD, messages: [{ role: 'user', content: text }], output_config: { effort: 'low', format: { type: 'json_schema', schema: { type: 'object', additionalProperties: false, required: ['items'], properties: { items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'amount', 'kcal', 'protein', 'carbs', 'fat'], properties: { name: str, amount: str, kcal: num, protein: num, carbs: num, fat: num } } } } } } } }) }));
   const j = await res.json().catch(() => ({}));
-  if (!res.ok) { const m = j.error && j.error.message || ''; throw Object.assign(new Error(m), { status: g && /api key/i.test(m) ? 401 : res.status }); }
+  if (!res.ok) { const m = j.error && j.error.message || ''; throw g ? refused(m, res.status) : Object.assign(new Error(m), { status: res.status }); }
   const parts = g ? ((j.candidates || [])[0] || {}).content : j; let out = null;
   if (g || j.stop_reason === 'end_turn') try { out = JSON.parse(((g ? parts && parts.parts : parts.content) || []).filter(p => p.text && !p.thought && (g || p.type === 'text')).map(p => p.text).join('').replace(/^\s*```(?:json)?|```\s*$/g, '')); } catch { /* not JSON */ }
   const l = Array.isArray(out) ? out : out && out.items; if (!Array.isArray(l)) throw Object.assign(new Error(), { say: who() + ' could not work that out. Try other words, or type the numbers yourself.' });
   return l.filter(x => x && typeof x === 'object');
 }
-const why = e => e.status === 401 ? 'That key does not work. Check it in Coach settings.' : e.status === 429 && free() ? 'You have used up the free Gemini questions for now. Wait a minute. If it still says this, try again tomorrow.' : e.status === 429 ? 'Too many questions at once. Wait a minute and ask again.' : e.status === 529 || e.status >= 500 ? who() + ' is busy. Try again in a moment.' : /credit/i.test(e.message) ? 'Your Claude API account is out of credit. Add some at platform.claude.com, under Billing.' : e.status ? e.message || who() + ' could not take that question.' : 'No connection. Try again when you are online.';
+const why = e => e.blocked ? 'Google blocked this key because it was shared somewhere. Make a new one at aistudio.google.com and paste it only in Coach settings.' : e.badKey ? 'Google did not accept that key. A new key can take a minute to start working, so wait and try again. If it still fails, copy it again in Coach settings.' : free() && e.status === 403 ? 'Google said no: ' + (e.message || 'this key has no access') : e.status === 401 ? 'That key does not work. Check it in Coach settings.' : e.status === 429 && free() ? 'You have used up the free Gemini questions for now. Wait a minute. If it still says this, try again tomorrow.' : e.status === 429 ? 'Too many questions at once. Wait a minute and ask again.' : e.status === 529 || e.status >= 500 ? who() + ' is busy. Try again in a moment.' : /credit/i.test(e.message) ? 'Your Claude API account is out of credit. Add some at platform.claude.com, under Billing.' : e.status ? e.message || who() + ' could not take that question.' : 'No connection. Try again when you are online.';
 
 async function send(text) {
   text = text.trim(); if (!text || busy) return; const n = talk.length;

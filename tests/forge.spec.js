@@ -476,6 +476,20 @@ test.describe('Extra food', () => {
     await page.unrouteAll(); await page.route('https://generativelanguage.googleapis.com/**', r => r.abort()); await page.locator('#fdAsk').click(); await expect(page.locator('#fdErr')).toContainText('No connection'); await expect(page.locator('#fdAsk')).toBeEnabled();
   });
 
+  test('when Gemini is overloaded, the lighter free model answers', async ({ page }) => {
+    const hits = []; let down = /3\.8/;
+    await page.route('https://generativelanguage.googleapis.com/**', r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors }); const u = r.request().url(); hits.push(u.match(/models\/([^:]+)/)[1]); return down.test(u) ? r.fulfill({ status: 503, headers: cors, json: { error: { message: 'The model is overloaded.' } } }) : r.fulfill({ headers: cors, json: { candidates: [{ content: { parts: [{ text: '{"items":[{"name":"Dosa","amount":"1","kcal":170,"protein":4,"carbs":28,"fat":5}]}' }] } }] } }); });
+    await open(page, '#fuel', { cloud_config: { aiKey: G } }); await page.locator('#fxMeals [data-food="add"]').click(); await page.fill('[name=what]', 'dosa'); await page.locator('#fdAsk').click();
+    await expect.poll(() => hits.join(), { timeout: 8000 }).toBe('gemini-3.8-flash,gemini-3.8-flash,gemini-3.5-flash-lite'); await expect(page.locator('[data-fd]')).toHaveCount(1); await expect(page.locator('#fdSum')).toHaveText('170'); await expect(page.locator('#fdErr')).toBeHidden();
+    expect((await page.evaluate(() => window.forgeCoach.food('dosa')))[0].kcal).toBe(170);
+    down = /./; hits.length = 0; expect(await page.evaluate(() => window.forgeCoach.food('dosa').catch(e => window.forgeCoach.why(e)))).toContain('Gemini is busy'); expect(hits.length).toBe(4);
+  });
+
+  test('a refused Gemini key says what Google said', async ({ page }) => {
+    let a; await page.route('https://generativelanguage.googleapis.com/**', r => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 200, headers: cors }) : r.fulfill({ status: a[0], headers: cors, json: { error: { message: a[1] } } })); await open(page, '#fuel', { cloud_config: { aiKey: G } }); await page.locator('#fxMeals [data-food="add"]').click(); await page.fill('[name=what]', 'dosa');
+    for (const [code, msg, want] of [[403, 'Your API key was reported as leaked. Please use another API key.', 'blocked this key'], [401, 'API key not valid. Please pass a valid API key.', 'can take a minute'], [400, 'API key not valid. Please pass a valid API key.', 'can take a minute'], [403, 'Free tier unavailable', 'Google said no: Free tier unavailable'], [429, 'quota', 'used up the free']]) { a = [code, msg]; await page.locator('#fdAsk').click(); await expect(page.locator('#fdErr')).toContainText(want); }
+  });
+
   test('a Claude key works too', async ({ page }) => {
     let b; await page.route('https://api.anthropic.com/**', r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors }); b = r.request().postDataJSON(); return r.fulfill({ status: 200, headers: cors, json: { stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: JSON.stringify(two) }] } }); });
     await open(page, '#fuel', { cloud_config: { aiKey: 'sk-ant-test-0123456789' } }); await page.locator('#fxMeals [data-food="add"]').click(); await page.fill('[name=what]', 'chai'); await page.locator('#fdAsk').click(); await expect(page.locator('[data-fd]')).toHaveCount(2); expect(b.output_config.format.type).toBe('json_schema');
