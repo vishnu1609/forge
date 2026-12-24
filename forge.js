@@ -555,12 +555,12 @@ function renderSmall(v) {
 let syncErr = '', syncBusy = false, signed = null;
 async function renderSync() {
   const st = window.forgeStore, c = st.config(), on = !!(c.supabaseUrl && c.supabaseKey), b = read('backed', null); if (on) { const s = await st.signedIn(); signed = s && s.user; } else signed = null; if (view !== 'sync') return;
-  const s = st.status(), g = $('#fxSyncGrid'); if ($('input:focus', g) && !syncErr) return;
+  const s = st.status(), g = $('#fxSyncGrid'), act = read('active', null), n = act ? act.ex.reduce((t, x) => t + x.sets.filter(q => q.done).length, 0) : 0, left = act ? n + (n === 1 ? ' set' : ' sets') + ' logged' : ''; if ($('input:focus', g) && !syncErr) return;
   const err = syncErr ? `<p class="fx-err" role="alert">${esc(syncErr)}</p>` : '';
-  const cloud = signed ? `<p class="fx-lead">${s.state === 'error' ? esc(s.note) : s.state === 'syncing' ? 'Syncing now' : 'Everything is copied to your private database.'}</p><p class="fx-note">Signed in as ${esc(signed.email)}</p><div class="fx-row"><button class="fx-go" data-sync="now">Sync now</button><button class="fx-quiet" data-sync="out">Sign out</button></div>`
+  const cloud = signed ? `<p class="fx-lead">${s.state === 'error' ? esc(s.note) : s.state === 'syncing' ? 'Syncing now' : 'Everything is copied to your private database.'}</p>${left ? `<p class="fx-note">Workout in progress: ${left}. Tap Finish, then Save workout, to add it to your history.</p>` : ''}<p class="fx-note">Signed in as ${esc(signed.email)}</p><div class="fx-row"><button class="fx-go" data-sync="now">Sync now</button><button class="fx-quiet" data-sync="out">Sign out</button></div>`
     : on ? `<p class="fx-note">Database connected. Sign in so only you can read your data.</p><form class="fx-form" data-form="signin">${field('Email', '<input name="email" type="email" autocomplete="username" required>')}${field('Password', '<input name="pw" type="password" autocomplete="current-password" minlength="8" required>')}${err}<div class="fx-row"><button class="fx-go" ${syncBusy ? 'disabled' : ''}>Sign in</button><button type="submit" class="fx-quiet" value="new" ${syncBusy ? 'disabled' : ''}>Create account</button></div></form><button class="fx-text" data-sync="off">Use a different database</button>`
       : `<p class="fx-note">Your logs live only on this phone until you connect your own free Supabase database. Then they are safe if the phone is lost, and show up on every device.</p><ol class="fx-num"><li>Make a free project at supabase.com</li><li>Open SQL Editor there, paste the setup script, press Run<button class="fx-quiet" data-sync="sql">Copy setup script</button></li><li>Paste the project address and public key here</li></ol><form class="fx-form" data-form="connect">${field('Project address', `<input name="url" type="url" inputmode="url" autocapitalize="none" placeholder="https://abcd.supabase.co" value="${esc(c.supabaseUrl || '')}" required>`)}${field('Public key', '<input name="key" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="publishable or anon key" required>')}${err}<button class="fx-go wide">Connect</button></form>`;
-  g.innerHTML = card('fx-7', 'Private database', cloud, signed ? ({ synced: 'Synced', syncing: 'Syncing', error: 'Needs attention' })[s.state] || '' : on ? 'Signed out' : 'Not connected') + card('fx-5', 'Backup file', `<p class="fx-note">One file with every log, report and prescription. Anyone who has the file can read it, so keep it somewhere private.</p><div class="fx-row"><button class="fx-go" data-sync="backup">Save a backup</button><button class="fx-quiet" data-sync="restore">Restore</button></div><input type="file" id="fxRestore" accept="application/json,.json" hidden>`, b ? 'Last ' + ago(iso(new Date(b))) : 'Never saved') + '<button class="fx-text" data-go="whoop">WHOOP</button>';
+  g.innerHTML = card('fx-7', 'Private database', cloud, signed ? ({ synced: 'Synced', left: 'Workout open', syncing: 'Syncing', error: 'Needs attention' })[left && s.state === 'synced' ? 'left' : s.state] || '' : on ? 'Signed out' : 'Not connected') + card('fx-5', 'Backup file', `<p class="fx-note">One file with every log, report and prescription. Anyone who has the file can read it, so keep it somewhere private.</p><div class="fx-row"><button class="fx-go" data-sync="backup">Save a backup</button><button class="fx-quiet" data-sync="restore">Restore</button></div><input type="file" id="fxRestore" accept="application/json,.json" hidden>`, b ? 'Last ' + ago(iso(new Date(b))) : 'Never saved') + '<button class="fx-text" data-go="whoop">WHOOP</button>';
 }
 const field = (l, i, h) => `<label class="fx-field"><span>${l}</span>${i}${h ? `<i>${h}</i>` : ''}</label>`;
 async function syncAct(k) {
@@ -590,6 +590,8 @@ function render() {
 let A = null, tickId = null, wake = null, ac = null, sheet = null, beeped = false;
 const P = () => $('#fxPlayer');
 const save = () => write('active', A);
+/* each set goes to the private database as it is logged, not only when the workout is saved */
+const send = () => window.dispatchEvent(new Event('forge:dirty'));
 const curEx = () => PROGRAM[A.id].ex[A.idx];
 const setsDone = () => A.ex.reduce((s, e) => s + e.sets.filter(x => x.done).length, 0);
 const setsAll = () => A.ex.reduce((s, e) => s + e.sets.length, 0);
@@ -717,7 +719,7 @@ function logSet() {
   try { navigator.vibrate && navigator.vibrate(s.pr ? [40, 40, 120] : 20); } catch { /* unsupported */ }
   if (setsDone() < setsAll()) { A.rest = { end: Date.now() + e.rest * 1000, total: e.rest }; beeped = false; } else A.rest = null;
   if (x.sets.every(q => q.done)) { const n = A.ex.findIndex((q, i) => i > A.idx && q.sets.some(z => !z.done)), m = n >= 0 ? n : A.ex.findIndex(q => q.sets.some(z => !z.done)); if (m >= 0) A.idx = m; }
-  const sc = P().scrollTop, same = curEx() === e; save(); drawPlayer(); P().scrollTop = same ? sc : 0; if (FM()) FM().set(s.pr);
+  const sc = P().scrollTop, same = curEx() === e; save(); drawPlayer(); P().scrollTop = same ? sc : 0; send(); if (FM()) FM().set(s.pr);
 }
 async function finish() {
   const a = A, wrk = PROGRAM[a.id], prs = [], secs = (Date.now() - a.start) / 1000; let vol = 0, n = 0; const entries = [], lit = {};
@@ -748,14 +750,14 @@ function playerClick(b) {
     if (b.dataset.dw) { const base = s.w == null ? (e.bar ? e.barKg - (+b.dataset.dw > 0 ? e.step : 0) : 0) : s.w; s.w = Math.max(0, Math.round((base + b.dataset.dw * e.step) * 100) / 100); } else s.r = Math.max(0, s.r + +b.dataset.dr);
     save(); $('#pxW').value = s.w == null ? '' : kg(s.w); $('#pxR').value = s.r; if (b.dataset.dw) drawLoad(); return;
   }
-  if (b.dataset.set) { readInputs(); const s = x.sets[+b.dataset.set]; s.done = false; s.pr = false; A.rest = null; save(); drawPlayer(); return; }
+  if (b.dataset.set) { readInputs(); const s = x.sets[+b.dataset.set]; s.done = false; s.pr = false; A.rest = null; save(); send(); drawPlayer(); return; }
   if (b.dataset.jump) { A.idx = +b.dataset.jump; sheet = null; save(); drawPlayer(); P().scrollTop = 0; return; }
   const go = d => { readInputs(); A.idx = Math.min(A.ex.length - 1, Math.max(0, A.idx + d)); save(); drawPlayer(); P().scrollTop = 0; };
   ({
     min: () => { readInputs(); save(); closePlayer(); }, prev: () => go(-1), next: () => go(1),
     nextopen: () => { const m = A.ex.findIndex(q => q.sets.some(z => !z.done)); A.idx = m; save(); drawPlayer(); P().scrollTop = 0; },
     log: logSet, list: () => { readInputs(); sheet = 'list'; drawPlayer(); }, finish: () => { readInputs(); sheet = 'finish'; drawPlayer(); }, back: () => { sheet = null; drawPlayer(); }, sure: () => { sheet = 'sure'; drawPlayer(); },
-    discard: () => { localStorage.removeItem('forge_active'); closePlayer(); toast('Workout discarded'); }, save: finish, exit: () => { closePlayer(); show('today'); },
+    discard: () => { localStorage.removeItem('forge_active'); send(); closePlayer(); toast('Workout discarded'); }, save: finish, exit: () => { closePlayer(); show('today'); },
     add: () => { readInputs(); const l = x.sets[x.sets.length - 1]; x.sets.push({ w: l.w, r: l.r, done: false }); save(); drawPlayer(); }, drop: () => { readInputs(); x.sets.pop(); save(); drawPlayer(); },
     plus30: () => { A.rest.end = Math.max(A.rest.end, Date.now()) + 30000; A.rest.total += 30; beeped = false; save(); foot(); }, skip: () => { A.rest = null; save(); foot(); },
     video: () => window.forgeOpenVideo && window.forgeOpenVideo(curEx().name)

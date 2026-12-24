@@ -401,6 +401,32 @@ test.describe('Private database sync', () => {
     await sync(page); const f = (await stored(page, 'fuel'))[day(0)]; expect(f.meals.sort()).toEqual([0, 1, 2]); expect(f.water).toBe(3); expect(await stored(page, 'workout')).toHaveLength(0);
   });
 
+  const act = (start, n, date = day(0)) => ({ id: 'upper-a', date, start, idx: 0, rest: null, ex: [{ name: BENCH, why: '', range: '5-8', sets: [0, 1, 2, 3].map(i => ({ w: 80, r: 6, done: i < n })) }] });
+  const put = (page, rows) => page.evaluate(l => { const all = JSON.parse(localStorage.getItem('srv') || '[]').filter(r => !l.some(x => x.id === r.id)); localStorage.setItem('srv', JSON.stringify(all.concat(l.map(x => ({ user_id: 'u1', deleted: false, ...x, updated_at: new Date().toISOString() }))))); }, rows);
+  const doneSets = a => a.ex.reduce((t, x) => t + x.sets.filter(q => q.done).length, 0);
+
+  test('each set goes up before the workout is saved, then the saved workout replaces it', async ({ page }) => {
+    const errors = trackErrors(page); await fake(page); await open(page, '#train', { ...cfg, workout: bench([6, 6, 6, 6]) }); await startUpperA(page); await page.locator('[data-px="log"]').click();
+    const up = async k => (await srv(page)).filter(r => r.kind === k); await expect.poll(async () => { const r = await up('active'); return r[0] ? doneSets(r[0].data) : 0; }, { timeout: 9000 }).toBe(1); expect(await up('sessions')).toHaveLength(0);
+    await page.locator('[data-px="min"]').click(); await page.evaluate(() => { const b = document.createElement('button'); b.dataset.go = 'sync'; b.id = 'tgo'; b.style.cssText = 'position:fixed;top:0;left:0;z-index:99999;width:60px;height:60px'; document.body.append(b); }); await page.locator('#tgo').click(); await expect(page.locator('#fxSyncGrid')).toContainText('Workout in progress: 1 set logged'); await expect(page.locator('#fxSyncGrid')).toContainText('Workout open'); await noHorizontalScroll(page); await page.evaluate(() => document.getElementById('tgo').remove());
+    await page.locator('#fxResume').click(); await page.locator('[data-px="finish"]').first().click(); await page.locator('[data-px="save"]').click(); await page.locator('[data-px="exit"]').click(); await sync(page);
+    expect(await up('active')).toHaveLength(0); expect(await up('sessions')).toHaveLength(1); expect(await up('workout')).toHaveLength(2); expect(await stored(page, 'active')).toBeNull(); expect(errors).toEqual([]);
+  });
+
+  test('a lost phone gets the open workout back, and discarding clears it everywhere', async ({ page }) => {
+    await fake(page); await open(page, '#train', { ...cfg, active: act(1000, 3) }); await sync(page); await page.evaluate(() => { localStorage.removeItem('forge_active'); localStorage.removeItem('forge_sync'); }); await sync(page); expect(doneSets(await stored(page, 'active'))).toBe(3);
+    await page.locator('#fxResume').click(); await page.locator('[data-px="finish"]').first().click(); await page.locator('[data-px="sure"]').click(); await page.locator('[data-px="discard"]').click(); await sync(page); expect(await srv(page)).toHaveLength(0); await sync(page); expect(await stored(page, 'active')).toBeNull();
+  });
+
+  test('two phones: an open workout is never overwritten or deleted by the other one', async ({ page }) => {
+    await fake(page); await open(page, '', { ...cfg, active: act(1000, 2) }); await put(page, [{ id: 'active:2000', kind: 'active', data: act(2000, 4) }]); await sync(page);
+    expect((await stored(page, 'active')).start).toBe(1000); expect((await srv(page)).map(r => r.id).sort()).toEqual(['active:1000', 'active:2000']);
+    /* deleted elsewhere without being saved: stays here and goes back up */
+    await put(page, [{ id: 'active:1000', kind: 'active', data: null, deleted: true }]); await sync(page); expect(doneSets(await stored(page, 'active'))).toBe(2); expect((await srv(page)).map(r => r.id)).toContain('active:1000');
+    /* saved on the other phone: closed here too */
+    await put(page, [{ id: 'sessions:x', kind: 'sessions', data: { date: day(0), id: 'upper-a', secs: 60, sets: 2, volume: 1, prs: [] } }, { id: 'active:1000', kind: 'active', data: null, deleted: true }]); await sync(page); expect((await stored(page, 'sessions')).length).toBe(1); expect((await stored(page, 'active') || { start: 0 }).start).not.toBe(1000);
+  });
+
   test('extra food added on two devices is kept from both', async ({ page }) => {
     const x = (id, kcal) => ({ id, n: id, q: '', kcal, p: 0, c: 0, f: 0 }), f = l => ({ [day(0)]: { meals: [], water: 0, extra: l } }); await fake(page); await open(page, '', { ...cfg, fuel: f([x('a', 10)]) }); await sync(page);
     await page.evaluate(d => { const r = JSON.parse(localStorage.getItem('srv')); r[0].data.extra.push({ id: 'b', n: 'b', q: '', kcal: 20, p: 0, c: 0, f: 0 }); r[0].updated_at = new Date().toISOString(); localStorage.setItem('srv', JSON.stringify(r)); const l = JSON.parse(localStorage.getItem('forge_fuel')); l[d].extra.push({ id: 'c', n: 'c', q: '', kcal: 30, p: 0, c: 0, f: 0 }); localStorage.setItem('forge_fuel', JSON.stringify(l)); }, day(0));

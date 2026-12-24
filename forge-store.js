@@ -49,6 +49,7 @@ function each(kind, f) { const seen = {}; get(kind, []).forEach(e => { if (!e ||
 function snapshot() {
   const m = new Map(); LISTS.forEach(k => each(k, (id, e) => m.set(id, { kind: k, data: clean(e) })));
   DAYS.forEach(k => { const d = get(k, {}); for (const day in d) m.set(k + ':' + day, { kind: k, data: d[day] }); });
+  const a = get('active', null); if (a && a.start) m.set('active:' + a.start, { kind: 'active', data: a });
   const p = get('program', null); if (p) m.set('program:1', { kind: 'program', data: p });
   get('health', []).forEach(h => m.set('health:' + h.id, { kind: 'health', data: h })); return m;
 }
@@ -58,6 +59,7 @@ function apply(rows) {
   const by = {}; rows.forEach(r => (by[r[1]] = by[r[1]] || []).push(r));
   LISTS.forEach(k => { if (!by[k]) return; const m = new Map(); each(k, (id, e) => m.set(id, e)); by[k].forEach(([id, , d]) => { if (d) m.set(id, d); else m.delete(id); }); put(k, [...m.values()].sort((a, b) => (k === 'sessions' ? 1 : -1) * a.date.localeCompare(b.date) || (b.id || 0) - (a.id || 0))); });
   DAYS.forEach(k => { if (!by[k]) return; const d = get(k, {}); by[k].forEach(([id, , v]) => { const day = id.slice(k.length + 1); if (v) d[day] = v; else delete d[day]; }); put(k, d); });
+  if (by.active) { const v = by.active.pop()[2]; if (v) put('active', v); else localStorage.removeItem('forge_active'); }
   if (by.program) { const v = by.program.pop()[2]; if (v) put('program', v); }
   if (by.health) { const m = new Map(get('health', []).map(h => [h.id, h])); by.health.forEach(([id, , v]) => { const h = id.slice(7); if (v) m.set(h, v); else m.delete(h); }); put('health', [...m.values()]); }
 }
@@ -93,11 +95,16 @@ async function run() {
   /* pull */
   const from = m.since ? new Date(Date.parse(m.since) - 15000).toISOString() : '1970-01-01T00:00:00Z', rows = [];
   for (let i = 0; ; i += 1000) { const { data, error } = await c.sb.from('forge_records').select('id,kind,data,deleted,updated_at').gte('updated_at', from).order('updated_at').order('id').range(i, i + 999); if (error) throw error; rows.push(...data); if (data.length < 1000) break; }
-  const local = snapshot(), change = [];
+  const local = snapshot(), change = [], mine = get('active', null), open = document.body.classList.contains('in-workout');
+  /* an open workout from another phone is only picked up when none is open here, newest first */
+  const spare = mine ? null : rows.filter(r => r.kind === 'active' && !r.deleted && m.seen[r.id] === undefined && r.data && r.data.start && Array.isArray(r.data.ex)).sort((a, b) => b.data.start - a.data.start)[0];
+  /* it only disappears from this phone once the saved workout is known */
+  const saved = a => rows.filter(r => r.kind === 'sessions' && !r.deleted).map(r => r.data).concat(get('sessions', [])).some(s => s.date === a.date && s.id === a.id);
   rows.forEach(r => {
     const h = r.deleted ? '' : hash(r.data), was = m.seen[r.id], L = local.get(r.id), lh = L ? hash(L.data) : ''; if (!m.since || r.updated_at > m.since) m.since = r.updated_at;
     if (h === (was || '') && was !== undefined) return; if (h === lh) { if (h) m.seen[r.id] = h; else delete m.seen[r.id]; return; }
     const first = was === undefined, edited = L && !first && lh !== was;
+    if (r.kind === 'active' && (L ? open || r.deleted && !saved(L.data) : first && r !== spare)) { if (L) m.seen[r.id] = h || 'x'; return; }
     if (L && !r.deleted && DAYS.includes(r.kind) && (first || edited)) { change.push([r.id, r.kind, union(r.kind, r.data, L.data)]); m.seen[r.id] = h; return; }
     if (edited) { m.seen[r.id] = h || 'x'; return; }
     if (L && first && r.deleted) { m.seen[r.id] = 'x'; return; }
@@ -119,9 +126,10 @@ async function run() {
   put('sync', m); if (failed) say('error', failed + (failed === 1 ? ' file has' : ' files have') + ' not uploaded yet. FORGE will try again.'); else say('synced');
 }
 let timer = 0, quiet = false;
-const soon = () => { if (quiet) return; clearTimeout(timer); timer = setTimeout(sync, 2500); };
+const soon = () => { if (quiet) return; clearTimeout(timer); timer = setTimeout(() => { timer = 0; sync(); }, 2500); };
 ['forge:data', 'forge:dirty', 'online'].forEach(n => window.addEventListener(n, soon));
-document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(); });
+/* going to the background can stop the timer, so send what is waiting straight away */
+document.addEventListener('visibilitychange', () => { if (!document.hidden) soon(); else if (timer) { clearTimeout(timer); sync(); } });
 
 /* ───────── backup file ───────── */
 const b64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = () => no(r.error); r.readAsDataURL(b); });
