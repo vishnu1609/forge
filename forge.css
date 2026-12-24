@@ -251,7 +251,7 @@ body[data-view="health"] main > [data-view="health"], body[data-view="sync"] mai
 .fx-hero2 .fx-herotext h1 { font-size: min(27vw, 128px, calc(196vw / var(--n, 7))); }
 .fx-hero2::after { content: ''; position: absolute; inset: 45% 0 0; z-index: 1; background: linear-gradient(transparent, rgba(5,5,6,.86) 62%); pointer-events: none; }
 .fx-heroart { position: absolute; inset: calc(var(--safe-t) + 26px) 0 232px; z-index: 0; } .fx-heroart .fx-stage { height: 100%; margin: 0; border-radius: 0; background: none; }
-.fm-tank, .fm-pulse { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; } #fxHealthHero .fm-pulse { height: 62%; } #fxFuelHero::after { display: none; }
+.fm-tank, .fm-pulse { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; } :is(#fxHealthHero, #fxWhoopHero) .fm-pulse { height: 62%; } #fxFuelHero::after { display: none; }
 .fx-stage { touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; } .fx-stage:active { cursor: grabbing; } .fx-stage p { pointer-events: none; }
 #fxPlan .fx-stage { height: 300px; } .no-athlete .fx-stage, .no-athlete .sh-hint { display: none; }
 .fx-page .fx-back { margin-bottom: 18px; }
@@ -347,3 +347,26 @@ a.fx-quiet { display: grid; place-items: center; text-decoration: none; } .fx-ca
 .fd-h { font: 800 24px/1 var(--disp); color: #fff; margin: 30px 0 14px; } .co-ask button i { display: block; font-style: normal; font-size: 14px; color: var(--dim); margin-top: 3px; }
 .fd-sum { display: flex; align-items: baseline; gap: 8px; border-top: 1px solid var(--line); padding-top: 16px; color: #fff; } .fd-sum span { flex: 1; font-size: 17px; } .fd-sum b { font: 900 44px/1 var(--disp); } .fd-sum i { font-style: normal; color: var(--dim); }
 .fx-form .fx-go:disabled { opacity: .6; }
+
+/* WHOOP ring */
+.wh-card { display: grid; gap: 18px; width: 100%; padding: 0; border: 0; background: none; color: #fff; text-align: left; font-family: var(--body); cursor: pointer; } .wh-card:active { transform: scale(.99); }
+.wh-ring { position: relative; width: min(100%, 268px); margin: 0 auto; aspect-ratio: 1; } .wh-ring svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.wh-ring circle { fill: none; stroke-width: 13; } .wh-ring .tr { stroke: #232329; } .wh-ring .ar { stroke: var(--c); stroke-linecap: round; stroke-dasharray: var(--v) 1000; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--c) 55%, transparent)); }
+.wh-mid { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; } .wh-mid strong { font: 900 58px/.9 var(--disp); color: #fff; } .wh-mid small { font-size: .42em; } .wh-mid i { font: 600 14px/1.2 var(--body); font-style: normal; color: var(--c); margin-top: 5px; }
+.wh-key { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .wh-key > span { display: grid; gap: 4px; min-width: 0; font-size: 13px; color: var(--dim); } .wh-key b { font: 800 25px/1 var(--disp); color: #fff; } .wh-key b small { font: 500 13px/1 var(--body); color: var(--dim); } .wh-key i { height: 4px; border-radius: 2px; background: var(--c); }
+.wh-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 10px; border-top: 1px solid var(--line); padding-top: 16px; } .wh-stats > span { display: grid; gap: 3px; min-width: 0; font-size: 13px; color: var(--dim); } .wh-stats b { font: 800 22px/1 var(--disp); color: #fff; } .wh-stats b small { font: 500 13px/1 var(--body); color: var(--dim); }
+.hi { --c: #4ade80; } .mid { --c: #fbbf24; } .lo { --c: #ff6b6b; } .none { --c: #92929d; } .wh-ask { color: var(--dim); font-size: 16px; line-height: 1.45; } .wh-ask b { display: block; color: #fff; font: 800 22px/1.1 var(--disp); margin-bottom: 6px; }
+.wh-bar { display: flex; gap: 2px; height: 16px; margin: 6px 0 14px; } .wh-bar i { min-width: 2px; background: var(--c); } .wh-bar i:first-child { border-radius: 4px 0 0 4px; } .wh-bar i:last-child { border-radius: 0 4px 4px 0; } .wh-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); margin-right: 9px; }
+#fxWhoopGrid .fx-big dt em { display: block; font-style: normal; color: var(--muted); margin-top: 2px; } #fxWhoopGrid .fx-big + .fx-big { border-top: 1px solid var(--line); padding-top: 14px; } #fxWhoopGrid .fx-lead + .fx-note, #fxWhoopGrid .fx-err { margin-bottom: 16px; }
+.wh-work { list-style: none; } .wh-work li { border-top: 1px solid var(--line); padding: 13px 0; } .wh-work li > div { display: flex; justify-content: space-between; gap: 14px; align-items: center; color: #fff; font-size: 16px; line-height: 1.3; } .wh-work b { font: 800 20px/1 var(--disp); white-space: nowrap; } .wh-work span i { display: block; font-style: normal; font-size: 13px; color: var(--muted); margin-top: 2px; } .wh-work .wh-bar { height: 8px; margin: 10px 0 0; }
+.fx-seg.wrap { display: grid; grid-template-columns: repeat(3, 1fr); } .hx-chips.two { grid-template-columns: 1fr 1fr; }
+@media (prefers-reduced-motion: no-preference) { .wh-ring .ar { animation: whin 1300ms var(--ease) backwards; } .wh-ring .ar:nth-of-type(4) { animation-delay: 120ms; } .wh-ring .ar:nth-of-type(6) { animation-delay: 240ms; } @keyframes whin { from { stroke-dasharray: 0 1000; } } .wh-ring.still .ar { animation: none; transition: stroke-dasharray 700ms var(--ease); } }
+@media (min-width: 720px) { .wh-card { grid-template-columns: 250px 1fr; align-items: center; gap: 22px 36px; } .wh-ring { grid-row: 1 / 3; width: 250px; } .wh-key { align-self: end; } .wh-stats { grid-template-columns: repeat(6, 1fr); align-self: start; } }
+@media (min-width: 720px) and (max-width: 1100px) { .wh-stats { grid-template-columns: repeat(3, 1fr); } }
+/* iPhones give date and time boxes their own width, which pushed them over the field beside them */
+input[type="date"], input[type="time"], input[type="month"] { -webkit-appearance: none; appearance: none; min-width: 0 !important; max-width: 100%; } input::-webkit-date-and-time-value { text-align: left; margin: 0; min-height: 1.2em; }
+.fl-group, .form-group, .form-row > *, .fx-pick > *, .hx-two > * { min-width: 0; }
+.fx-pick + .fx-note { margin-top: 16px; } .log-table [hidden] { display: none; }
+@media (max-width: 600px) { .log-table th, .log-table td { padding-inline: 6px !important; } .log-table :is(th, td):first-child { padding-left: 0 !important; } }
+/* keep the headline off the panther's eyes on wide screens */
+@media (min-width: 1000px) { #hero .fx-herotext h1 { font-size: min(12vw, 26vh, 190px); } }

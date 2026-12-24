@@ -4243,6 +4243,7 @@ input.fi, select.fi, textarea.fi { background: var(--panel) !important; border: 
   <div class="fx-herotext" id="fxHeroText"></div>
 </section>
 <div class="fx-wrap" data-view="today"><div class="fx-grid">
+  <section class="fx-card fx-span" id="fxWhoop"></section>
   <section class="fx-card fx-span" id="fxWeek"></section>
   <section class="fx-card fx-7" id="fxPlan"></section>
   <section class="fx-card fx-5 fx-fuel" id="fxFuelToday"></section>
@@ -4295,7 +4296,7 @@ input.fi, select.fi, textarea.fi { background: var(--panel) !important; border: 
 <div class="fx-wrap" data-view="kegel"><div class="fx-grid" id="fxKegelGrid"></div></div>
 <header class="fx-page" data-view="glossary"><button class="fx-back" data-go="more">Menu</button><h1>Terms</h1></header>
 <div class="fx-wrap" data-view="glossary"><div class="fx-grid" id="fxTermGrid"></div></div>
-<header class="fx-page" data-view="whoop"><button class="fx-back" data-go="more">Menu</button><h1>WHOOP</h1></header>
+<section class="fx-hero fx-hero2" data-view="whoop" id="fxWhoopHero" data-kind="rest"><canvas class="fm-pulse" aria-hidden="true"></canvas><div class="fx-herobar"><span></span><button data-go="today">Today</button></div><div class="fx-herotext"></div></section>
 <header class="fx-page" data-view="sync"><button class="fx-back" data-go="more">Menu</button><h1>Backup</h1></header>
 <div class="fx-wrap" data-view="sync"><div class="fx-grid" id="fxSyncGrid"></div></div>
 <div class="fx-wrap" data-view="whoop"><div class="fx-grid" id="fxWhoopGrid"></div></div>
@@ -6933,6 +6934,9 @@ function renderBodyLogs() {
       <td><button class="del-btn" data-type="body" data-idx="${i}">×</button></td>
     </tr>
   `).join('');
+  /* columns nobody filled in only push the table off a phone's screen */
+  const cols = tbody.closest('table').rows;
+  ['waist', 'bodyFat', 'muscle', 'water'].forEach((k, i) => { const none = !logs.some(l => l[k]); for (const r of cols) if (r.cells[i + 2]) r.cells[i + 2].hidden = none; });
   tbody.querySelectorAll('.del-btn').forEach(btn => {
     btn.addEventListener('click', async () => {
       await forgeDB.deleteBody(parseInt(btn.dataset.idx));

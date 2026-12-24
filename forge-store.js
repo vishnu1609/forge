@@ -1,6 +1,6 @@
 /* FORGE storage. The phone is the source of truth: small records in localStorage, photos and PDFs in IndexedDB.
    If a private Supabase project is connected (schema.sql), everything is copied there and shared between devices.
-   Rule when two devices changed the same record: food and medicine ticks are combined, otherwise the device syncing keeps its own. */
+   Rule when two devices changed the same record: food, medicine ticks and supplements are combined, otherwise the device syncing keeps its own. */
 (function () {
 'use strict';
 const get = (k, d) => { try { const v = JSON.parse(localStorage.getItem('forge_' + k)); return v == null ? d : v; } catch { return d; } };
@@ -53,7 +53,8 @@ function snapshot() {
   const p = get('program', null); if (p) m.set('program:1', { kind: 'program', data: p });
   get('health', []).forEach(h => m.set('health:' + h.id, { kind: 'health', data: h })); return m;
 }
-const union = (kind, a, b) => kind === 'taken' ? { ...a, ...b } : { ...a, ...b, meals: [...new Set([...(a.meals || []), ...(b.meals || [])])], supps: [...new Set([...(a.supps || []), ...(b.supps || [])])], water: Math.max(a.water || 0, b.water || 0), ...(a.extra || b.extra ? { extra: [...new Map([].concat(a.extra || [], b.extra || []).filter(x => x && x.id).map(x => [x.id, x])).values()] } : {}) };
+const supps = (a, b) => { const m = new Map(); [a, b].forEach(l => (Array.isArray(l) ? l : []).forEach(x => { if (!x || !x.id) return; const o = m.get(x.id); if (!o || (x.at || 0) >= (o.at || 0)) m.set(x.id, x); })); return [...m.values()]; };
+const union = (kind, a, b) => kind === 'program' ? { ...a, ...b, ...(a.supps || b.supps ? { supps: supps(a.supps, b.supps) } : {}) } : kind === 'taken' ? { ...a, ...b } : { ...a, ...b, meals: [...new Set([...(a.meals || []), ...(b.meals || [])])], supps: [...new Set([...(a.supps || []), ...(b.supps || [])])], water: Math.max(a.water || 0, b.water || 0), ...(a.extra || b.extra ? { extra: [...new Map([].concat(a.extra || [], b.extra || []).filter(x => x && x.id).map(x => [x.id, x])).values()] } : {}) };
 /* write a batch of changes: [id, kind, data | null] */
 function apply(rows) {
   const by = {}; rows.forEach(r => (by[r[1]] = by[r[1]] || []).push(r));
@@ -105,7 +106,7 @@ async function run() {
     if (h === (was || '') && was !== undefined) return; if (h === lh) { if (h) m.seen[r.id] = h; else delete m.seen[r.id]; return; }
     const first = was === undefined, edited = L && !first && lh !== was;
     if (r.kind === 'active' && (L ? open || r.deleted && !saved(L.data) : first && r !== spare)) { if (L) m.seen[r.id] = h || 'x'; return; }
-    if (L && !r.deleted && DAYS.includes(r.kind) && (first || edited)) { change.push([r.id, r.kind, union(r.kind, r.data, L.data)]); m.seen[r.id] = h; return; }
+    if (L && !r.deleted && (DAYS.includes(r.kind) || r.kind === 'program') && (first || edited)) { change.push([r.id, r.kind, union(r.kind, r.data, L.data)]); m.seen[r.id] = h; return; }
     if (edited) { m.seen[r.id] = h || 'x'; return; }
     if (L && first && r.deleted) { m.seen[r.id] = 'x'; return; }
     if (r.deleted) delete m.seen[r.id]; else m.seen[r.id] = h; if (L || !r.deleted) change.push([r.id, r.kind, r.deleted ? null : r.data]);
@@ -147,7 +148,7 @@ async function restore(f) {
   const day = e => e && typeof e === 'object' && /^\d{4}-\d\d-\d\d/.test(e.date), rows = [], app = d.app || {}, list = v => Array.isArray(v) ? v : [];
   [['body', d.body], ['workout', d.workout], ['sessions', app.sessions]].forEach(([k, v]) => { const n = {}; list(v).filter(day).forEach(e => { const b = idOf(k, e, 0); n[b] = (n[b] || 0) + 1; rows.push([idOf(k, e, n[b] - 1), k, clean(e)]); }); });
   DAYS.forEach(k => { const v = k === 'fuel' ? app.fuel : d.taken, here = get(k, {}); if (v && typeof v === 'object') for (const x in v) if (/^\d{4}-\d\d-\d\d$/.test(x)) rows.push([k + ':' + x, k, here[x] ? union(k, v[x], here[x]) : v[x]]); });
-  if (app.program && !get('program', null)) rows.push(['program:1', 'program', app.program]);
+  if (app.program && typeof app.program === 'object') rows.push(['program:1', 'program', union('program', app.program, get('program', null) || {})]);
   const here = new Set(get('health', []).map(h => h.id)); list(d.health).forEach(h => { if (h && safe(h) && !here.has(h.id)) rows.push(['health:' + h.id, 'health', h]); });
   try { for (const x of list(d.files)) if (x && x.id && OKTYPE(x.type)) { const bin = atob(x.data), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); await op('readwrite', s => s.put(new Blob([u], { type: x.type }), x.id)); } } catch { note('Not enough space for the files in this backup'); }
   apply(rows); window.dispatchEvent(new Event('forge:data')); note('Backup restored'); return true;

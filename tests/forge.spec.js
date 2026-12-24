@@ -249,6 +249,7 @@ test.describe('App shell and workout mode', () => {
   });
 
   test('log, rest, reload, resume, finish: saved once in the old format', async ({ page }) => {
+    test.setTimeout(60000); /* the longest flow: slow when the graphics are drawn without a GPU */
     await open(page, '#train', { workout: bench([6, 6, 5, 5]) });
     await startUpperA(page);
     await page.locator('#pxW').fill('85');
@@ -433,6 +434,11 @@ test.describe('Private database sync', () => {
     await sync(page); expect((await stored(page, 'fuel'))[day(0)].extra.map(e => e.id).sort()).toEqual(['a', 'b', 'c']); expect((await srv(page))[0].data.extra).toHaveLength(3);
   });
 
+  test('supplements changed on two devices are kept from both, newest edit wins', async ({ page }) => {
+    await fake(page); await page.addInitScript(() => localStorage.getItem('srv') || localStorage.setItem('srv', JSON.stringify([{ id: 'program:1', kind: 'program', deleted: false, updated_at: '2026-01-01T00:00:00Z', data: { supps: [{ id: 'd0', n: 'Whey', x: 1, at: 9 }, { id: 'other', n: 'Ashwagandha', d: '', w: 0, at: 4 }] } }]))); await open(page, '', { ...cfg, program: { week: 3, from: day(0), supps: [{ id: 'd0', n: 'Whey', d: '', w: 0, at: 5 }, { id: 'mine', n: 'Zinc', d: '', w: 0, at: 6 }] } });
+    await sync(page); for (const p of [await stored(page, 'program'), (await srv(page)).find(r => r.id === 'program:1').data]) { expect(p.week).toBe(3); expect(p.supps.filter(x => !x.x).map(x => x.n).sort()).toEqual(['Ashwagandha', 'Zinc']); }
+  });
+
   test('a list that vanished is restored, not deleted from the database', async ({ page }) => {
     const w = [1, 2, 3, 4, 5].map(i => ({ ...bench([6, 6])[0], date: day(-i), id: i })); await fake(page); await open(page, '', { ...cfg, workout: w }); await sync(page);
     await page.evaluate(() => localStorage.removeItem('forge_workout')); await sync(page); expect(await stored(page, 'workout')).toHaveLength(5); expect(await srv(page)).toHaveLength(5);
@@ -514,6 +520,24 @@ test.describe('Extra food', () => {
   test('a Claude key works too', async ({ page }) => {
     let b; await page.route('https://api.anthropic.com/**', r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors }); b = r.request().postDataJSON(); return r.fulfill({ status: 200, headers: cors, json: { stop_reason: 'end_turn', content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: JSON.stringify(two) }] } }); });
     await open(page, '#fuel', { cloud_config: { aiKey: 'sk-ant-test-0123456789' } }); await page.locator('#fxMeals [data-food="add"]').click(); await page.fill('[name=what]', 'chai'); await page.locator('#fdAsk').click(); await expect(page.locator('[data-fd]')).toHaveCount(2); expect(b.output_config.format.type).toBe('json_schema');
+  });
+});
+
+test.describe('Supplements and week', () => {
+  test('add, tick, rename, delete a supplement; a weekly one says when it is next', async ({ page }) => {
+    const errors = trackErrors(page); await open(page, '#fuel', { fuel: { [day(-2)]: { meals: [], water: 0, supps: ['Vitamin D3'] } } }); const g = page.locator('#fxSupps'); await expect(g.locator('li')).toHaveCount(4); await expect(g).toContainText('Taken 2 days ago. Next in 5 days');
+    await g.getByRole('button', { name: 'Add supplement' }).click(); const f = page.locator('[data-form="supp"]'); await f.getByRole('button', { name: 'Add' }).click(); await expect(page.locator('#spErr')).toHaveText('Give it a name.');
+    await f.locator('[name="n"]').fill('Magnesium <b>'); await f.locator('[name="d"]').fill('1 tablet, after dinner'); await f.getByRole('button', { name: 'Add' }).click(); await expect(g.locator('li')).toHaveCount(5); await expect(g).toContainText('Magnesium <b>');
+    await g.getByRole('checkbox', { name: 'Magnesium' }).click(); await expect(g).toContainText('1 of 5 taken'); await g.getByRole('button', { name: 'Edit Magnesium' }).click(); await f.locator('[name="n"]').fill('Zinc'); await f.getByRole('button', { name: 'Save' }).click(); await expect(g).toContainText('1 of 5 taken');
+    expect(await page.evaluate(() => window.forgeUI.coachData().food.supplements.join())).toContain('Zinc (1 tablet, after dinner), daily');
+    await g.getByRole('button', { name: 'Edit Omega' }).click(); const del = page.locator('[data-suppdel]'); await del.click(); await expect(del).toHaveText('Tap again to delete'); await del.click(); await expect(g.locator('li')).toHaveCount(4); await page.reload(); await expect(g.locator('li')).toHaveCount(4); await expect(g).not.toContainText('Omega'); await expect(g).toContainText('Zinc'); await noHorizontalScroll(page); expect(errors).toEqual([]);
+  });
+
+  test('the week counts itself from the logs, skips missed weeks, and can be overruled', async ({ page }) => {
+    const log = n => ({ ...bench([6])[0], date: day(n), id: 900 - n }); await open(page, '#plan'); const h = page.locator('#fxPlanHero h1'), week = () => page.evaluate(() => window.forgeUI.coachData().plan.week); expect(await week()).toBe(1);
+    const set = async l => { await page.evaluate(l => localStorage.setItem('forge_workout', JSON.stringify(l)), l); await page.reload(); };
+    await set([log(-28), log(-21), log(-20 + ((new Date().getDay() + 6) % 7) * 0), log(0)]); const trained = await page.evaluate(() => { const m = d => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return window.forgeUI.iso(x); }, now = m(window.forgeUI.today()); return new Set(JSON.parse(localStorage.forge_workout).map(l => m(l.date)).filter(w => w < now)).size; }); expect(trained).toBeLessThan(4); expect(await week()).toBe(1 + trained); await expect(h).toHaveText(new RegExp('week ' + (1 + trained), 'i')); await expect(page.locator('#fxPlanGrid')).toContainText('Counted from your logs');
+    await page.locator('#fxWk').selectOption('9'); await page.locator('[data-setweek]').click(); expect(await week()).toBe(9); await page.locator('[data-autoweek]').click(); expect(await week()).toBe(1 + trained);
   });
 });
 
@@ -648,6 +672,13 @@ test.describe('WHOOP', () => {
     await g.locator('[data-whoop="out"]').click(); await expect(g).toContainText('71%'); await g.locator('[data-whoop="out"]').click(); await expect(g).toContainText('Connect WHOOP'); expect(errors).toEqual([]);
   });
 
+  test('Today shows the ring with fresh numbers, and tapping it opens everything', async ({ page }) => {
+    const errors = trackErrors(page); await fake(page, cfg); await page.addInitScript(() => localStorage.setItem('wh', 'on')); await go(page, './'); const c = page.locator('#fxWhoop'); await expect(c).toContainText('71%'); await expect(c).toContainText('12.3 of 21'); await expect(c).toContainText('7h 30m'); await expect(c).toContainText('Updated now'); await expect(c.locator('.wh-ring .ar')).toHaveCount(3);
+    await c.locator('.wh-card').click(); const g = page.locator('#fxWhoopGrid'); await expect(g).toBeVisible(); await expect(g).toContainText('Blood oxygen'); await page.locator('[data-whmetric="hrv"]').click(); await expect(page.locator('[data-whmetric="hrv"]')).toHaveAttribute('aria-pressed', 'true'); await noHorizontalScroll(page); expect(errors).toEqual([]);
+  });
+
+  test('Today without WHOOP offers to connect it', async ({ page }) => { await go(page, './'); await expect(page.locator('#fxWhoop')).toContainText(/Connect your WHOOP|Sign in to see your WHOOP/); await noHorizontalScroll(page); });
+
   test('the FORGE database is built in, can be replaced, and stays off once turned off', async ({ page }) => {
     await go(page, './'); const at = () => page.evaluate(() => window.forgeStore.config().supabaseUrl || ''); expect(await at()).toContain('pmrcgctoriuysqfsmnjd'); expect(await page.evaluate(() => window.forgeStore.config().supabaseKey)).toMatch(/^sb_publishable_/);
     await page.evaluate(() => window.forgeStore.disconnect()); await page.reload(); expect(await at()).toBe('');
@@ -658,5 +689,17 @@ test.describe('WHOOP', () => {
     await go(page, './#whoop'); await expect(page.locator('#fxWhoopGrid')).toContainText('Sign in to your database first');
     await fake(page, cfg); await page.evaluate(() => { localStorage.setItem('wh', 'missing'); localStorage.removeItem('forge_cloud_config'); }); await page.reload(); await expect(page.locator('#fxWhoopGrid .fx-num li')).toHaveCount(5); await noHorizontalScroll(page);
     expect((await page.request.get('./supabase/functions/whoop/index.ts')).ok()).toBe(true);
+  });
+});
+
+test.describe('Layout', () => {
+  test('no text overlaps or leaves the screen on any tab', async ({ page, isMobile }) => {
+    test.setTimeout(90000); await open(page, '', { body: Array.from({ length: 12 }, (_, i) => ({ date: day(-i), weight: 105 + i / 10 })), workout: bench([6, 6, 5]), fuel: { [day(0)]: { meals: [0], water: 3, extra: [{ id: 'x', n: 'Chicken biryani with extra raita and salan', q: '1 full plate, about 450 g', kcal: 900, p: 40, c: 90, f: 30 }] } } });
+    for (const w of isMobile ? [320, 360, 430] : [1280]) { await page.setViewportSize({ width: w, height: 780 }); for (const v of ['today', 'train', 'fuel', 'progress', 'health', 'more', 'plan', 'waist', 'sync', 'whoop', 'log']) {
+      await page.evaluate(v => { location.hash = v; }, v); await page.waitForTimeout(650);
+      const bad = await page.evaluate(() => { const T = [], out = [], k = document.createTreeWalker(document.querySelector('main'), 4); while (k.nextNode()) { const e = k.currentNode.parentElement, s = getComputedStyle(e); if (!k.currentNode.data.trim() || !e.offsetParent || s.visibility === 'hidden' || e.closest('option, select, svg, [aria-hidden="true"], details:not([open]) > :not(summary)')) continue; const r = document.createRange(); r.selectNodeContents(k.currentNode); for (const q of r.getClientRects()) if (q.width > 2 && q.height > 4) T.push([e, k.currentNode.data.trim().slice(0, 24), q.left, q.right, q.top + q.height * .22, q.bottom - q.height * .22]); }
+        T.forEach((a, i) => { if (a[3] > innerWidth + 1 || a[2] < -1) out.push('off: ' + a[1]); for (let j = i + 1; j < T.length; j++) { const b = T[j]; if (a[0] !== b[0] && Math.min(a[3], b[3]) - Math.max(a[2], b[2]) > 3 && Math.min(a[5], b[5]) - Math.max(a[4], b[4]) > 3) out.push(a[1] + ' / ' + b[1]); } }); return out; });
+      expect(bad, v + ' at ' + w).toEqual([]);
+    } }
   });
 });

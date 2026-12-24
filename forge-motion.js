@@ -161,7 +161,7 @@ function pulse(c) {
   const beat = u => { u = (u % 1 + 1) % 1; const g = (m, w, h) => h * Math.exp(-Math.pow((u - m) / w, 2)); return g(.22, .035, .10) - g(.345, .012, .14) + g(.375, .013, 1) - g(.41, .014, .26) + g(.62, .05, .20); };
   add({ el: c, draw(t) {
     const d = fit(c, 2), W = c.width, H = c.height; if (!W) return false; x.clearRect(0, 0, W, H); x.lineCap = x.lineJoin = 'round';
-    const n = 260, head = calm() ? 1 : (t / 4.2) % 1, y = u => H * .46 - beat(u * Math.max(2, W / d / 210)) * H * .27;
+    const n = 260, head = calm() ? 1 : (t / 4.2) % 1, y = u => H * .46 - beat(u * (+c.dataset.bpm ? c.dataset.bpm * .07 : Math.max(2, W / d / 210))) * H * .27;
     for (let i = 1; i <= n; i++) {
       const u = i / n, age = calm() ? .35 : (head - u + 1) % 1, al = Math.pow(1 - age, 1.6); if (al < .03) continue;
       x.globalAlpha = al; x.strokeStyle = age < .03 ? '#fff' : '#ff2d78'; x.lineWidth = (2 + 4 * Math.pow(1 - age, 8)) * d; x.beginPath(); x.moveTo((i - 1) / n * W, y((i - 1) / n)); x.lineTo(u * W, y(u)); x.stroke();
