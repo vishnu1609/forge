@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050506">
+<title>FORGE privacy</title>
+<style>
+body { margin: 0; background: #050506; color: #d6d6dc; font: 17px/1.6 system-ui, sans-serif; }
+main { max-width: 62ch; margin: 0 auto; padding: calc(40px + env(safe-area-inset-top, 0px)) 20px 60px; }
+h1, h2 { color: #fff; line-height: 1.15; } h1 { font-size: 40px; margin: 0 0 8px; } h2 { font-size: 22px; margin: 32px 0 8px; }
+a { color: #1dacd6; } li { margin: 6px 0; } ul { padding-left: 22px; }
+</style>
+</head>
+<body>
+<main>
+<h1>FORGE privacy</h1>
+<p>FORGE is a personal training app made by one person for their own use. It has no ads and no tracking, and it does not sell data. Last updated 24 December 2026.</p>
+<h2>What it stores</h2>
+<ul>
+<li>What you log: workouts, weight, food, water, supplements, and any health records you add. These stay on your device, and are copied to a private database if you sign in.</li>
+<li>Your account email, if you sign in.</li>
+<li>From WHOOP, only if you connect it: recovery, cycles and strain, sleep, workouts, and body measurements.</li>
+</ul>
+<h2>How WHOOP data is used</h2>
+<p>To show your recovery, strain and sleep next to your training. Nothing else. It is not sent to the AI coach, sold, or shared with anyone. WHOOP’s sign-in tokens are kept on the server and never reach the app.</p>
+<h2>Where it goes</h2>
+<ul>
+<li>The database is hosted by Supabase in the EU (Ireland). Access rules let each account read only its own logs and WHOOP history.</li>
+<li>If you add your own AI key, your coach questions, training, weight, waist and food data, and food descriptions go to Google (Gemini) or Anthropic (Claude), whichever key you use. On Gemini’s free tier, Google may use what is sent to improve its products. Medicines and test results are never sent to Gemini, and go to Claude only if you turn that on.</li>
+<li>The page is hosted by GitHub, and loads fonts from Google and one script from jsDelivr. They see your IP address, as any website does.</li>
+</ul>
+<h2>Your choices</h2>
+<ul>
+<li>Disconnect WHOOP in FORGE at any time. That stops new data from being collected. WHOOP history already copied stays in your private database until it is deleted.</li>
+<li>To have your account and everything in it deleted, use the contact address shown for this app in WHOOP, or open an issue at <a href="https://github.com/vishnu1609/forge/issues">github.com/vishnu1609/forge</a>. Do not put health details in an issue, because it is public.</li>
+</ul>
+</main>
+</body>
+</html>
