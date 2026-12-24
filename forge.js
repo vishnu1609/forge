@@ -133,14 +133,34 @@ function setWeek(w) {
   const { start, week, from, ...p } = read('program', null) || {};
   write('program', w ? { ...p, week: w, from: iso(monday(new Date())) } : p); window.dispatchEvent(new Event('forge:dirty'));
 }
-function plan(ex) {
-  const h = history(ex.name).filter(x => x.date !== today()), last = h[0], deload = program().deload;
-  const sets = deload ? Math.ceil(ex.sets / 2) : ex.sets, unit = ex.meters ? ' m' : ex.unit ? ' ' + ex.unit : '';
+/* today's WHOOP recovery decides how much to do: 67+ the full plan, 34 to 66 one set less per lift, under 34 half the sets.
+   Weights never go up below 67. Only a score from today counts, and a deload week is light enough already. */
+function recovery() {
+  const d = read('whoop', null), v = d && d.v === 2 && !d.old && d.rec && d.rec.day === today() ? d.rec.v : null;
+  if (typeof v !== 'number' || program().deload) return null;
+  return { v, zone: v >= 67 ? 'hi' : v >= 34 ? 'mid' : 'lo', off: read('fullplan', '') === today() };
+}
+/* a workout shown for another day (Next up) keeps its full plan */
+const eases = id => view === 'train' || id === byDay(new Date().getDay());
+function readyNote(id) {
+  const r = eases(id) && recovery(); if (!r) return '';
+  const t = r.zone === 'hi' ? 'Full plan. Add weight where you earned it.' : r.off ? 'You chose the full plan today.' : r.zone === 'mid' ? 'One set less per lift, same weights.' : 'Half the sets, same weights. Resting is fine too.';
+  return `<div class="fx-ready ${r.zone}"><p><b>Recovery ${r.v}%</b>${t}</p>${r.zone === 'hi' || read('active', null) ? '' : `<button class="fx-quiet" data-ease>${r.off ? 'Go lighter' : 'Do full plan'}</button>`}</div>`;
+}
+/* a lighter day (fewer sets, every one at the top) must not cancel a weight increase earned on the last full day */
+function earned(ex, h, w) {
+  for (const x of h) { const t = x.sets.filter(s => s.w === w); if (!t.length || Math.max(...x.sets.map(s => s.w)) !== w || !t.every(s => s.r >= ex.hi)) return false; if (t.length >= ex.sets) return true; }
+  return false;
+}
+function plan(ex, full) {
+  const h = history(ex.name).filter(x => x.date !== today()), last = h[0], deload = program().deload, r = full ? null : recovery(), ease = r && !r.off && r.zone !== 'hi' ? r.zone : '';
+  const sets = deload || ease === 'lo' ? Math.ceil(ex.sets / 2) : ease ? Math.max(1, ex.sets - 1) : ex.sets, unit = ex.meters ? ' m' : ex.unit ? ' ' + ex.unit : '';
   const range = (ex.lo === ex.hi ? ex.lo : ex.lo + '–' + ex.hi) + unit;
   if (!last) return { sets, w: null, range, why: ex.body ? 'First time logging this. Bodyweight is fine.' : `First time logging this. Pick a weight you could lift ${ex.hi + 2} times.` };
   const w = Math.max(...last.sets.map(s => s.w)), top = last.sets.filter(s => s.w === w);
   if (deload) return { sets, w, range, last, why: 'Deload week: half the sets, same weight, nothing to failure.' };
-  const all = top.length >= ex.sets && top.every(s => s.r >= ex.hi);
+  const all = earned(ex, h, w);
+  if (ease) return { sets, w, range, last, why: (sets === ex.sets ? 'Lighter day: same weight.' : ease === 'lo' ? 'Low recovery: half the sets, nothing to failure.' : 'One set less today, same weight.') + (all && w > 0 ? ` You earned ${kg(w + ex.step)} kg. Save it for a recovered day.` : '') };
   if (all && w > 0) return { sets, w: w + ex.step, range, last, up: true, why: `You hit ${ex.hi} on every set. Add ${kg(ex.step)} kg.` };
   if (all) return { sets, w, range, last, up: true, why: `You hit ${ex.hi} on every set. Slow it down or add weight.` };
   return { sets, w, range, last, why: `Beat ${top.map(s => s.r).join(', ')} at ${w ? kg(w) + ' kg' : 'bodyweight'}.` };
@@ -271,7 +291,7 @@ function renderWeek() {
   $('#fxWeek').innerHTML = `<div class="fx-cardhead"><h2>This week</h2><span>${Math.min(n, 5)} of 5 done</span></div><div class="fx-days">${cells}</div>`;
 }
 function planRow(e, id) {
-  const p = plan(e);
+  const p = plan(e, !eases(id));
   return `<li><button data-lift="${esc(e.name)}" data-in="${id}"><span class="fx-n">${esc(e.name)}</span><span class="fx-t">${p.w ? `<b>${kg(p.w)} kg</b>${p.up ? '<u>up</u>' : ''}` : ''}<i>${p.sets} × ${esc(p.range)}</i></span></button></li>`;
 }
 function renderPlan() {
@@ -279,7 +299,7 @@ function renderPlan() {
   if (!id || !PROGRAM[id].ex.length) { let n = 1; while (!(byDay((new Date().getDay() + n) % 7) && PROGRAM[byDay((new Date().getDay() + n) % 7)].ex.length)) n++; id = byDay((new Date().getDay() + n) % 7); title = `Next up: ${META[id].name}, ${n === 1 ? 'tomorrow' : DAYNAME[META[id].day]}`; }
   const P = PROGRAM[id], open = el.dataset.open === '1', list = open ? P.ex : P.ex.slice(0, innerWidth >= 1000 ? 8 : 5);
   el.dataset.kind = P.kind; el.dataset.id = id;
-  el.innerHTML = `<div class="fx-cardhead"><h2>${title}</h2><span>${P.ex.reduce((s, e) => s + plan(e).sets, 0)} sets</span></div><div class="fx-stage" data-cap data-demo="${esc(list.map(e => e.name).join('|'))}"></div><ol class="fx-lifts">${list.map(e => planRow(e, id)).join('')}</ol>${P.ex.length > 8 || innerWidth < 1000 ? `<button class="fx-text" data-more>${open ? 'Show fewer' : `Show all ${P.ex.length}`}</button>` : ''}`;
+  el.innerHTML = `<div class="fx-cardhead"><h2>${title}</h2><span>${P.ex.reduce((s, e) => s + plan(e, !eases(id)).sets, 0)} sets</span></div>${readyNote(id)}<div class="fx-stage" data-cap data-demo="${esc(list.map(e => e.name).join('|'))}"></div><ol class="fx-lifts">${list.map(e => planRow(e, id)).join('')}</ol>${P.ex.length > 8 || innerWidth < 1000 ? `<button class="fx-text" data-more>${open ? 'Show fewer' : `Show all ${P.ex.length}`}</button>` : ''}`;
   if (FM()) FM().scan();
 }
 /* fuel */
@@ -446,7 +466,7 @@ function howList(e) {
   return `<ol class="how"><li><b>Set up</b><p>${esc(h.set)}</p></li>${h.steps.map((s, i) => `<li data-step="${i}"><b>${STEP[i]}${t[i] ? `<i>${t[i]} s</i>` : ''}</b><p>${esc(s)}</p></li>`).join('')}<li class="bad"><b>Avoid</b><p>${esc(h.avoid)}</p></li></ol>`;
 }
 function openLift(name, id) {
-  const e = EX[key(name)]; if (!e) return; const p = plan(e), hist = history(e.name).slice(0, 4), b = best(history(e.name)), P = PROGRAM[id], i = P ? P.ex.findIndex(x => key(x.name) === key(name)) : -1, vid = API().EXERCISE_VIDEOS[e.name];
+  const e = EX[key(name)]; if (!e) return; const p = plan(e, !eases(id)), hist = history(e.name).slice(0, 4), b = best(history(e.name)), P = PROGRAM[id], i = P ? P.ex.findIndex(x => key(x.name) === key(name)) : -1, vid = API().EXERCISE_VIDEOS[e.name];
   const el = openSheet(`<div data-steps>
     <div class="fx-stage sh-stage" data-demo="${esc(e.name)}"></div><p class="sh-hint">Drag to turn</p>
     <h1>${esc(e.name)}</h1><p class="sh-sub">${esc(e.equip.replace(/ · STRENGTH/, ''))}</p>
@@ -487,7 +507,7 @@ function renderTrain() {
   $('#fxPick').innerHTML = `<div class="fx-cardhead"><h2>Pick a day</h2></div><div class="fx-days">${WEEK.map(d => { const id = byDay(d) || restId(d); return `<button class="fx-day" data-kind="${kindOf(id)}" data-state="${id === pick ? 'done' : byDay(d) ? 'due' : 'rest'}" data-pick="${id}" aria-pressed="${id === pick}" aria-label="${DAYNAME[d]}, ${byDay(d) ? META[id].name : 'rest'}"><span>${DAYNAME[d]}</span><b>${({ upper: 'U', lower: 'L', box: 'B' })[kindOf(id)] || 'R'}</b></button>`; }).join('')}</div><button class="fx-text" data-pick="db-home" aria-pressed="${pick === 'db-home'}">Can’t get to the gym? Do the dumbbell workout</button>`;
   const L = $('#fxLifts'), W = $('#fxWarm'), M = $('#fxMusc'), F = $('#fxAfter'); [L, W, M, F].forEach(e => { e.hidden = false; e.dataset.kind = P ? P.kind : 'rest'; });
   if (P && P.ex.length) {
-    L.innerHTML = `<div class="fx-cardhead"><h2>Lifts</h2><span>${P.ex.reduce((s, e) => s + plan(e).sets, 0)} sets</span></div><ol class="fx-lifts">${P.ex.map(e => planRow(e, pick)).join('')}</ol>`;
+    L.innerHTML = `<div class="fx-cardhead"><h2>Lifts</h2><span>${P.ex.reduce((s, e) => s + plan(e).sets, 0)} sets</span></div>${readyNote(pick)}<ol class="fx-lifts">${P.ex.map(e => planRow(e, pick)).join('')}</ol>`;
     const w = N.sections.find(s => /warm/i.test(s.h)); W.hidden = !w; if (w) W.innerHTML = `<div class="fx-cardhead"><h2>Warm up first</h2><span>${(w.h.match(/\d+ MIN/) || [''])[0].toLowerCase()}</span></div>${list2(w.items)}`;
     const lit = {}; P.ex.forEach(e => { const g = e.groups[0]; if (g) lit[g] = (lit[g] || 0) + e.sets; }); const top = Math.max(...Object.values(lit)), names = Object.keys(lit).sort((x, y) => lit[y] - lit[x]);
     M.innerHTML = `<div class="fx-cardhead"><h2>What it works</h2></div><div class="fx-bodies"></div><p class="fx-note mid">${names.map(g => `${GNAME[g]} ${lit[g]}`).join(', ')} sets</p>`; names.forEach(g => { lit[g] = .35 + .65 * lit[g] / top; }); paint($('.fx-bodies', M), lit);
@@ -845,7 +865,7 @@ function coachData() {
   const names = [...new Set(logs().map(l => key(l.exercise)))].filter(k => EX[k]);
   return {
     now: DAYNAME[now.getDay()] + ' ' + today() + ', ' + ['night', 'morning', 'afternoon', 'evening'][Math.floor(now.getHours() / 6)], plan: p.set ? { week: p.week, phase: PHASES[p.phase][2], deload: p.deload } : 'week not set yet',
-    today: P ? { session: P.name, done: !!doneOn(today()), lifts: P.ex.length ? P.ex.map(e => { const x = plan(e); return `${e.name}: ${x.sets}x${x.range}${x.w ? ' at ' + kg(x.w) + ' kg' : ''}. ${x.why}`; }) : null } : { session: 'Rest', lifts: null },
+    today: P ? { session: P.name, done: !!doneOn(today()), lifts: P.ex.length ? P.ex.map(e => { const x = plan(e, true); /* WHOOP data stays out of the coach */ return `${e.name}: ${x.sets}x${x.range}${x.w ? ' at ' + kg(x.w) + ' kg' : ''}. ${x.why}`; }) : null } : { session: 'Rest', lifts: null },
     recentWorkouts: names.map(k => ({ lift: EX[k].name, target: EX[k].lo + '-' + EX[k].hi, last: history(k).slice(0, 5).map(h => h.date + ' ' + setsOf(h)), best1RM: Math.round(best(history(k)).e) || undefined })),
     stillRecovering: Object.keys(w).filter(g => w[g] >= .7).map(g => GNAME[g]), weight: bodyLog('weight').slice(-14).map(b => b.date + ' ' + b.y + ' kg'), waist: bodyLog('waist').slice(-6).map(b => b.date + ' ' + b.y + ' in'),
     food: { target: `${N.cal} kcal, ${N.protein} g protein, ${N.carbs} g carbs, ${N.fat} g fat`, eatenSoFar: (e => `${e.cal} kcal, ${e.pro} g protein, ${e.carb} g carbs, ${e.fat} g fat`)(eatenToday(N, f)), eaten: N.meals.filter((_, i) => f.meals.includes(i)).map(meal), extraFood: window.forgeFood.list(f).map(x => `${x.n}${x.q ? ' (' + x.q + ')' : ''}: ${x.kcal} kcal, ${x.p} g protein`), notEaten: N.meals.filter((_, i) => !f.meals.includes(i)).map(meal), waterLitres: f.water * .5, supplements: SUPPS().map(x => `${x.n}${x.d ? ' (' + x.d + ')' : ''}, ${x.w ? 'once a week' : 'daily'}`), supplementsTaken: f.supps || [], last7days: Object.keys(F).filter(d => d < today()).sort().slice(-7).map(d => `${d}: ${(F[d].meals || []).length} meals ticked, ${window.forgeFood.total(F[d]).kcal} kcal extra, ${(F[d].water || 0) * .5} L water`) }
@@ -867,6 +887,9 @@ document.addEventListener('DOMContentLoaded', () => {
   P().addEventListener('keydown', e => { if (e.key === 'Escape' && A) { if (sheet) { sheet = null; drawPlayer(); } else if ($('#pxFoot')) playerClick($('[data-px="min"]', P())); } });
   const sl = $('#weekSlider'); if (sl) sl.addEventListener('change', () => { setWeek(+sl.value); syncWeek(); toast('Week ' + sl.value + ' set'); });
   window.addEventListener('forge:data', () => { if (!A && !S) render(); });
+  const redo = () => { if (A || S) return; if (view === 'today') renderPlan(); else if (view === 'train') renderTrain(); if (FM()) FM().scan(); };
+  window.addEventListener('forge:ready', redo);
+  document.addEventListener('click', e => { if (!e.target.closest('[data-ease]')) return; const r = recovery(); write('fullplan', r && r.off ? '' : today()); redo(); const b = $$('[data-ease]').find(x => x.offsetParent); if (b) b.focus({ preventScroll: true }); });
   window.addEventListener('popstate', () => { if (skipPop) { skipPop = false; return; } if (S) { if (mayClose()) hideSheet(); else window.history.pushState({ sheet: 1 }, ''); return; } route(true); });
   $('#fxSheet').addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
   $('#fxSheet').addEventListener('input', () => { if (S && S.form) S.dirty = true; });

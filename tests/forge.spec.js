@@ -248,6 +248,28 @@ test.describe('App shell and workout mode', () => {
     await expect(page.locator('#pxW')).toHaveValue('80');
   });
 
+  const ready = (v, d = 0, old = false) => ({ v: 2, at: Date.now(), work: [], days: [], old, rec: { v, hrv: 40, rhr: 60, day: day(d) }, strain: null, sleep: null });
+  for (const [v, sets, w, why] of [[67, 4, '82.5', 'Add 2.5 kg'], [66, 3, '80', 'You earned 82.5 kg'], [34, 3, '80', 'One set less'], [33, 2, '80', 'half the sets']]) test(`recovery ${v}%: ${sets} sets at ${w} kg`, async ({ page }) => {
+    await open(page, '#train', { workout: bench([6, 6, 6, 6]), whoop: ready(v) }); await page.locator('[data-pick="upper-a"]').first().click(); await expect(page.locator('#fxLifts .fx-ready')).toContainText(`Recovery ${v}%`); await noHorizontalScroll(page);
+    await page.locator('#fxTrainHero [data-start]').click(); await expect(page.locator('.px-sets li')).toHaveCount(sets); await expect(page.locator('#pxW')).toHaveValue(w); await expect(page.locator('.px-why')).toContainText(why);
+  });
+
+  test('recovery: the full plan can be chosen and undone, and the coach never sees the score', async ({ page }) => {
+    await open(page, '#train', { workout: bench([6, 6, 6, 6]), whoop: ready(20) }); await page.locator('[data-pick="upper-a"]').first().click(); const row = page.locator('#fxLifts [data-lift="' + BENCH + '"]'), b = page.locator('#fxLifts [data-ease]');
+    await expect(row).toContainText('2 ×'); const said = await page.evaluate(() => JSON.stringify(window.forgeUI.coachData())); expect(said).not.toMatch(/half the sets|recovered day|One set less|Low recovery/);
+    await b.click(); await expect(row).toContainText('82.5 kg'); await expect(row).toContainText('4 ×'); await page.reload(); await page.locator('[data-pick="upper-a"]').first().click(); await expect(row).toContainText('4 ×'); await b.click(); await expect(row).toContainText('2 ×');
+  });
+
+  test('recovery: an old score or a deload week changes nothing', async ({ page }) => {
+    const at = async s => { await page.evaluate(s => { for (const k in s) localStorage.setItem('forge_' + k, JSON.stringify(s[k])); }, s); await page.reload(); await page.locator('[data-pick="upper-a"]').first().click(); await expect(page.locator('#fxLifts .fx-ready')).toHaveCount(0); return page.locator('#fxLifts [data-lift="' + BENCH + '"]'); };
+    await open(page, '#train', { workout: bench([6, 6, 6, 6]) }); await expect(await at({ whoop: ready(20, -1) })).toContainText('4 ×'); await expect(await at({ whoop: ready(20, 0, true) })).toContainText('4 ×');
+    const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7 - 13 * 7); const start = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); await expect(await at({ whoop: ready(20), program: { start } })).toContainText('2 ×');
+  });
+
+  test('a lighter day does not cancel a weight increase already earned', async ({ page }) => {
+    const e = (n, reps, id) => ({ ...bench(reps)[0], date: day(n), id }); await open(page, '#train', { workout: [e(-7, [6, 6, 6], 2), e(-14, [6, 6, 6, 6], 1)] }); await startUpperA(page); await expect(page.locator('#pxW')).toHaveValue('82.5');
+  });
+
   test('log, rest, reload, resume, finish: saved once in the old format', async ({ page }) => {
     test.setTimeout(60000); /* the longest flow: slow when the graphics are drawn without a GPU */
     await open(page, '#train', { workout: bench([6, 6, 5, 5]) });
@@ -681,6 +703,7 @@ test.describe('WHOOP', () => {
 
   test('Today shows the ring with fresh numbers, and tapping it opens everything', async ({ page }) => {
     const errors = trackErrors(page); await fake(page, cfg); await page.addInitScript(() => localStorage.setItem('wh', 'on')); await go(page, './'); const c = page.locator('#fxWhoop'); await expect(c).toContainText('71%'); await expect(c).toContainText('12.3 of 21'); await expect(c).toContainText('7h 30m'); await expect(c).toContainText('Updated now'); await expect(c.locator('.wh-ring .ar')).toHaveCount(3);
+    await page.evaluate(() => { location.hash = 'train'; }); await page.locator('[data-pick="upper-a"]').first().click(); await expect(page.locator('#fxLifts .fx-ready')).toContainText('Recovery 71%'); await page.evaluate(() => { location.hash = 'today'; }); await expect(c.locator('.wh-card')).toBeVisible();
     await c.locator('.wh-card').click(); const g = page.locator('#fxWhoopGrid'); await expect(g).toBeVisible(); await expect(g).toContainText('Blood oxygen'); await page.locator('[data-whmetric="hrv"]').click(); await expect(page.locator('[data-whmetric="hrv"]')).toHaveAttribute('aria-pressed', 'true'); await noHorizontalScroll(page); expect(errors).toEqual([]);
   });
 
@@ -711,7 +734,7 @@ test.describe('WHOOP', () => {
 
 test.describe('Layout', () => {
   test('no text overlaps or leaves the screen on any tab', async ({ page, isMobile }) => {
-    test.setTimeout(90000); await open(page, '', { body: Array.from({ length: 12 }, (_, i) => ({ date: day(-i), weight: 105 + i / 10 })), workout: bench([6, 6, 5]), fuel: { [day(0)]: { meals: [0], water: 3, extra: [{ id: 'x', n: 'Chicken biryani with extra raita and salan', q: '1 full plate, about 450 g', kcal: 900, p: 40, c: 90, f: 30 }] } } });
+    test.setTimeout(90000); await open(page, '', { whoop: { v: 2, at: Date.now(), work: [], days: [], rec: { v: 50, hrv: 40, rhr: 60, day: day(0) }, strain: null, sleep: null }, body: Array.from({ length: 12 }, (_, i) => ({ date: day(-i), weight: 105 + i / 10 })), workout: bench([6, 6, 5]), fuel: { [day(0)]: { meals: [0], water: 3, extra: [{ id: 'x', n: 'Chicken biryani with extra raita and salan', q: '1 full plate, about 450 g', kcal: 900, p: 40, c: 90, f: 30 }] } } });
     for (const w of isMobile ? [320, 360, 430] : [1280]) { await page.setViewportSize({ width: w, height: 780 }); for (const v of ['today', 'train', 'fuel', 'progress', 'health', 'more', 'plan', 'waist', 'sync', 'whoop', 'log']) {
       await page.evaluate(v => { location.hash = v; }, v); await page.waitForTimeout(650);
       const bad = await page.evaluate(() => { const T = [], out = [], k = document.createTreeWalker(document.querySelector('main'), 4); while (k.nextNode()) { const e = k.currentNode.parentElement, s = getComputedStyle(e); if (!k.currentNode.data.trim() || !e.offsetParent || s.visibility === 'hidden' || e.closest('option, select, svg, [aria-hidden="true"], details:not([open]) > :not(summary)')) continue; const r = document.createRange(); r.selectNodeContents(k.currentNode); for (const q of r.getClientRects()) if (q.width > 2 && q.height > 4) T.push([e, k.currentNode.data.trim().slice(0, 24), q.left, q.right, q.top + q.height * .22, q.bottom - q.height * .22]); }

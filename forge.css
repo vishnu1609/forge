@@ -370,3 +370,7 @@ input[type="date"], input[type="time"], input[type="month"] { -webkit-appearance
 @media (max-width: 600px) { .log-table th, .log-table td { padding-inline: 6px !important; } .log-table :is(th, td):first-child { padding-left: 0 !important; } }
 /* keep the headline off the panther's eyes on wide screens */
 @media (min-width: 1000px) { #hero .fx-herotext h1 { font-size: min(12vw, 26vh, 190px); } }
+
+/* recovery note above the lifts */
+.fx-ready { --r: #4ade80; display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 0 14px; padding: 12px 14px; border-radius: 10px; background: color-mix(in oklab, var(--r) 11%, #131317); } .fx-ready.mid { --r: #fbbf24; } .fx-ready.lo { --r: #ff6b6b; }
+.fx-ready p { min-width: 0; font-size: 15px; line-height: 1.4; color: #d6d6dc; } .fx-ready b { display: block; color: var(--r); font-weight: 700; } .fx-ready button { flex: none; margin: 0; }
