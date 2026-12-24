@@ -100,6 +100,10 @@ function readProgram() {
     ex.forEach(e => { e.kind = META[id].kind; if (!EX[key(e.name)]) EX[key(e.name)] = e; });
     window.forgeEx = EX;
   }
+  /* lifts he used to do: old logs still count, and they are offered when the new machine is busy */
+  for (const [old, now, equip] of [['Cable Fly (mid-height)', 'Pec Deck Fly', 'Cable · D-Handles · Mid Pulleys'], ['Standing Cable Reverse Fly', 'Reverse Pec Deck Fly', 'Cable · D-Handles · Mid Pulleys · Standing']]) {
+    const e = EX[key(now)]; if (e && !EX[key(old)]) EX[key(old)] = { ...e, name: old, twin: now, equip, cue: 'Same muscles as the ' + now.toLowerCase() + '. Go lighter and keep it slow.' };
+  }
 }
 const FM = () => window.forgeMotion;
 /* two neck lifts had their names swapped; old logs still find them */
@@ -187,10 +191,10 @@ function renderStuck() {
 }
 function useReset(name) { const x = stuck(name); if (!x) return; const p = read('program', null) || {}; write('program', { ...p, resets: { ...resets(), [key(name)]: { w: x.w, from: x.from, date: today() } } }); window.dispatchEvent(new Event('forge:dirty')); renderStuck(); toast(`${spoken(name)}: ${kg(x.w)} kg next time`); }
 /* ───────── swap a lift: same main muscle, closest movement first, different equipment preferred ───────── */
-const MOVE = [['rear', /face pull|reverse fly/i], ['side', /lateral raise/i], ['fly', /fly/i], ['hinge', /romanian|rdl|hyperext|hip thrust/i], ['curl', /leg curl/i], ['ext', /leg extension/i], ['squat', /squat|leg press|lunge/i], ['over', /overhead.*tricep/i], ['push', /press(?!.*pallof)|dips/i], ['down', /pushdown|pulldown|chin/i], ['row', /row/i], ['arm', /curl/i], ['shrug', /shrug/i]], moveOf = n => /pallof/i.test(n) ? 'core' : (MOVE.find(m => m[1].test(n)) || ['other'])[0], gearOf = e => e.bar ? 'Barbell' : e.db ? 'Dumbbells' : /cable|rope/i.test(e.name + e.equip) ? 'Cable' : e.body ? 'Body weight' : 'Machine';
+const MOVE = [['rear', /face pull|reverse (fly|pec)/i], ['side', /lateral raise/i], ['fly', /fly/i], ['hinge', /romanian|rdl|hyperext|hip thrust/i], ['curl', /leg curl/i], ['ext', /leg extension/i], ['squat', /squat|leg press|lunge/i], ['over', /overhead.*tricep/i], ['push', /press(?!.*pallof)|dips/i], ['down', /pushdown|pulldown|chin/i], ['row', /row/i], ['arm', /curl/i], ['shrug', /shrug/i]], moveOf = n => /pallof/i.test(n) ? 'core' : (MOVE.find(m => m[1].test(n)) || ['other'])[0], gearOf = e => e.bar ? 'Barbell' : e.db ? 'Dumbbells' : /cable|rope/i.test(e.name + e.equip) ? 'Cable' : e.body ? 'Body weight' : 'Machine';
 function altsFor(name, busy) {
   const e = EX[key(name)]; if (!e || !e.groups.length) return []; const out = busy.map(key).concat(key(e.name)), seen = new Set(), base = n => key(n).replace(/\(.*?\)|\bdb\b|dumbbells?|barbell/g, '').trim();
-  return Object.values(EX).filter(x => !out.includes(key(x.name)) && x.meters === e.meters && x.groups[0] === e.groups[0] && (HOW(x.name) || {}).steps).map(x => ({ x, s: (moveOf(x.name) === moveOf(e.name) ? 4 : 0) + x.groups.slice(1).filter(g => e.groups.includes(g)).length + (gearOf(x) !== gearOf(e) ? 1.5 : 0) })).sort((a, b) => b.s - a.s).map(q => q.x).filter(x => { const k = base(x.name) + gearOf(x); return !seen.has(k) && seen.add(k); }).slice(0, 5);
+  return Object.values(EX).filter(x => !out.includes(key(x.name)) && x.meters === e.meters && x.groups[0] === e.groups[0] && (HOW(x.name) || {}).steps).map(x => ({ x, s: (moveOf(x.name) === moveOf(e.name) ? 4 : 0) + x.groups.slice(1).filter(g => e.groups.includes(g)).length + (gearOf(x) !== gearOf(e) ? 1.5 : 0) + (x.twin === e.name ? 1 : 0) })).sort((a, b) => b.s - a.s).map(q => q.x).filter(x => { const k = base(x.name) + gearOf(x); return !seen.has(k) && seen.add(k); }).slice(0, 5);
 }
 let swapTo = '';
 function openSwap() {
@@ -784,7 +788,7 @@ function nextSet() { const s = A.ex[A.idx].sets, i = s.findIndex(x => !x.done); 
 const VO = () => window.forgeVoice, say = (t, add) => VO() && VO().say(t, add);
 const spoken = n => n.replace(/\s*\(.*?\)/g, '').replace(/\bDB\b/g, 'dumbbell').replace(/\bEZ\b/g, 'E Z').replace(/\bRDL\b/g, 'Romanian deadlift');
 const setLine = (e, s) => `${s.w ? kg(s.w) + (e.db ? ' kilos each hand, ' : ' kilos, ') : ''}${s.r} ${e.meters ? 'metres' : s.r === 1 ? 'rep' : 'reps'}`;
-const TOPFIRST = n => /press|squat|fly|\bdips?\b|overhead|romanian|rdl|lunge|dead bug|leg raise|hyperext/i.test(n) && !/shoulder press|pallof|reverse fly/i.test(n);
+const TOPFIRST = n => /press|squat|fly|\bdips?\b|overhead|romanian|rdl|lunge|dead bug|leg raise|hyperext/i.test(n) && !/shoulder press|pallof|reverse (fly|pec)/i.test(n);
 let pace = null, saidFor = 0;
 function paceStop(quiet) { if (!pace) return; clearInterval(pace.id); const st = $('.px-stage'); if (st) st.forgePace = null; pace = null; if (!quiet) { if (VO()) VO().stop(); paceShow(''); } }
 function paceShow(t) { const p = $('.px-breath'), b = $('[data-px="pace"]'); if (p && p.textContent !== t) p.textContent = t; if (b) { b.textContent = pace ? 'Stop' : 'Pace me'; b.setAttribute('aria-pressed', !!pace); } }

@@ -777,6 +777,13 @@ test.describe('Motion graphics', () => {
     await page.locator('#pxW').fill('22.5'); await page.locator('[data-px="log"]').click(); await page.locator('[data-px="finish"]').click(); await page.locator('[data-px="save"]').click(); await expect(page.locator('.px-done')).toBeVisible(); await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('forge_workout') || '[]').map(l => l.exercise + ' ' + l.weight).sort())).toEqual(['Barbell Flat Bench Press 60', 'DB Floor Press 22.5']); expect(errors).toEqual([]);
   });
 
+  test('pec deck lifts replace the cable flies, old cable logs still count, cables are the swap', async ({ page }) => {
+    const errors = trackErrors(page); await openWith(page, '#train', { workout: [{ date: day(0), session: 'Upper A (Push)', exercise: 'Cable Fly (mid-height)', weight: 20, sets: 3, reps: '10,10,10', id: 1 }] });
+    const r = await page.evaluate(() => { const n = id => [...document.querySelectorAll('#' + id + ' .ex-name')].map(e => e.textContent), v = window.forgeAthlete, U = window.forgeUI; return { a: n('upper-a'), b: n('upper-b'), swap: [U.altsFor('Pec Deck Fly', [])[0].name, U.altsFor('Reverse Pec Deck Fly', [])[0].name], groups: ['pec deck fly', 'reverse pec deck fly'].map(k => window.forgeEx[k].groups[0]), ok: ['Pec Deck Fly', 'Reverse Pec Deck Fly'].every(k => v.knows(k) && v.flaw(k) && window.forgeHow[k.toLowerCase()].steps) }; });
+    expect(r.a).toContain('Pec Deck Fly'); expect(r.a).not.toContain('Cable Fly (mid-height)'); expect(r.b).toContain('Reverse Pec Deck Fly'); expect(r.b).not.toContain('Standing Cable Reverse Fly'); expect(r.b).toContain('High-to-Low Cable Fly'); expect(r.swap).toEqual(['Cable Fly (mid-height)', 'Standing Cable Reverse Fly']); expect(r.groups).toEqual(['chest', 'delts']); expect(r.ok).toBe(true);
+    await page.evaluate(() => { location.hash = 'progress'; }); await expect(page.locator('#fxLift')).toContainText('Cable Fly (mid-height)'); expect(errors).toEqual([]);
+  });
+
   test('every lift with a muscle partner offers a sensible swap', async ({ page }) => { await open(page, '#train'); const bad = await page.evaluate(() => Object.values(window.forgeEx).flatMap(e => window.forgeUI.altsFor(e.name, []).filter(a => a.groups[0] !== e.groups[0] || a.name === e.name).map(a => e.name + ' > ' + a.name))); expect(bad).toEqual([]); });
 
   test('share card: draws a real picture on the phone and sends nothing', async ({ page }) => {

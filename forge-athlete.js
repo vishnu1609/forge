@@ -57,6 +57,8 @@ const MOVES = [
   [/dead bug/i, { a: { h: [0, .065], t: -90, G: [178, 92], G2: [178, 92], A: [180, 180], A2: [180, 180] }, b: { G: [98, 94], A2: [262, 264] }, q: 'neu', mat: 1, alt2: 1, yaw: 58 }],
   [/farmer/i, { a: { ...stand, t: 3, G: [24, 14], G2: [-16, -36], Hr: [.02, -.315] }, b: { G: [-16, -36], G2: [24, 14] }, g: .135, q: 'neu', walk: 1, item: 'db', yaw: 40 }],
   [/high-to-low/i, { a: { ...stand, t: 12, W: [.20, -.20, -.092] }, b: { t: 8, W: [.05, .09, .255] }, p: [-.8, .2, .8], q: [.35, 0, -1], stag: 1, pair: [-.10, 1.14, .62], item: 'dgrip', yaw: 26 }],
+  [/reverse pec/i, { a: { h: [-.05, .30], t: 3, W: [-.06, .015, .285], F: [.17, .035] }, b: { W: [.285, .01, -.055] }, s: .15, p: [-.5, -.3, 1], q: [.8, 0, -1], seat: 1, pad: 1, deck: -1, yaw: 142 }],
+  [/pec deck/i, { a: { h: [-.03, .29], t: -4, W: [.285, -.03, -.060], F: [.23, .035] }, b: { W: [-.03, -.03, .285] }, s: .09, p: [-.5, -.35, 1], q: [.8, 0, -1], rest: 1, deck: 1, yaw: 30 }],
   [/reverse fly/i, { a: { ...stand, W: [.05, 0, .285] }, b: { W: [.24, .01, -.165] }, p: [-.6, -.3, .8], q: [0, 0, -1], cr: 1, pair: [.42, .83, .56], item: 'dgrip', yaw: 146 }],
   [/fly/i, { a: { ...stand, t: 8, W: [.275, -.02, -.092] }, b: { t: 5, W: [.07, -.01, .27] }, p: [-.8, -.2, .8], q: [.35, 0, -1], stag: 1, pair: [-.10, .80, .62], item: 'dgrip', yaw: 26 }],
   [/cable lateral|cable.*lateral|arm cable/i, { a: { ...stand, t: 4, W: [.055, .0, .295] }, b: { W: [-.02, -.312, .0] }, p: [-.6, .3, .2], q: [0, -1, 0], one: 1, low3: 1, item: 'dgrip', yaw: 18 }],
@@ -104,6 +106,8 @@ const FLAWS = [
   [/chin-up/i, { a: { Fr: [.24, -.27], t: -16, h: [.08, .655] }, b: { Fr: [-.24, -.36] }, on: 'kn' }],
   [/seated cable row/i, { a: { t: -34 }, b: { t: 44, H: [.33, .30] }, on: 'waist' }],
   [/straight-arm/i, { a: { A: [-12, 34] }, b: { A: [66, 142] }, on: 'el' }],
+  [/reverse pec/i, { a: { W: [-.09, -.06, .15] }, b: { W: [.22, 0, -.05] }, on: 'el' }],
+  [/pec deck/i, { a: { W: [.23, -.04, -.060] }, b: { W: [.07, -.05, .13] }, on: 'el' }],
   [/reverse fly/i, { a: { W: [-.05, -.10, .155] }, b: { W: [.20, 0, -.10] }, on: 'el' }],
   [/incline dumbbell curl/i, { a: { A: [58, 172] }, on: 'el' }],
   [/reverse ez/i, { m: { wrist: [48, 40] }, on: 'wr' }],
@@ -310,6 +314,11 @@ function gear(mv, sk, first, ex, K, free) {
   if (mv.mat) box([0, -.002, 0], 1.15, .01, .36, PAD);
   if (mv.cable) { const p = [mv.cable[0], mv.cable[1], 0]; tower(p); cable(p, mid); }
   if (mv.pair) [0, 1].forEach(i => { const s = i ? -1 : 1, p = [mv.pair[0], mv.pair[1], mv.pair[2] * s * (mv.cr ? -1 : 1)]; tower(p, 1.2); cable(p, X.gr[i]); });
+  if (mv.deck) {                                                             /* pec deck: two arms swing from pivots above his shoulders, handles hang down to his hands */
+    const d = mv.deck, y = .86, c = fx.sh[0][0], bx = c - d * (d < 0 ? .43 : .30); box([bx, .47, 0], .06, .94, .10, DARK); box([bx, .008, 0], .14, .016, .46, DARK); box([(bx + c) / 2, y + .035, 0], Math.abs(bx - c) + .06, .035, .07, DARK); box([c, y + .035, 0], .05, .035, .27, DARK);
+    for (let i = 0; i < 9; i++) box([bx - d * .085, .10 + i * .034, 0], .09, .028, .20, i === 5 ? K : IRON); [-1, 1].forEach(s => rod([bx - d * .085, .02, s * .07], [bx - d * .085, .90, s * .07], .006, STEEL));
+    [0, 1].forEach(i => { const s = i ? -1 : 1, g = X.gr[i], p = [c, y, s * .108], top = [g[0], y, g[2]]; disc([c, y + .01, s * .108], [0, 1, 0], .034, .05, STEEL); rod(p, top, .014, DARK); disc(top, [0, 1, 0], .018, .034, K); rod(top, add(g, [0, .05, 0]), .011, DARK); rod(add(g, [0, .055, 0]), add(g, [0, -.055, 0]), .013, PAD); });
+  }
   if (mv.side) { const p = [.1, mv.side, -.62]; tower(p, 1.1); cable(p, mid); rod(add(mid, [-.0, -.03, 0]), add(mid, [0, .03, 0]), .008, STEEL); }
   if (mv.low3) { const p = [-.10, .05, -.5]; tower(p, 1.1); cable(p, X.gr[0]); }
   if (mv.low) { if (/dumbbell|\bDB\b/i.test(ex.name)) { const u = unit(sub(mid, mul(add(X.el[0], X.el[1]), .5))); bell(add(mid, mul(u, .03)), u); } else { const p = [-.44, .08, 0]; tower(p, 1.1); cable(p, mid); [0, 1].forEach(i => rod(mid, X.gr[i], .009, ROPE)); } }
@@ -337,7 +346,7 @@ function camera(yaw, pitch, ctr, dist, asp, fov) {
 const cache = new Map();
 /* orthographic view from the light, for shadows */
 function sunView(l, c, r) { const f = mul(l, -1), x = unit(cross(f, [0, 1, 0])), u = cross(x, f), k = 1 / r, d = r * 2; return new Float32Array([x[0] * k, u[0] * k, f[0] / d, 0, x[1] * k, u[1] * k, f[1] / d, 0, x[2] * k, u[2] * k, f[2] / d, 0, -dot(x, c) * k, -dot(u, c) * k, -dot(f, c) / d, 1]); }
-function frameOf(mv) { let f = cache.get(mv); if (f) return f; const lo = [9, 0, 9], hi = [-9, -9, -9]; [0, .5, 1].forEach(k => { const X = skeleton(mv, k).X, pts = [add(X.head, mul(X.hu, .06)), X.pel, ...X.wr, ...X.el, ...X.kn, ...X.an, ...X.toe.map((t, i) => add(X.an[i], mul(t, .09)))]; pts.forEach(p => p.forEach((v, i) => { lo[i] = Math.min(lo[i], v - .045); hi[i] = Math.max(hi[i], v + .045); })); }); lo[1] = -.02; if (/^bar/.test(mv.item || '') || mv.sled) hi[1] += mv.item === 'barHip' ? .10 : .07; f = { lo, hi, ctr: mul(add(lo, hi), .5), first: skeleton(mv, 0) }; cache.set(mv, f); return f; }
+function frameOf(mv) { let f = cache.get(mv); if (f) return f; const lo = [9, 0, 9], hi = [-9, -9, -9]; [0, .5, 1].forEach(k => { const X = skeleton(mv, k).X, pts = [add(X.head, mul(X.hu, .06)), X.pel, ...X.wr, ...X.el, ...X.kn, ...X.an, ...X.toe.map((t, i) => add(X.an[i], mul(t, .09)))]; pts.forEach(p => p.forEach((v, i) => { lo[i] = Math.min(lo[i], v - .045); hi[i] = Math.max(hi[i], v + .045); })); }); lo[1] = -.02; if (mv.deck) hi[1] = .93; if (/^bar/.test(mv.item || '') || mv.sled) hi[1] += mv.item === 'barHip' ? .10 : .07; f = { lo, hi, ctr: mul(add(lo, hi), .5), first: skeleton(mv, 0) }; cache.set(mv, f); return f; }
 /* right and wrong side by side share one frame, so the difference is him and not the camera */
 const pairs = new Map();
 function pairFrame(n) { let f = pairs.get(n); if (f) return f; const g = frameOf(moveFor(n)), w = wrong(n) && frameOf(wrong(n)); f = g; if (w) { const lo = g.lo.map((v, i) => Math.min(v, w.lo[i])), hi = g.hi.map((v, i) => Math.max(v, w.hi[i])); f = { lo, hi, ctr: mul(add(lo, hi), .5), first: g.first }; } pairs.set(n, f); return f; }
