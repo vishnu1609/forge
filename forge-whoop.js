@@ -157,7 +157,7 @@ async function pull() {
   try { const { count } = await c.sb.from('forge_whoop_data').select('id', { count: 'exact', head: true }); if (count != null) write('whoop_history', { ...read('whoop_history', {}), n: count }); } catch { /* the number is only for show */ }
   foot(); loadTrend();
 }
-const saved = () => { const h = read('whoop_history', {}); return pulling || (h.at ? `${h.n ? h.n.toLocaleString('en-US') + ' records' : 'Your full history'} saved in your private database. New scores are added when you open FORGE.` : 'Your full history has not been copied yet.'); };
+const saved = () => { const h = read('whoop_history', {}); return pulling || (h.at ? `${h.n ? h.n.toLocaleString('en-US') + ' records' : 'Your full history'} saved in your private database. New scores are added every hour, and when you open FORGE.` : 'Your full history has not been copied yet.'); };
 function foot() { const e = $('#whHist'); if (e) e.textContent = saved(); }
 const due = () => Date.now() - (read('whoop_history', {}).at || 0) > 108e5;
 async function open() {

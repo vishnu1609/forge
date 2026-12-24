@@ -46,9 +46,40 @@ async function access(row: Row, force = false): Promise<string | null> {
   return null;
 }
 
+/* history: up to 4 pages (100 records) of one kind per call. The app keeps asking until next is empty. */
+async function pull(user: string, row: Row | null, b: { kind?: string; next?: string; since?: string }): Promise<[Record<string, unknown>, number?]> {
+  const kind = String(b.kind || ''), path = Object.hasOwn(KINDS, kind) ? KINDS[kind] : ''; if (!path) return [{ error: 'unknown' }, 400];
+  if (!row?.access) return [{ connected: false }]; let token = await access(row); if (!token) return [{ connected: false, again: true }];
+  let next = typeof b.next === 'string' ? b.next : '', saved = 0, tried = false; const start = Date.parse(b.since || '');
+  for (let i = 0; i < 4; i++) {
+    const q = new URLSearchParams({ limit: '25' }); if (next) q.set('nextToken', next); if (start) q.set('start', new Date(start).toISOString());
+    const r = await fetch(`${API}${path}?${q}`, { headers: { Authorization: 'Bearer ' + token } });
+    if (r.status === 429) return [{ connected: true, saved, next, wait: true }];
+    if (r.status === 401 && !tried) { tried = true; const now = await load(user); token = now ? await access(now, now.access === token) : null; if (!token) return [{ connected: false, again: true }]; i--; continue; }
+    if (!r.ok) throw new Error('busy');
+    const j = await r.json(), rows = (j.records || []).map((x: Record<string, unknown>) => ({ user_id: user, kind, id: String(kind === 'recovery' ? x.cycle_id : x.id), at: x.start || x.created_at || null, data: x }));
+    if (rows.length) { const w = await fetch(env('SUPABASE_URL') + '/rest/v1/forge_whoop_data?on_conflict=user_id,kind,id', { method: 'POST', headers: { ...admin(), Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify(rows) }); if (!w.ok) throw new Error('table'); }
+    saved += rows.length; next = j.next_token || ''; if (!next) break;
+  }
+  return [{ connected: true, saved, next }];
+}
+/* the hourly job in the database: the last 4 days for everyone connected. It answers with counts only, never with scores. */
+async function hourly(key: string) {
+  const ok = await fetch(env('SUPABASE_URL') + '/rest/v1/rpc/forge_cron_ok', { method: 'POST', headers: admin(), body: JSON.stringify({ key }) });
+  if (!ok.ok || (await ok.json()) !== true) return reply({ error: 'signin' }, 401);
+  const r = await fetch(`${table()}?access=not.is.null&select=user_id`, { headers: admin() }); if (!r.ok) throw new Error('table');
+  const since = new Date(Date.now() - 4 * 864e5).toISOString(); let saved = 0, failed = 0;
+  for (const { user_id } of await r.json()) for (const kind of Object.keys(KINDS)) {
+    /* read the sign-in again each time: the app may have renewed it a moment ago */
+    try { const [x] = await pull(user_id, await load(user_id), { kind, since }); if (x.connected && !x.wait) saved += Number(x.saved); else failed++; } catch { failed++; }
+  }
+  return reply({ saved, failed });
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   try {
+    const cron = req.headers.get('x-forge-cron'); if (cron) return await hourly(cron);
     const user = await whoAmI(req); if (!user) return reply({ error: 'signin' }, 401);
     if (!env('WHOOP_CLIENT_ID') || !env('WHOOP_CLIENT_SECRET')) return reply({ error: 'secrets' });
     const b = await req.json().catch(() => ({}));
@@ -81,23 +112,7 @@ Deno.serve(async (req: Request) => {
       const [recovery, cycle, sleep, workout] = await Promise.all(res.map(async r => r.ok ? (await r.json()).records || [] : []));
       return reply({ connected: true, recovery, cycle, sleep, workout });
     }
-    /* history: up to 4 pages (100 records) of one kind per call. The app keeps asking until next is empty. */
-    if (b.do === 'pull') {
-      const path = Object.hasOwn(KINDS, b.kind) ? KINDS[b.kind] : ''; if (!path) return reply({ error: 'unknown' }, 400);
-      if (!row?.access) return reply({ connected: false }); let token = await access(row); if (!token) return reply({ connected: false, again: true });
-      let next = typeof b.next === 'string' ? b.next : '', saved = 0, tried = false; const start = Date.parse(b.since || '');
-      for (let i = 0; i < 4; i++) {
-        const q = new URLSearchParams({ limit: '25' }); if (next) q.set('nextToken', next); if (start) q.set('start', new Date(start).toISOString());
-        const r = await fetch(`${API}${path}?${q}`, { headers: { Authorization: 'Bearer ' + token } });
-        if (r.status === 429) return reply({ connected: true, saved, next, wait: true });
-        if (r.status === 401 && !tried) { tried = true; const now = await load(user); token = now ? await access(now, now.access === token) : null; if (!token) return reply({ connected: false, again: true }); i--; continue; }
-        if (!r.ok) throw new Error('busy');
-        const j = await r.json(), rows = (j.records || []).map((x: Record<string, unknown>) => ({ user_id: user, kind: b.kind, id: String(b.kind === 'recovery' ? x.cycle_id : x.id), at: x.start || x.created_at || null, data: x }));
-        if (rows.length) { const w = await fetch(env('SUPABASE_URL') + '/rest/v1/forge_whoop_data?on_conflict=user_id,kind,id', { method: 'POST', headers: { ...admin(), Prefer: 'resolution=merge-duplicates' }, body: JSON.stringify(rows) }); if (!w.ok) throw new Error('table'); }
-        saved += rows.length; next = j.next_token || ''; if (!next) break;
-      }
-      return reply({ connected: true, saved, next });
-    }
+    if (b.do === 'pull') return reply(...await pull(user, row, b));
     return reply({ error: 'unknown' }, 400);
   } catch (e) {
     const m = e instanceof Error ? e.message : ''; return reply({ error: m === 'table' || m === 'busy' ? m : 'failed' });

@@ -622,13 +622,13 @@ test.describe('WHOOP', () => {
     const fetch = async (url, o = {}) => {
       url = String(url); w.sent.push(url);
       if (url.startsWith('https://db/auth')) return o.headers.Authorization === 'Bearer good' ? J({ id }) : J({}, 401);
-      if (url.includes('forge_whoop_data')) { JSON.parse(o.body).forEach(x => { w.hist[x.kind + x.id] = x; }); return J({}, 201); } if (url.startsWith('https://db/rest')) { if (o.method === 'POST') { w.row = { ...w.row, ...JSON.parse(o.body) }; return J({}, 201); } if (o.method === 'DELETE') { w.row = null; return new Response(null, { status: 204 }); } return J(w.row ? [{ ...w.row }] : []); }
+      if (url.endsWith('/rpc/forge_cron_ok')) return J(JSON.parse(o.body).key === 'cronkey'); if (url.includes('forge_whoop_data')) { JSON.parse(o.body).forEach(x => { w.hist[x.kind + x.id] = x; }); return J({}, 201); } if (url.startsWith('https://db/rest')) { if (o.method === 'POST') { w.row = { ...w.row, ...JSON.parse(o.body) }; return J({}, 201); } if (o.method === 'DELETE') { w.row = null; return new Response(null, { status: 204 }); } return J(w.row ? [{ ...w.row }] : []); }
       if (url.endsWith('/oauth2/token')) { const b = o.body; if (b.get('client_secret') !== 'shh') return J({}, 401); const ok = b.get('grant_type') === 'refresh_token' ? b.get('refresh_token') === w.refresh : b.get('code') === 'c1' && b.get('redirect_uri') === 'https://me.test/forge/'; if (!ok) return J({}, 400); n++; w.refresh = 'r' + n; w.access = 'a' + n; return J({ access_token: w.access, refresh_token: w.refresh, expires_in: 3600 }); }
       if (o.method === 'DELETE') return new Response(null, { status: 204 });
       if (o.headers.Authorization !== 'Bearer ' + w.access) return J({}, 401); const at = +new URL(url).searchParams.get('nextToken') || 0; if (w.slow && at === w.slow) { w.slow = 0; return J({}, 429); } if (url.includes('limit=25')) return J({ records: Array.from({ length: 25 }, (_, i) => ({ id: 's' + (at * 25 + i), cycle_id: at * 25 + i, start: '2026-01-01T00:00:00Z' })), next_token: at < 5 ? String(at + 1) : '' }); return J({ records: DATA[url.includes('recovery') ? 'recovery' : url.includes('cycle') ? 'cycle' : url.includes('workout') ? 'workout' : 'sleep'] });
     };
     new Function('Deno', 'fetch', src)({ env: { get: k => w.env[k] }, serve: h => { handler = h; } }, fetch);
-    w.ask = async (body, who = 'good') => (await handler(new Request('https://fn/whoop', { method: 'POST', headers: { Authorization: 'Bearer ' + who }, body: JSON.stringify(body) }))).json(); return w;
+    w.ask = async (body, who = 'good') => (await handler(new Request('https://fn/whoop', { method: 'POST', headers: { Authorization: 'Bearer ' + who }, body: JSON.stringify(body) }))).json(); w.cron = async key => { const r = await handler(new Request('https://fn/whoop', { method: 'POST', headers: { 'x-forge-cron': key }, body: '{"do":"hourly"}' })); return [r.status, await r.json()]; }; return w;
   };
   const connect = async w => { const { url } = await w.ask({ do: 'start', redirect: 'https://me.test/forge/' }); const u = new URL(url); expect(u.searchParams.get('scope')).toContain('offline'); expect(url).not.toContain('shh'); return w.ask({ do: 'finish', code: 'c1', state: u.searchParams.get('state') }); };
 
@@ -649,6 +649,13 @@ test.describe('WHOOP', () => {
     const w = server(); await connect(w); w.row.expires_at = '2020-01-01T00:00:00Z'; const both = await Promise.all([w.ask({ do: 'data' }), w.ask({ do: 'data' })]); expect(both.map(b => b.connected)).toEqual([true, true]);
     w.access = 'revoked-early'; expect((await w.ask({ do: 'data' })).connected).toBe(true);
     w.row.expires_at = '2020-01-01T00:00:00Z'; w.refresh = 'gone'; expect(await w.ask({ do: 'data' })).toEqual({ connected: false, again: true });
+  });
+
+  test('server: the hourly job saves new scores, renews the sign-in, and refuses a wrong key', async () => {
+    const w = server(); expect(await w.cron('cronkey')).toEqual([200, { saved: 0, failed: 0 }]); await connect(w); w.sent.length = 0;
+    expect(await w.cron('guess')).toEqual([401, { error: 'signin' }]); expect(w.sent.some(u => u.includes('whoop.com'))).toBe(false); expect(Object.keys(w.hist)).toHaveLength(0);
+    w.access = 'gone'; const [code, r] = await w.cron('cronkey'); expect(code).toBe(200); expect(r.failed).toBe(0); expect(r.saved).toBeGreaterThan(0); expect(Object.keys(r)).toEqual(['saved', 'failed']);
+    expect(w.sent.filter(u => u.includes('limit=25')).every(u => u.includes('start='))).toBe(true); expect([...new Set(Object.values(w.hist).map(x => x.kind))].sort()).toEqual(['cycle', 'recovery', 'sleep', 'workout']);
   });
 
   test('server: copies the whole history in pages, waits when WHOOP says slow down', async () => {
