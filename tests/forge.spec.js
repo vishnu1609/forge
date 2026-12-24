@@ -626,6 +626,42 @@ test.describe('Motion graphics', () => {
     await page.locator('#fxMeals .tk[data-meal="0"]').click(); expect(await level()).toBeLessThan(.7); await expect(page.locator('#fxFuelHero h1')).toHaveText('1,530');
   });
 
+  const openWith = async (page, hash, data) => { await page.addInitScript(d => { for (const k in d) if (!localStorage.getItem('forge_' + k)) localStorage.setItem('forge_' + k, JSON.stringify(d[k])); }, data); await open(page, hash); };
+  const week = { workout: [[BENCH, 80], ['Cable Fly (mid-height)', 20]].map(([exercise, weight], i) => ({ date: day(0), session: 'Upper A (Push)', exercise, weight, sets: 3, reps: '8,8,8', id: i + 1 })) };
+  test('muscle map: sets and lifts per muscle, picked from the list or by tapping the body', async ({ page }) => {
+    const errors = trackErrors(page); await openWith(page, '#progress', week); const info = page.locator('#fxMuscle'); await expect(info).toContainText('Chest'); await expect(info).toContainText('6 of 14 sets'); await expect(info).toContainText('3 sets at 80 kg');
+    await page.locator('[data-muscle="quads"]').click(); await expect(info).toContainText('Quads'); await expect(info).toContainText('Still to come'); await expect(page.locator('[data-muscle="quads"]')).toHaveAttribute('aria-pressed', 'true');
+    const m = page.locator('#fxMap'); await m.scrollIntoViewIfNeeded(); await expect(m).toHaveClass(/is-on/, { timeout: 15000 }); await page.locator('[data-side="0"]').click(); await page.waitForTimeout(1200);
+    const b = await m.boundingBox(); for (const y of [.30, .33, .27, .36]) { await page.mouse.click(b.x + b.width * .5, b.y + b.height * y); if (!/Quads/.test(await info.textContent())) break; } await expect(info).not.toContainText('Quads'); await noHorizontalScroll(page); expect(errors).toEqual([]);
+  });
+
+  test('body timeline: the slider moves the week and the weight, and it plays', async ({ page }) => {
+    const errors = trackErrors(page); await open(page, '#plan'); const n = page.locator('#fxRoadNow'), to = v => page.locator('#fxRoad').evaluate((e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v), fat = () => page.evaluate(() => document.querySelector('#fxFuture').forgeFat);
+    await expect(n).toContainText('You are here'); await to(0); await expect(n).toContainText('107.0'); expect(await fat()).toBe(1); await to(32); await expect(n).toContainText('Week 32'); await expect(n).toContainText('92.5'); expect(await fat()).toBe(0);
+    await to(0); await page.locator('[data-road]').click(); await expect(n).toContainText('Week 32', { timeout: 15000 }); await noHorizontalScroll(page); expect(errors).toEqual([]);
+  });
+
+  test('new best: shows the weight, never blocks a tap, then clears', async ({ page }) => {
+    await openWith(page, '#train', { workout: bench([6, 6, 5, 5]) }); await startUpperA(page);
+    /* the moment lasts under 3 seconds, so record it as it appears instead of racing it */
+    await page.evaluate(() => { new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => { if (n.classList && n.classList.contains('fm-best')) window.sawBest = { text: n.textContent, pe: getComputedStyle(n).pointerEvents, w: n.querySelector('strong').offsetWidth }; }))).observe(document.body, { childList: true }); });
+    await page.locator('#pxW').fill('102.5'); await page.locator('[data-px="log"]').click(); await page.waitForFunction(() => window.sawBest); const n = await page.evaluate(() => window.sawBest);
+    expect(n.text).toContain('102.5'); expect(n.text).toContain('22.5 kg heavier than ever'); expect(n.pe).toBe('none'); expect(n.w).toBeLessThanOrEqual(page.viewportSize().width); await expect(page.locator('.fm-best')).toHaveCount(0, { timeout: 12000 });
+  });
+
+  test('the week as a story: tap forward and back, keys work, Done closes it', async ({ page }) => {
+    const errors = trackErrors(page), put = (n, w) => ({ ...bench([6, 6], w)[0], date: '2026-12-' + n, id: n }); await page.clock.install({ time: new Date('2026-12-27T10:00:00') });
+    await openWith(page, '#progress', { workout: [put(15, 80), put(22, 85)], body: [{ date: '2026-12-15', weight: 105 }, { date: '2026-12-22', weight: 104.5 }], whoop_days: { slept: { '2026-12-22': 7 }, need: {}, rec: {} } });
+    await page.locator('#fxReport [data-story]').click(); const s = page.locator('.st-card'), next = page.locator('.st-go.r'); await expect(s).toContainText('Your week'); await next.click(); await expect(s).toContainText('Body weight'); await next.click(); await expect(s).toContainText(BENCH); await page.locator('.st-go.l').click(); await expect(s).toContainText('Body weight');
+    await page.keyboard.press('ArrowRight'); await next.click(); await expect(s).toContainText('Chest'); await next.click(); await expect(s).toContainText('7h 00m'); await next.click(); await expect(s).toContainText('One thing to fix'); await expect(next).toBeHidden(); await s.getByRole('button', { name: 'Done' }).click(); await expect(page.locator('.st')).toHaveCount(0); await expect(page.locator('#fxReport')).toBeVisible(); expect(errors).toEqual([]);
+  });
+
+  test('the panther follows recovery, and reduced motion keeps every new graphic still', async ({ page }) => {
+    const mood = async v => { await page.evaluate(([v, d]) => localStorage.setItem('forge_whoop', JSON.stringify({ v: 2, at: Date.now(), rec: { v, day: d } })), [v, day(0)]); return page.evaluate(() => window.forgeUI.mood()); };
+    await page.emulateMedia({ reducedMotion: 'reduce' }); await openWith(page, '#progress', week); expect([await mood(80), await mood(50), await mood(10)]).toEqual([1, 0, -1]); await page.locator('#fxMap').scrollIntoViewIfNeeded(); await expect(page.locator('#fxMap')).toHaveClass(/is-on/, { timeout: 15000 });
+    await page.evaluate(() => { location.hash = 'plan'; }); await page.locator('[data-road]').click(); await expect(page.locator('#fxRoadNow')).toContainText('Week 32'); await page.evaluate(() => window.forgeMotion.set({ w: 80, r: 5 })); await expect(page.locator('.fm-best')).toHaveCount(0);
+  });
+
   test('graphics never block taps', async ({ page }) => {
     await open(page);
     expect(await page.evaluate(() => { window.forgeMotion.claws('#fff'); return getComputedStyle(document.querySelector('.fm-claws')).pointerEvents; })).toBe('none');

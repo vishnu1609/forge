@@ -415,8 +415,7 @@ function renderProgress() {
   const want = {}, got = {}, start = iso(monday(new Date()));
   ['upper-a', 'lower-a', 'upper-b', 'lower-b'].forEach(id => PROGRAM[id].ex.forEach(e => { const g = e.groups[0]; if (g) want[g] = (want[g] || 0) + e.sets; }));
   logs().forEach(l => { const e = EX[key(l.exercise)]; if (e && l.date >= start) got[e.groups[0]] = (got[e.groups[0]] || 0) + (repList(l).length || +l.sets || 0); });
-  const max = Math.max(...Object.values(want), ...Object.values(got));
-  $('#fxVol').innerHTML = Object.keys(want).sort((a, b) => LOWER.has(a) - LOWER.has(b) || want[b] - want[a]).map(g => `<div class="fx-vol" data-kind="${LOWER.has(g) ? 'lower' : 'upper'}" tabindex="0"><span>${GNAME[g]}</span><div><i style="width:${want[g] / max * 100}%"></i><u style="width:${(got[g] || 0) / max * 100}%"></u></div><b>${got[g] || 0}<em> of ${want[g]}</em></b></div>`).join('');
+  muscleMap(want, got, start);
   /* 12 week calendar */
   const s0 = monday(new Date()); s0.setDate(s0.getDate() - 77); let cal = '', total = 0;
   for (let w = 0; w < 12; w++) { cal += '<div>'; for (let d = 0; d < 7; d++) { const x = new Date(s0); x.setDate(s0.getDate() + w * 7 + d); const ds = iso(x), did = doneOn(ds); if (did) total++; cal += `<i data-kind="${did ? (did === 'other' ? 'home' : META[did].kind) : ''}" class="${ds === today() ? 'now' : ''} ${ds > today() ? 'future' : ''}" title="${shortDate(ds)}: ${did ? (did === 'other' ? 'workout' : META[did].name) : 'no workout'}"></i>`; } cal += '</div>'; }
@@ -424,6 +423,28 @@ function renderProgress() {
   /* records */
   const recs = names.map(n => { const hh = history(n), bb = best(hh), r = bb.r[bb.w]; const d = hh.filter(x => x.sets.some(s => s.w === bb.w && s.r === r)).pop(); return { n, w: bb.w, r, d: d && d.date }; }).filter(r => r.d).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 6);
   $('#fxRecs').innerHTML = `<div class="fx-cardhead"><h2>Personal records</h2></div>${recs.length ? `<ul class="fx-recs">${recs.map(r => `<li><span>${esc(r.n)}<i>${ago(r.d)}</i></span><b>${kg(r.w)} kg × ${r.r}</b></li>`).join('')}</ul>` : '<div class="fx-empty"><b>No records yet</b><p>Your first workout sets them. Every one after tries to beat them.</p></div>'}`;
+}
+/* the 3D body glows by sets done this week. Tapping a muscle, on him or in the list, shows its lifts. */
+let muscle = null, mapNow = null; const BACKSIDE = new Set(['back', 'traps', 'triceps', 'glutes', 'hams', 'calves']);
+function muscleMap(want, got, start) {
+  const names = Object.keys(want).sort((a, b) => LOWER.has(a) - LOWER.has(b) || want[b] - want[a]); mapNow = { want, got, start, names };
+  if (!muscle) muscle = names.slice().sort((a, b) => (got[b] || 0) - (got[a] || 0))[0];
+  const max = Math.max(...Object.values(want), ...Object.values(got)), host = $('#fxMap');
+  $('#fxVol').innerHTML = names.map(g => `<button class="fx-vol" data-muscle="${g}" data-kind="${LOWER.has(g) ? 'lower' : 'upper'}" aria-pressed="${g === muscle}"><span>${GNAME[g]}</span><span class="bar"><i style="width:${want[g] / max * 100}%"></i><u style="width:${(got[g] || 0) / max * 100}%"></u></span><b>${got[g] || 0}<em> of ${want[g]}</em></b></button>`).join('');
+  const lit = {}; Object.keys(got).forEach(g => { lit[g] = Math.min(1, .22 + .78 * got[g] / (want[g] || got[g])); });
+  host.forgeLit = lit; host.forgeMap = { sel: muscle, tap: g => pickMuscle(g) }; if (host.forgeRedo) host.forgeRedo(); muscleInfo();
+}
+function muscleInfo() {
+  const { want, got, start } = mapNow, g = muscle, n = got[g] || 0, w = want[g] || 0, by = {};
+  logs().forEach(l => { const e = EX[key(l.exercise)]; if (e && l.date >= start && e.groups[0] === g) (by[e.name] = by[e.name] || []).push(l); });
+  const plan4 = [...new Set(['upper-a', 'lower-a', 'upper-b', 'lower-b'].flatMap(id => PROGRAM[id].ex).filter(e => e.groups[0] === g).map(e => e.name))], left = plan4.filter(x => !by[x]);
+  const done = Object.keys(by).map(x => { const sets = by[x].reduce((s, l) => s + (repList(l).length || +l.sets || 0), 0), top = Math.max(...by[x].map(l => +l.weight || 0)); return `<li><span>${esc(x)}</span><b>${sets} set${sets === 1 ? '' : 's'}${top ? ' <i>at ' + kg(top) + ' kg</i>' : ''}</b></li>`; }).join('');
+  $('#fxMuscle').dataset.kind = LOWER.has(g) ? 'lower' : 'upper';
+  $('#fxMuscle').innerHTML = `<div class="mm-top"><h3>${GNAME[g]}</h3><p><b>${n}</b>${w ? ` of ${w} sets` : ' sets'}</p></div>${done ? `<ul class="fx-recs">${done}</ul>` : ''}<p class="fx-note">${!w && !n ? 'Works as a helper in other lifts. No sets of its own this week.' : n >= w ? 'All done for this week.' : left.length ? 'Still to come: ' + left.slice(0, 3).map(esc).join(', ') + (left.length > 3 ? ` and ${left.length - 3} more.` : '.') : `${w - n} sets to go.`}</p>`;
+}
+function pickMuscle(g, turn) {
+  muscle = g; const host = $('#fxMap'); host.forgeMap.sel = g; $$('#fxVol [data-muscle]').forEach(b => b.setAttribute('aria-pressed', b.dataset.muscle === g)); muscleInfo();
+  if (host.forgeRedo) host.forgeRedo(turn ? (BACKSIDE.has(g) ? Math.PI : 0) : undefined); try { navigator.vibrate && navigator.vibrate(12); } catch { /* unsupported */ }
 }
 let span = 7;
 function renderSum() {
@@ -570,19 +591,34 @@ function renderProgHero() {
 }
 const TRAIN_BY = { 0: 'Lift with 1–2 reps left. Drop the last set of small lifts when you are tired.', 1: 'Same lifts, push the reps. Drop the last set of small lifts when you are tired.', 2: 'Two weeks at maintenance. Train hard, sleep, let your body recover.', 3: 'Heavier and fewer sets: 4 × 4–6 on the big lifts. Half sets in week 14.', 4: 'Most volume of the plan: 14–20 sets a muscle. Half sets in week 20.', 5: 'Eat above maintenance and add weight every session.', 6: 'Mixed reps, 12–18 sets a muscle. Fat down, muscle up.' };
 const MILES = [[0, '107', 'Starting point'], [4, '104', 'Face leaner'], [8, '101', 'Shoulders separating, belly flatter'], [16, '97–98', 'Chest and arms visible'], [24, '93–94', 'Abs outline'], [32, '91–95', 'Goal: 14–16% body fat']];
+/* drag through the plan and the body follows the expected weight */
+const PATH = [[0, 107], [4, 104], [8, 101], [10, 101], [16, 97.5], [24, 93.5], [28, 94.2], [32, 92.5]];
+const expect = w => { const i = Math.max(1, PATH.findIndex(p => p[0] >= w)), [a, b] = [PATH[i - 1], PATH[i]]; return a[1] + (b[1] - a[1]) * (w - a[0]) / (b[0] - a[0]); };
+let roadRun = 0;
+function road(w) {
+  const s = $('#fxRoad'); if (!s) return; const kgs = expect(w), i = Math.max(0, PHASES.findIndex(x => w <= x[1])), m = MILES.find(q => q[0] >= Math.round(w)), now = program().week, st = $('#fxFuture');
+  s.value = w; s.style.setProperty('--at', w / 32 * 100 + '%'); s.setAttribute('aria-valuetext', `Week ${Math.round(w)}, about ${kgs.toFixed(0)} kilos`);
+  $('#fxRoadNow').innerHTML = `<div><b>${Math.round(w) ? 'Week ' + Math.round(w) : 'Start'}</b><span>${Math.round(w) === now ? 'You are here' : PHASES[i][2]}</span></div><div><b>${kgs.toFixed(1)}<small> kg</small></b><span>${m[0] > Math.round(w) ? `Week ${m[0]}: ${m[2][0].toLowerCase() + m[2].slice(1)}` : m[2]}</span></div>`;
+  st.forgeFat = Math.max(0, Math.min(1, (kgs - 92.5) / 14.5)); if (st.forgeRedo) st.forgeRedo();
+}
+function roadPlay() {
+  cancelAnimationFrame(roadRun); if (matchMedia('(prefers-reduced-motion: reduce)').matches) return road(+$('#fxRoad').value >= 32 ? 0 : 32);
+  const t0 = performance.now(), step = n => { const k = Math.min(1, (n - t0) / 6500), s = $('#fxRoad'); if (!s || !s.offsetParent) return; road(32 * (k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2)); if (k < 1) roadRun = requestAnimationFrame(step); }; roadRun = requestAnimationFrame(step);
+}
 function renderPlanTab() {
   const p = program(), ph = PHASES[p.phase], N = API().NUTRITION['p' + (p.phase + 1)], w = bodyLog('weight').pop();
   hero('fxPlanHero', { kind: 'upper', bar: '32-week plan', title: p.set ? 'Week ' + p.week : '32 weeks', sub: p.set ? ph[2] : 'From 107 kg to 91–94 kg', facts: p.set ? [32 - p.week + ' weeks to go', p.deload ? 'deload week' : ''] : ['7 phases'], btn: '' });
   /* the road ahead: expected weight week by week, with you on it */
-  const X = k => 16 + k / 32 * 328, Y = v => 30 + (107 - v) / 16 * 120, path = [[0, 107], [4, 104], [8, 101], [10, 101], [16, 97.5], [24, 93.5], [28, 94.2], [32, 92.5]], pt = path.map((q, i) => (i ? 'L' : 'M') + X(q[0]).toFixed(1) + ' ' + Y(q[1]).toFixed(1)).join(''), me = w && p.set ? [X(p.week), Y(Math.max(91, Math.min(109, w.y)))] : null;
+  const X = k => 16 + k / 32 * 328, Y = v => 30 + (107 - v) / 16 * 120, path = PATH, pt = path.map((q, i) => (i ? 'L' : 'M') + X(q[0]).toFixed(1) + ' ' + Y(q[1]).toFixed(1)).join(''), me = w && p.set ? [X(p.week), Y(Math.max(91, Math.min(109, w.y)))] : null;
   let sv = $('#fxPlanHero .fx-trail'); if (!sv) { sv = document.createElement('div'); sv.className = 'fx-trail'; $('#fxPlanHero').prepend(sv); }
   sv.innerHTML = `<svg viewBox="0 0 360 180" role="img" aria-label="Expected weight, from 107 kg to about 92 kg over 32 weeks"><path d="${pt}L344 176L16 176Z" fill="#1dacd6" opacity=".14"/><path d="${pt}" class="ln" pathLength="1"/><text x="16" y="18">107 kg</text><text x="344" y="${Y(92.5) - 12}" text-anchor="end">92 kg</text>${me ? `<circle cx="${me[0]}" cy="${me[1]}" r="7"/><text class="me" x="${me[0]}" y="${me[1] - 14}" text-anchor="middle">You, ${kg(w.y)}</text>` : ''}</svg>`;
-  $('#fxPlanGrid').innerHTML = `<section class="fx-card fx-span"><div class="fx-cardhead"><h2>${p.set ? 'This phase' : 'Where are you?'}</h2>${p.set ? `<span>Weeks ${ph[0]}–${ph[1]}</span>` : ''}</div>
+  $('#fxPlanGrid').innerHTML = `<section class="fx-card fx-span rd" data-kind="upper"><div class="fx-cardhead"><h2>Your body, week by week</h2></div><div class="rd-in"><div class="fx-stage" id="fxFuture" data-demo="idle" data-quiet data-pad="1"></div><div class="rd-side"><div id="fxRoadNow"></div><input type="range" id="fxRoad" min="0" max="32" step="any" aria-label="Week of the plan"><button class="fx-go" data-road="1">Play all 32 weeks</button><p class="fx-note">Drawn from the plan’s expected weights. Your own body will differ.</p></div></div></section><section class="fx-card fx-span"><div class="fx-cardhead"><h2>${p.set ? 'This phase' : 'Where are you?'}</h2>${p.set ? `<span>Weeks ${ph[0]}–${ph[1]}</span>` : ''}</div>
       <div class="fx-phases" aria-hidden="true">${PHASES.map((x, i) => `<i style="flex:${x[1] - x[0] + 1}" class="${p.set && i < p.phase ? 'past' : ''}"><u style="width:${p.set && i === p.phase ? (p.week - x[0] + 1) / (x[1] - x[0] + 1) * 100 : 0}%"></u></i>`).join('')}</div>
       ${p.set ? `<dl class="fx-big"><div><dd>${N.cal.toLocaleString('en-US')}</dd><dt>kcal a day</dt></div><div><dd>${N.protein} g</dd><dt>protein</dt></div><div><dd>${ph[1] - p.week}</dd><dt>weeks left</dt></div></dl><p class="fx-note">${TRAIN_BY[p.phase]}</p>` : ''}
       <div class="fx-pick"><label for="fxWk">I’m in week</label><select id="fxWk">${Array.from({ length: 32 }, (_, i) => `<option ${i + 1 === p.week ? 'selected' : ''}>${i + 1}</option>`).join('')}</select><button class="fx-go" data-setweek>Change</button></div><p class="fx-note">${p.auto ? 'Counted from your logs. Every week you train moves you on one, a missed week does not.' : 'You set this week yourself. Your logs move it on from here.'}</p>${p.auto ? '' : '<button class="fx-text" data-autoweek>Count from my logs instead</button>'}</section>
     <section class="fx-card fx-7"><div class="fx-cardhead"><h2>The seven phases</h2></div><ol class="fx-road">${PHASES.map((x, i) => { const n = API().NUTRITION['p' + (i + 1)]; return `<li class="${p.set && i < p.phase ? 'past' : p.set && i === p.phase ? 'now' : ''}"><details ${p.set && i === p.phase ? 'open' : ''}><summary><b>${x[2]}</b><span>Weeks ${x[0]}–${x[1]}</span></summary><p>${n.cal.toLocaleString('en-US')} kcal, ${n.protein} g protein. ${TRAIN_BY[i]}</p></details></li>`; }).join('')}</ol></section>
     <section class="fx-card fx-5"><div class="fx-cardhead"><h2>What to expect</h2>${w ? `<span>You: ${kg(w.y)} kg</span>` : ''}</div><ul class="fx-recs">${MILES.map(m => `<li><span>${m[0] ? 'Week ' + m[0] : 'Start'}<i>${m[2]}</i></span><b>${m[1]} kg</b></li>`).join('')}</ul></section>`;
+  road(p.set ? p.week : 0); if (FM()) FM().scan();
 }
 const card = (cls, h, body, side) => `<section class="fx-card ${cls}"><div class="fx-cardhead"><h2>${h}</h2>${side ? `<span>${side}</span>` : ''}</div>${body}</section>`;
 function renderSmall(v) {
@@ -768,7 +804,7 @@ function logSet() {
   try { navigator.vibrate && navigator.vibrate(s.pr ? [40, 40, 120] : 20); } catch { /* unsupported */ }
   if (setsDone() < setsAll()) { A.rest = { end: Date.now() + e.rest * 1000, total: e.rest }; beeped = false; } else A.rest = null;
   if (x.sets.every(q => q.done)) { const n = A.ex.findIndex((q, i) => i > A.idx && q.sets.some(z => !z.done)), m = n >= 0 ? n : A.ex.findIndex(q => q.sets.some(z => !z.done)); if (m >= 0) A.idx = m; }
-  const sc = P().scrollTop, same = curEx() === e; save(); drawPlayer(); P().scrollTop = same ? sc : 0; send(); if (FM()) FM().set(s.pr);
+  const sc = P().scrollTop, same = curEx() === e; save(); drawPlayer(); P().scrollTop = same ? sc : 0; send(); if (FM()) FM().set(s.pr && { w: s.w, r: s.r, name: e.name, each: e.db, up: s.w > b.w ? s.w - b.w : 0, e: e1rm(s.w, s.r) - b.e });
 }
 async function finish() {
   const a = A, wrk = PROGRAM[a.id], prs = [], secs = (Date.now() - a.start) / 1000; let vol = 0, n = 0; const entries = [], lit = {};
@@ -822,6 +858,9 @@ async function click(e) {
   if (d.go) return show(d.go);
   if (d.start) return start(d.start);
   if (d.span) { span = +d.span; return renderSum(); }
+  if (d.muscle) return pickMuscle(d.muscle, true);
+  if (d.side) return $('#fxMap').forgeRedo && $('#fxMap').forgeRedo(+d.side * Math.PI);
+  if (d.road) return roadPlay();
   if (d.lift) return vt('open', () => openLift(d.lift, d.in), () => $('.fx-n', b), () => $('#fxSheet h1'));
   if (d.startat) { const [id, i] = d.startat.split(':'); hideSheet(); return start(id, +i); }
   if (d.video) return window.forgeOpenVideo && window.forgeOpenVideo(d.video);
@@ -874,7 +913,9 @@ function coachData() {
 
 /* the phase the reported week belonged to: a week with a workout has already moved the plan on */
 function phaseOn(D) { const p = program(), w = Math.max(1, p.week - (!D.sunday && ((read('program', null) || {}).start || trainedWeeks().includes(D.from)) ? 1 : 0)); return PHASES.findIndex(x => w >= x[0] && w <= x[1]); }
-window.forgeUI = { history, e1rm, eatenToday, bodyLog, phaseOn, metres: n => !!(EX[key(n)] || {}).meters, coachData, coachProgram,  $, $$, esc, ICON, toast, openSheet, closeSheet, hideSheet, lineChart, hero, today, iso, parse, daysAgo, shortDate, ago, kg, field, card, show, dirty: v => { if (S) S.dirty = v; }, view: () => view };
+/* the panther's mood follows today's recovery score: 1 recovered, 0 okay or unknown, -1 low */
+const mood = () => { const d = read('whoop', null), v = d && d.v === 2 && !d.old && d.rec && d.rec.day === today() ? d.rec.v : null; return typeof v !== 'number' ? 0 : v >= 67 ? 1 : v >= 34 ? 0 : -1; };
+window.forgeUI = { mood, muscles: (from, to) => { const got = {}; logs().forEach(l => { const e = EX[key(l.exercise)]; if (e && l.date >= from && l.date <= to) e.groups.forEach((g, i) => { got[g] = (got[g] || 0) + (repList(l).length || +l.sets || 0) * (i ? .35 : 1); }); }); return got; }, gname: g => GNAME[g], history, e1rm, eatenToday, bodyLog, phaseOn, metres: n => !!(EX[key(n)] || {}).meters, coachData, coachProgram,  $, $$, esc, ICON, toast, openSheet, closeSheet, hideSheet, lineChart, hero, today, iso, parse, daysAgo, shortDate, ago, kg, field, card, show, dirty: v => { if (S) S.dirty = v; }, view: () => view };
 
 document.addEventListener('DOMContentLoaded', () => {
   if (!API()) return;
@@ -883,6 +924,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('click', click, true);
   /* older buttons that jump to a section: open its tab first */
   document.addEventListener('click', e => { const b = e.target.closest('[data-target]'); if (b) show(ALIAS[b.dataset.target] || b.dataset.target, { to: b.dataset.target }); }, true);
+  document.addEventListener('input', e => { if (e.target.id === 'fxRoad') { cancelAnimationFrame(roadRun); road(+e.target.value); } });
   $('#fxLift').addEventListener('change', e => { lift = e.target.value; renderProgress(); });
   P().addEventListener('change', e => { if (e.target.id === 'pxW' || e.target.id === 'pxR') { readInputs(); save(); drawLoad(); } });
   P().addEventListener('focusin', e => { if (e.target.matches('input')) e.target.select(); });

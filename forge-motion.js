@@ -39,7 +39,7 @@ addEventListener('deviceorientation', e => { if (e.gamma == null) return; point.
 
 const NOISE = 'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}';
 const V1 = 'attribute vec2 p;uniform vec4 box;varying vec2 uv;void main(){uv=vec2(p.x,1.-p.y);uv=(uv-.5)*1.3+.5;vec2 q=box.xy+vec2(uv.x,uv.y)*box.zw;gl_Position=vec4(q.x*2.-1.,1.-q.y*2.,0.,1.);}';
-const F1 = `precision highp float;varying vec2 uv;uniform sampler2D tex;uniform float t,show,gone,blink,hot,flash;uniform vec2 tilt,ptr;uniform vec3 col,eye;${NOISE}
+const F1 = `precision highp float;varying vec2 uv;uniform sampler2D tex;uniform float t,show,gone,blink,hot,flash,mood;uniform vec2 tilt,ptr;uniform vec3 col,eye;${NOISE}
 float el(vec2 u,vec2 c,vec2 r){vec2 d=(u-c)/r;return dot(d,d);}
 void main(){vec2 u=uv;float depth=1.-clamp(el(u,vec2(.40,.52),vec2(.62,.62)),0.,1.);
 u-=tilt*vec2(.062,.044)*(depth-.35);u.y+=sin(t*1.25)*.0045*(u.y-.2);u.x+=sin(t*.6+u.y*3.)*.0022;
@@ -53,7 +53,7 @@ float k=show*1.75-r-nz*.55;float vis=smoothstep(0.,.05,k);float edge=smoothstep(
 float g=gone*1.5-nz*.5-(1.-u.y)*.5;vis*=1.-smoothstep(0.,.05,g);edge+=smoothstep(-.12,0.,g)*(1.-smoothstep(0.,.05,g))*step(.001,gone);
 float wave=pow(.5+.5*sin(u.x*5.+u.y*7.-t*1.7+n(u*5.)*3.),6.);
 float lit=exp(-d*3.1)*(.55+.6*hot)+.38+wave*.62;vec3 c=mix(col*.34,col,clamp(lit,0.,1.));c=mix(c,vec3(1.),clamp(lit-1.,0.,1.)*.7);
-vec3 ec=eye*(.97+.13*sin(t*2.1));c=mix(c,ec,isEye);c=mix(c,mix(col,vec3(1.),.75),clamp(edge,0.,1.));c=mix(c,vec3(1.),flash*(.35+.65*isEye));
+float hi=max(mood,0.),lo=max(-mood,0.);c*=1.+hi*.14-lo*.30;vec3 ec=eye*(.97+.13*sin(t*2.1))*(1.-lo*.42)+eye*hi*(.30+.22*sin(t*3.3));c=mix(c,ec,isEye);c=mix(c,mix(col,vec3(1.),.75),clamp(edge,0.,1.));c=mix(c,vec3(1.),flash*(.35+.65*isEye));
 a*=vis;gl_FragColor=vec4(c*a,a);}`;
 const V2 = `attribute vec4 q;uniform vec4 box;uniform vec2 res,tilt;uniform float t,show,gone,flash,px;varying float al;varying float s;${NOISE}
 void main(){float sd=q.z,s2=q.w;s=s2;float a=clamp(show*1.9-sd*.9,0.,1.);a=1.-pow(1.-a,3.);
@@ -72,7 +72,7 @@ function panther(host, anchor, scrollFades) {
   if (!gl) return null;
   anchor.after(c);
   const prog = (v, f) => { const p = gl.createProgram(); [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].forEach(([t, s]) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.warn('FORGE shader', gl.getShaderInfoLog(o)); gl.attachShader(p, o); }); gl.linkProgram(p); const u = {}; return { p, u: n => (n in u ? u[n] : (u[n] = gl.getUniformLocation(p, n))) }; };
-  let A, B, quad, pts, count = 0, ready = false, show = 0, flash = 0, lunge = 0, nextBlink = 3, blinkT = -1, vis = 1;
+  let mood = 0, feel = 0, askMood = 0, A, B, quad, pts, count = 0, ready = false, show = 0, flash = 0, lunge = 0, nextBlink = 3, blinkT = -1, vis = 1;
   FACE_READY.then(() => {
     if (!FACE.naturalWidth) return;
     A = prog(V1, F1); B = prog(V2, F2); quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
@@ -90,9 +90,9 @@ function panther(host, anchor, scrollFades) {
       if (!ready) return false;
       if (calm()) { show = 1; } else show = Math.min(1, show + dt / 1.9);
       const dpr = fit(c, 1.75), R = host.getBoundingClientRect(), r = anchor.getBoundingClientRect(); if (!c.width || !r.width) return false;
-      point.x += (point.tx - point.x) * .06; point.y += (point.ty - point.y) * .06; point.hot *= .965; flash *= .92; lunge += ((lunge > .01 ? 1 : 0) * 0 - lunge) * .045;
+      point.x += (point.tx - point.x) * .06; point.y += (point.ty - point.y) * .06; point.hot *= .965; flash *= .92; if (t > askMood) { askMood = t + 1; feel = window.forgeUI && scrollFades ? window.forgeUI.mood() : 0; } mood += (feel - mood) * (calm() ? 1 : .03); lunge += ((lunge > .01 ? 1 : 0) * 0 - lunge) * .045;
       if (t > nextBlink) { blinkT = t; nextBlink = t + 2.6 + Math.random() * 4; }
-      const b = blinkT > 0 ? clamp(Math.abs((t - blinkT) / .11 - 1), 0, 1) : 1;
+      const b = blinkT > 0 ? clamp(Math.abs((t - blinkT) / (mood < -.5 ? .3 : .11) - 1), 0, 1) : 1;
       const sway = calm() ? 0 : 1, tx = clamp(point.x + Math.sin(t * .45) * .35 * sway, -1.2, 1.2), ty = clamp(point.y * .7 + Math.sin(t * .33 + 1) * .25 * sway, -1.1, 1.1);
       const gone = scrollFades ? clamp((-R.top - 20) / (R.height * 1.05), 0, 1) : 0, z = 1 + lunge * .5 + Math.sin(t * 1.25) * .006 * sway;
       const bw = r.width / R.width * z, bh = r.height / R.height * z, box = [(r.left - R.left + r.width / 2) / R.width - bw * .45, (r.top - R.top + r.height / 2) / R.height - bh * .45 - bh * .05, bw, bh];
@@ -100,9 +100,9 @@ function panther(host, anchor, scrollFades) {
       const px = ((point.cx || 0) - R.left) / R.width, py = ((point.cy || 0) - R.top) / R.height;
       gl.viewport(0, 0, c.width, c.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       const set = o => { gl.useProgram(o.p); gl.uniform4fv(o.u('box'), box); gl.uniform1f(o.u('t'), t % 1000); gl.uniform1f(o.u('show'), show); gl.uniform1f(o.u('gone'), gone); gl.uniform1f(o.u('flash'), flash); gl.uniform2f(o.u('tilt'), tx, ty); gl.uniform3fv(o.u('col'), col); };
-      set(A); gl.uniform1f(A.u('blink'), b); gl.uniform1f(A.u('hot'), clamp(point.hot, 0, 1.4) * vis); gl.uniform3fv(A.u('eye'), eye); gl.uniform2f(A.u('ptr'), (px - box[0]) / box[2], (py - box[1]) / box[3]);
+      set(A); gl.uniform1f(A.u('blink'), Math.min(b, 1 + Math.min(0, mood) * .42)); gl.uniform1f(A.u('mood'), mood); gl.uniform1f(A.u('hot'), clamp(point.hot, 0, 1.4) * vis); gl.uniform3fv(A.u('eye'), eye); gl.uniform2f(A.u('ptr'), (px - box[0]) / box[2], (py - box[1]) / box[3]);
       gl.bindBuffer(gl.ARRAY_BUFFER, quad); let l = gl.getAttribLocation(A.p, 'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      if (!calm()) { set(B); gl.uniform1f(B.u('px'), dpr * Math.max(1, r.width / 420)); gl.bindBuffer(gl.ARRAY_BUFFER, pts); l = gl.getAttribLocation(B.p, 'q'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.POINTS, 0, count); }
+      if (!calm()) { set(B); gl.uniform1f(B.u('px'), dpr * Math.max(1, r.width / 420)); gl.bindBuffer(gl.ARRAY_BUFFER, pts); l = gl.getAttribLocation(B.p, 'q'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 0, 0); gl.drawArrays(gl.POINTS, 0, Math.round(count * (mood < 0 ? 1 + mood * .55 : 1))); }
     },
     end() { const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
   });
@@ -125,11 +125,11 @@ function athlete(host) {
   const el = (cls, on) => { if (!on) return null; const p = document.createElement('p'); p.className = cls; p.setAttribute('aria-hidden', 'true'); host.append(p); return p; };
   const quiet = host.dataset.quiet != null, tag = el('fm-beat', !quiet), cap = el('fm-cap', host.dataset.cap != null), names = host.dataset.demo.split('|'), x = c.getContext('2d');
   const root = host.closest('[data-steps]');
-  let cur = -1, ex, B, walk, began = 0, sum = 4, shown = 0, label = '', yaw = 0, vel = 0, grab = null, K = [1, 1, 1];
+  let cur = -1, ex, B, walk, began = 0, sum = 4, shown = 0, label = '', yaw = 0, vel = 0, grab = null, K = [1, 1, 1], K2 = K, fat = null, turn = null, now = null;
   const load = (i, t) => {
     cur = i; const n = names[i]; ex = (window.forgeEx || {})[n.toLowerCase()] || { name: n, equip: '', groups: [], tempo: '' }; walk = A3().alternates(n);
     B = walk ? [.62, 0, .62, 0] : n === 'idle' ? [2.6, 0, 2.6, 0] : beats(ex.tempo); sum = B[0] + B[1] + B[2] + B[3]; began = t; shown = 0;
-    if (cap) cap.textContent = n.replace(/\s*\(.*/, ''); K = rgb(css(host, '--k') || '#1dacd6');
+    if (cap) cap.textContent = n.replace(/\s*\(.*/, ''); K = rgb(css(host, host.forgeMap ? '--upper' : '--k') || '#1dacd6'); K2 = host.forgeMap || host.forgeLit && names[0] === 'idle' ? rgb(css(host, '--lower') || '#ff2d78') : K;
   };
   const part = add({ el: host, draw(t, dt) {
     if (!A3() || A3().failed()) return true;
@@ -137,15 +137,21 @@ function athlete(host) {
     if (cur < 0) load(0, t); if (names.length > 1 && t - began > Math.max(sum * 2, 5) && !calm() && !grab) load((cur + 1) % names.length, t);
     const ph = calm() ? { k: names[cur] === 'idle' ? 0 : .55, n: -1, left: 0 } : phaseAt(B, t - began); if (!grab) { yaw += vel; vel *= .94; }
     const work = calm() ? 1 : [.62, .8, 1, .95][ph.n]; x.clearRect(0, 0, W, H); x.globalAlpha = calm() ? 1 : Math.min(1, shown);
-    const ok = A3().draw(x, W, H, ex, { k: ph.k, spin: yaw + (calm() ? 0 : Math.sin(t * .4) * .30), K, work, lit: host.forgeLit, pad: +host.dataset.pad || 1.1, dy: +host.dataset.dy || 0 });
+    const m = host.forgeMap, goal = host.forgeFat; if (goal != null) fat = fat == null || calm() ? goal : fat + (goal - fat) * Math.min(1, dt * 7);
+    if (turn != null && !grab) { const go = turn - yaw; yaw += go * Math.min(1, dt * 5); vel = 0; if (Math.abs(go) < .01) turn = null; }
+    now = { k: ph.k, spin: yaw + (calm() || m ? 0 : Math.sin(t * .4) * .30), K, K2, work, lit: host.forgeLit, map: !!m, sel: m && m.sel, fat, pad: +host.dataset.pad || 1.1, dy: +host.dataset.dy || 0 };
+    const ok = A3().draw(x, W, H, ex, now);
     x.globalAlpha = 1; if (!ok) return false; shown += dt * 3.5; host.classList.add('is-on');
     const lab = ph.n < 0 || walk || quiet && !root ? '' : ph.n + '|' + Math.ceil(ph.left - .02);
     if (lab !== label) { label = lab; if (tag) tag.innerHTML = lab ? `<b>${BEAT[ph.n]}</b>${B[ph.n] >= 1 ? Math.ceil(ph.left - .02) : ''}` : ''; if (root) $$('[data-step]', root).forEach(l => l.classList.toggle('now', !!lab && +l.dataset.step === ph.n)); }
   } });
   /* drag sideways to look around the lift */
-  host.addEventListener('pointerdown', e => { grab = { x: e.clientX, y: yaw }; vel = 0; });
+  host.addEventListener('pointerdown', e => { grab = { x: e.clientX, y: yaw, x0: e.clientX, y0: e.clientY, t: e.timeStamp }; vel = 0; turn = null; });
   host.addEventListener('pointermove', e => { if (!grab) return; const to = grab.y - (e.clientX - grab.x) / host.clientWidth * 4.2; vel = to - yaw; yaw = to; if (calm()) { part.still = false; wake(); } });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => host.addEventListener(n, () => { grab = null; }));
+  host.addEventListener('pointerup', e => { const g = grab; grab = null; if (!g || !host.forgeMap || !now || e.timeStamp - g.t > 500 || Math.hypot(e.clientX - g.x0, e.clientY - g.y0) > 9) return; const r = c.getBoundingClientRect(), hit = A3().draw(x, c.width, c.height, ex, { ...now, pick: [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height] }); if (hit) host.forgeMap.tap(hit); });
+  ['pointercancel', 'pointerleave'].forEach(n => host.addEventListener(n, () => { grab = null; }));
+  /* redraw a still frame, or turn him to show his front or back */
+  host.forgeRedo = side => { if (side != null) { if (calm()) yaw = side; else turn = side; } part.still = false; wake(); };
 }
 
 /* ───────── liquid ───────── */
@@ -228,6 +234,20 @@ function onView(v) {
   $$(`main > [data-view="${v}"] .fx-card, main > [data-view="${v}"] .fx-menu li, main > [data-view="${v}"] .sb, main > [data-view="${v}"] .macro-ring-card, main > [data-view="${v}"] .meal-card, main > [data-view="${v}"] .phase-card`).forEach(c => { cards.unobserve(c); cards.observe(c); });
 }
 
+/* a new best: claws rip the screen, the panther rises, the weight slams in and the screen takes the hit */
+function best(o, p) {
+  const col = kOf(p), n = document.createElement('div'), kg = v => String(Math.round(v * 100) / 100), up = o.up ? `${kg(o.up)} kg heavier than ever` : o.e > .05 ? `${(Math.round(o.e * 10) / 10)} kg up on your estimated max` : ''; n.className = 'fm-best'; n.dataset.kind = p.dataset.kind; n.setAttribute('aria-hidden', 'true');
+  n.innerHTML = `<i class="bk"></i><i class="cat"></i><i class="ring"></i><i class="ring"></i><div><span class="t">New best</span><strong style="--n:${kg(o.w).length}">${kg(o.w)}<small>kg</small></strong><span class="r">${o.r} rep${o.r === 1 ? '' : 's'}${o.each ? ', each hand' : ''}</span>${up ? `<em>${up}</em>` : ''}</div>`; document.body.append(n);
+  const T = 2700, on = (s, f, x) => { const e = $(s, n); if (e) e.animate(f, { duration: T, fill: 'both', ...x }); }, HIT = 430;
+  claws(col); on('.bk', [{ opacity: 0 }, { opacity: .97, offset: .10 }, { opacity: .97, offset: .82 }, { opacity: 0 }]);
+  on('.cat', [{ opacity: 0, transform: 'scale(.86) translateY(5%)' }, { opacity: .5, transform: 'scale(1)', offset: .2 }, { opacity: .34, transform: 'scale(1.06)', offset: .8 }, { opacity: 0, transform: 'scale(1.5)' }]);
+  on('strong', [{ transform: 'scale(5.5)', opacity: 0 }, { transform: 'scale(5.5)', opacity: 0, offset: .07, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: 'scale(.93)', opacity: 1, offset: HIT / T, easing: 'ease-out' }, { transform: 'scale(1.03)', offset: .20 }, { transform: 'none', offset: .24 }, { transform: 'scale(1.02)', opacity: 1, offset: .84 }, { transform: 'scale(1.35)', opacity: 0 }]);
+  ['.t', '.r', 'em'].forEach((s, i) => on(s, [{ transform: 'translateY(26px)', opacity: 0 }, { transform: 'translateY(26px)', opacity: 0, offset: .19 + i * .035, easing: EASE }, { transform: 'none', opacity: 1, offset: .29 + i * .035, easing: 'linear' }, { transform: 'none', opacity: 1, offset: .84 }, { opacity: 0, transform: 'none' }]));
+  $$('.ring', n).forEach((r, i) => r.animate([{ transform: 'scale(.15)', opacity: .95 }, { transform: 'scale(3.4)', opacity: 0 }], { duration: 950, delay: HIT + i * 130, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'both' }));
+  setTimeout(() => { p.animate([[0, 0], [-9, 7], [8, -6], [-6, 4], [4, -2], [0, 0]].map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), { duration: 340, easing: 'linear' }); burst(innerWidth * .5, innerHeight * .5, col, 110, 1.7); burst(innerWidth * .2, innerHeight * .56, col, 34, 1.2); burst(innerWidth * .8, innerHeight * .56, col, 34, 1.2); try { navigator.vibrate && navigator.vibrate([90, 40, 160]); } catch { /* unsupported */ } }, HIT);
+  setTimeout(() => n.remove(), T);
+}
+
 /* ───────── workout moments ───────── */
 let hero = null, done = null;
 const kOf = el => css(el, '--k') || '#1dacd6';
@@ -239,10 +259,10 @@ window.forgeMotion = {
     const from = +(p.dataset.lv || 0); let lv = 0; liquid(c, () => { const f = $('#pxFoot'), r = f && +f.dataset.left; lv = r > 0 ? .04 + r * .80 : 0; p.dataset.lv = lv.toFixed(3); return { level: lv, from, color: blend('#050506', kOf(p), .24), amp: 5 }; });
   },
   set(pr) {
-    const p = $('#fxPlayer'), b = $('.px-sets li.done:last-of-type') || p, f = $('#pxFoot').getBoundingClientRect(); burst(innerWidth / 2, f.top, kOf(p), pr ? 90 : 34, pr ? 1.5 : 1); if (calm()) return;
+    const p = $('#fxPlayer'), b = $('.px-sets li.done:last-of-type') || p, foot = $('#pxFoot'); if (!p || !foot) return; const f = foot.getBoundingClientRect(); burst(innerWidth / 2, f.top, kOf(p), pr ? 90 : 34, pr ? 1.5 : 1); if (calm()) return;
     const load = $('.px-load', p); if (load) load.animate([{ transform: 'translateY(-26px)' }, { transform: 'translateY(9px) scale(1.03,.95)', offset: .42 }, { transform: 'translateY(-5px)', offset: .68 }, { transform: 'none' }], { duration: 460, easing: 'ease-out' });
     $$('.px-sets .done:not(:has(~ .done)) button', p).forEach(e => e.animate([{ transform: 'scale(1.35)' }, { transform: 'none' }], { duration: 420, easing: EASE }));
-    if (pr) { claws(kOf(p)); const n = document.createElement('div'); n.className = 'fm-best'; n.dataset.kind = p.dataset.kind; n.innerHTML = '<span>New</span><span>best</span>'; document.body.append(n); $$('span', n).forEach((s, i) => s.animate([{ transform: `translateX(${i ? 110 : -110}%) skewX(-18deg)` }, { transform: 'none', offset: .28 }, { transform: `translateX(${i ? -3 : 3}%)`, offset: .74 }, { transform: `translateX(${i ? -110 : 110}%) skewX(18deg)` }], { duration: 1500, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'both' })); setTimeout(() => n.remove(), 1500); }
+    if (pr) best(pr, p);
   },
   done() {
     const h = $('.px-done'); if (!h) return; done = panther(h, $('.fx-cat', h), false); claws(kOf(h)); if (calm()) return;
