@@ -13,7 +13,9 @@ const total = d => list(d).reduce((s, x) => ({ kcal: s.kcal + x.kcal, p: s.p + x
 function store(fn) { const F = D().get('fuel', {}), t = U().today(), d = F[t] || { meals: [], water: 0 }; F[t] = { ...d, extra: fn(list(d)) }; D().put('fuel', F); changed = true; }
 const recent = () => { const F = D().get('fuel', {}), seen = new Map(); Object.keys(F).sort().reverse().slice(0, 60).forEach(d => list(F[d]).reverse().forEach(x => { const k = x.n.toLowerCase() + '|' + x.q.toLowerCase(); if (!seen.has(k)) seen.set(k, x); })); return [...seen.values()].slice(0, 6); };
 
-const sheet = (html, title) => U().openSheet(html, { title: title || '', kind: 'upper', form: true, end: () => { if (job) job.abort(); job = null; if (changed) { changed = false; window.dispatchEvent(new Event('forge:data')); } } });
+const sheet = (html, title) => U().openSheet(html, { title: title || '', kind: 'upper', form: true, end: () => { if (job) job.abort(); job = null; flush(); } });
+/* the page redraws only once the sheet has closed */
+function flush() { if (changed) { changed = false; window.dispatchEvent(new Event('forge:data')); } }
 const fail = t => { const e = $('#fdErr'); if (e) { e.textContent = t; e.hidden = false; } };
 const done = t => { U().dirty(false); U().closeSheet(true); U().toast(t); };
 
@@ -21,7 +23,7 @@ function open(keep) {
   if (!keep) words = ''; items = []; editing = null; const ai = C().ready(), old = recent();
   sheet(`<h1>Add food</h1><p class="sh-sub">Anything you ate outside your plan.</p>
     <form class="fx-form" data-form="food">${U().field('What did you eat?', `<textarea name="what" rows="3" maxlength="400" placeholder="2 samosas and a cup of chai" enterkeyhint="done">${esc(words)}</textarea>`, 'Add amounts if you know them. It makes the numbers closer.')}
-    <p class="fx-err" id="fdErr" role="alert" hidden></p>${ai ? '<button class="fx-go wide" id="fdAsk">Work out calories</button>' : '<button type="button" class="fx-go wide" data-food="key">Set up free AI</button>'}<button type="button" class="fx-quiet wide" data-food="self">Type the numbers myself</button></form>
+    <p class="fx-err" id="fdErr" role="alert" hidden></p>${ai ? '<button class="fx-go wide" id="fdAsk">Work out calories</button>' : '<button type="button" class="fx-go wide" data-food="key">Set up free AI</button>'}<button type="button" class="fx-quiet wide" data-scan="open">Scan a barcode</button><button type="button" class="fx-quiet wide" data-food="self">Type the numbers myself</button></form>
     <p class="fx-note">${ai ? `Only what you type here goes to ${C().goesTo()}.` : 'The AI needs a free Gemini or Groq key. It is the same one Coach uses.'}</p>
     ${old.length ? `<h2 class="fd-h">Add again</h2><div class="co-ask">${old.map((x, i) => `<button data-food="again" data-i="${i}">${esc(x.n)}<i>${x.q ? esc(x.q) + ', ' : ''}${x.kcal} kcal</i></button>`).join('')}</div>` : ''}`);
 }
@@ -66,5 +68,5 @@ document.addEventListener('submit', e => {
   const now = items.map(x => ({ ...x, kcal: +x.kcal || Math.round(4 * x.p + 4 * x.c + 9 * x.f), p: +x.p || 0, c: +x.c || 0, f: +x.f || 0 })), id = editing;
   store(l => id ? l.map(x => x.id === id ? now[0] : x) : [...l, ...now]); done(id ? 'Saved' : `${now.reduce((s, x) => s + x.kcal, 0)} kcal added`);
 });
-window.forgeFood = { list, total };
+window.forgeFood = { list, total, add: x => { store(l => [...l, { ...x, id: D().uid() }]); }, flush };
 })();

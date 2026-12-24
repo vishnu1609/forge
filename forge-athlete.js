@@ -69,6 +69,66 @@ MOVES.forEach(m => { m[1].b = { ...m[1].a, ...m[1].b }; });
 const moveFor = n => (MOVES.find(m => m[0].test(n)) || MOVES.find(m => m[0].test('hammer')))[1];
 const poseAt = (a, b, k) => { const o = {}; for (const n in a) o[n] = Array.isArray(a[n]) ? a[n].map((v, i) => mix(v, b[n][i], k)) : mix(a[n], b[n], k); return o; };
 
+/* ───────── the common mistake for every lift ─────────
+   Drawn from the "avoid" line in forge-lifts.js. x changes both ends of the lift, a and b one end, m the setup,
+   on = the joint to circle, quick = done too fast, part = only this slice of the movement. */
+const FLAWS = [
+  [/bench press/i, { m: { p: [.02, -.12, 1] }, b: { H: [-.19, .375] }, on: 'el' }],
+  [/shoulder press/i, { a: { t: -26, c: -30, h: [0, .29] }, on: 'waist' }],
+  [/incline.*press/i, { free: 1, x: { t: -24 }, a: { H: [.03, .87] }, b: { H: [.09, .62] }, on: 'waist' }],
+  [/high-to-low/i, { a: { u: .055 }, b: { u: .01 }, on: 'sh' }],
+  [/cable fly/i, { b: { W: [.11, -.06, .075] }, a: { W: [.24, -.02, -.092] }, on: 'el' }],
+  [/single-arm cable lateral/i, { a: { r: -15 }, b: { r: 11 }, on: 'waist' }],
+  [/lateral raise \(cross/i, { a: { u: .055 }, b: { u: .0 }, on: 'sh' }],
+  [/face pull/i, { a: { t: -26, h: [.05, .51] }, b: { t: -8 }, on: 'waist' }],
+  [/\bdips?\b/i, { b: { h: [-.04, .325], t: 26, v: .035 }, a: { v: 0 }, on: 'sh' }],
+  [/overhead.*tricep/i, { m: { p: [.1, .1, 1], g: .05 }, x: { A: null }, a: { Hh: [-.02, .235] }, b: { Hh: [-.10, .04] }, on: 'el' }],
+  [/pushdown/i, { a: { A: [-14, 10] }, b: { A: [48, 128] }, on: 'el' }],
+  [/barbell shrug/i, { m: { p: [-.7, 0, 1] }, a: { Hr: [.09, -.225], u: .03 }, on: 'el' }],
+  [/dumbbell shrug/i, { a: { v: -.04 }, b: { v: .05, u: .01 }, on: 'sh' }],
+  [/neck ext/i, { m: { big: 1.7 }, on: 'head' }],
+  [/neck curl/i, { quick: 1, on: 'head' }],
+  [/back squat/i, { a: { kv: -.3 }, b: { kv: -1.15, h: [-.13, .27], F: [0, .06], f: -20 }, x0: { f: 0 }, on: 'kn' }],
+  [/single-leg r/i, { a: { r: 0, z2: 0 }, b: { r: 34, z2: .13 }, on: 'pel' }],
+  [/romanian/i, { a: { c: 0, n: 0 }, b: { c: 46, t: 92, n: 14, h: [-.12, .47] }, on: 'waist' }],
+  [/leg press/i, { a: { c: 0 }, b: { c: 34, h: [-.10, .245] }, on: 'pel' }],
+  [/leg curl \(prone|lying leg curl/i, { a: { h: [0, .45], t: 102 }, on: 'pel' }],
+  [/seated leg curl|leg extension|abduct|adduct/i, { quick: 1, on: 'kn' }],
+  [/standing calf/i, { a: { h: [.0, .555] }, b: { h: [0, .50] }, on: 'kn' }],
+  [/seated calf/i, { quick: 1, part: [.35, .65], on: 'an' }],
+  [/farmer/i, { x: { r: 15 }, on: 'waist' }],
+  [/dead bug/i, { x: { h: [0, .082], t: -101, c: -27 }, on: 'waist' }],
+  [/pallof/i, { a: { w: 32 }, b: { w: 16 }, on: 'waist' }],
+  [/wrist/i, { a: { Hw: [.145, .455] }, on: 'wr' }],
+  [/chest-supported/i, { a: { t: 28, H: [-.05, .52] }, on: 'waist' }],
+  [/chin-up/i, { a: { Fr: [.24, -.27], t: -16, h: [.08, .655] }, b: { Fr: [-.24, -.36] }, on: 'kn' }],
+  [/seated cable row/i, { a: { t: -34 }, b: { t: 44, H: [.33, .30] }, on: 'waist' }],
+  [/straight-arm/i, { a: { A: [-12, 34] }, b: { A: [66, 142] }, on: 'el' }],
+  [/reverse fly/i, { a: { W: [-.05, -.10, .155] }, b: { W: [.20, 0, -.10] }, on: 'el' }],
+  [/incline dumbbell curl/i, { a: { A: [58, 172] }, on: 'el' }],
+  [/reverse ez/i, { m: { wrist: [48, 40] }, on: 'wr' }],
+  [/hammer/i, { a: { t: -15, h: [.055, .512] }, b: { t: 17, h: [-.045, .512] }, on: 'pel' }],
+  [/curl \(wide/i, { a: { t: -19, h: [.055, .512] }, b: { t: 10 }, on: 'waist' }],
+  [/reverse crunch/i, { a: { h: [.02, .31], c: 0, G: [168, 168] }, b: { G: [72, 40] }, on: 'pel' }],
+  [/bulgarian/i, { a: { h: [-.07, .455], t: 0 }, b: { h: [-.15, .30], t: -2 }, on: 'an2' }],
+  [/lunge/i, { a: { kv: 0 }, b: { kv: -1.1 }, on: 'kn1' }],
+  [/hip thrust/i, { a: { h: [.06, .40], t: -112, c: -44, n: 44 }, b: { c: 0 }, on: 'waist' }],
+  [/leg raise/i, { b: { h: [.02, .325], t: -99, c: -30 }, on: 'waist' }],
+  [/cable crunch/i, { a: { h: [-.18, .21], t: 52, c: 8, G: [42, -90] }, on: 'pel' }],
+  [/hyperext/i, { a: { t: 16, c: -20 }, b: { c: 0 }, on: 'waist' }],
+  [/goblet/i, { x: { Hr: [.29, -.03] }, on: 'wr' }],
+  [/floor press/i, { quick: 1, on: 'el' }],
+  [/one-arm row/i, { a: { r: -30 }, b: { r: 0 }, on: 'sh' }],
+  [/overhead press/i, { a: { t: -20, c: -20, h: [.05, .515] }, on: 'waist' }],
+  [/lateral raise/i, { a: { t: -13, h: [.045, .515] }, b: { t: 20, h: [-.04, .515] }, on: 'waist' }]
+];
+const flawFor = n => (FLAWS.find(f => f[0].test(n)) || [])[1], wrongs = new Map();
+function wrong(n) {
+  if (wrongs.has(n)) return wrongs.get(n); const mv = moveFor(n), f = flawFor(n); let o = null;
+  if (f) { o = { ...mv, ...f.m, a: { ...mv.a, ...f.x0, ...f.x, ...f.a }, b: { ...mv.b, ...f.x0, ...f.x, ...f.b } }; for (const k in o.a) if (!(k in o.b)) o.b[k] = o.a[k]; for (const k in o.b) if (!(k in o.a)) o.a[k] = Array.isArray(o.b[k]) ? o.b[k] : 0; }
+  wrongs.set(n, o); return o;
+}
+
 /* ───────── skeleton ───────── */
 const AD = [0, -C(42 * RAD), S(42 * RAD)], SH = [-.004, .815, .108], UA = .165, FA = .155, TH = .245, SK = .24, WAIST = .10, CH = .195;
 const cols = (y, x) => { const z = unit(cross(y, x)); return [cross(z, y), y, z]; };              /* frame from a bone direction and its front */
@@ -97,7 +157,7 @@ function solve(mv, k, t, nudge) {
     const o = 3 + i * 7, first = i === 0, base = [add(waist, add(mul(cu, CH), mul(cf, -.004))), 0][0]; let lift = p.u || 0, sh, el, wr, xu, hinge;
     const g = mix(mv.g || .12, mv.gb || mv.g || .12, k);
     for (let pass = 0; pass < 2; pass++) {
-      sh = add(add(base, mul(cu, lift)), [0, 0, s * (.108 - Math.max(0, lift) * .35)]); const idle = mv.one && !first;
+      sh = add(add(base, add(mul(cu, lift), mul(cf, p.v || 0))), [0, 0, s * (.108 - Math.max(0, lift) * .35)]); const idle = mv.one && !first;
       const ang = idle ? [6, 16] : !first && p.A2 ? p.A2 : p.A;
       if (ang) {
         const zz = clamp((g - .108), -.09, .06) * s, d1 = unit([S(ang[0] * RAD), -C(ang[0] * RAD), zz * (idle ? 0 : 1.2) / UA + (idle ? .12 * s : 0)]), d2 = unit([S(ang[1] * RAD), -C(ang[1] * RAD), zz * .8 / FA]);
@@ -126,14 +186,18 @@ function solve(mv, k, t, nudge) {
     X.sh[i] = sh; X.el[i] = el; X.wr[i] = wr; X.gr[i] = add(add(wr, mul(yh, -.0525)), mul(zq, .013 * s)); X.ax[i] = Fh[0];
     /* leg */
     const hz = .052 * s, hp = add(pel, [0, 0, hz]), g2 = !first && p.G2 ? p.G2 : p.G; let kn, an, pol;
-    const sz = (p.s != null ? p.s : mv.s || .06) * s;
+    const sz = ((p.s != null ? p.s : mv.s || .06) + (first ? 0 : p.z2 || 0)) * s;
     if (g2) { const zo = (sz - hz) / (TH + SK), d1 = unit([S(g2[0] * RAD), -C(g2[0] * RAD), zo]), d2 = unit([S(g2[1] * RAD), -C(g2[1] * RAD), zo]); kn = add(hp, mul(d1, TH)); an = add(kn, mul(d2, SK)); pol = [C(g2[0] * RAD), S(g2[0] * RAD), 0]; }
-    else { let f = !first && p.F2 ? p.F2 : p.F || [pel[0] + p.Fr[0], pel[1] + p.Fr[1]]; if (mv.stag) f = [f[0] + (first ? .07 : -.09), f[1] + (first ? 0 : .012)]; const tgt = [f[0], f[1], sz], d = unit(sub(tgt, hp)); const r = reach(hp, tgt, TH, SK, [-d[1], d[0], (mv.sq ? .55 : p.s != null ? .9 * (Math.abs(sz) - .05) / .14 : .12) * s]); kn = r[0]; an = r[1]; pol = r[2]; }
+    else { let f = !first && p.F2 ? p.F2 : p.F || [pel[0] + p.Fr[0], pel[1] + p.Fr[1]]; if (mv.stag) f = [f[0] + (first ? .07 : -.09), f[1] + (first ? 0 : .012)]; const tgt = [f[0], f[1], sz], d = unit(sub(tgt, hp)); const r = reach(hp, tgt, TH, SK, [-d[1], d[0], (mv.sq ? .55 : p.s != null ? .9 * (Math.abs(sz) - .05) / .14 : .12) * s + (p.kv && (first || mv.sq) ? p.kv * s : 0)]); kn = r[0]; an = r[1]; pol = r[2]; }
     const yt = unit(sub(hp, kn)), ys = unit(sub(kn, an)), Ft = cols(yt, pol); J[o + 4] = hp; R[o + 4] = Ft; J[o + 5] = kn; const xs = inPlane(cross(Ft[2], ys), ys); R[o + 5] = cols(ys, xs);
     let toe; if (p.f != null && !(!first && p.F2)) toe = [C(p.f * RAD), S(p.f * RAD), 0]; else if (g2 || !first && p.F2 && (p.F2[1] > .05) || p.Fr) toe = inPlane(add(xs, mul(ys, p.Fr || (g2 && !mv.walk) ? -.45 : 0)), [0, 0, 1]); else toe = [1, 0, 0];
     if (mv.walk && an[1] < .06) toe = [1, 0, 0]; const outz = mv.sq ? .32 : .14; toe = unit(add(toe, [0, 0, outz * s])); const ty = inPlane(p.f != null || g2 || p.F2 || p.Fr ? ys : [0, 1, 0], toe); J[o + 6] = an; R[o + 6] = [toe, ty, cross(toe, ty)];
     X.an[i] = an; X.kn[i] = kn; X.shin[i] = ys; X.toe[i] = toe;
   });
+  if (p.r || p.w) {                                                        /* lean sideways or twist from the waist up */
+    const r = (p.r || 0) * RAD, w = (p.w || 0) * RAD, t = v => { const y = v[1] * C(r) - v[2] * S(r), z = v[1] * S(r) + v[2] * C(r); return [v[0] * C(w) + z * S(w), y, z * C(w) - v[0] * S(w)]; }, at = v => add(waist, t(sub(v, waist)));
+    [1, 2, 3, 4, 5, 6, 10, 11, 12, 13].forEach(i => { J[i] = at(J[i]); R[i] = R[i].map(t); }); ['sh', 'el', 'wr', 'gr'].forEach(k => { X[k] = X[k].map(at); }); X.ax = X.ax.map(t); X.head = at(X.head); ['hf', 'hu', 'cf', 'cu'].forEach(k => { X[k] = t(X[k]); });
+  }
   return { J, R, X };
 }
 function matrices(sk, out) {
@@ -217,8 +281,8 @@ function build() {
 }
 const DARK = [.16, .165, .19], PAD = [.22, .23, .27], STEEL = [.72, .74, .79], IRON = [.10, .10, .115], ROPE = [.55, .5, .42];
 
-function gear(mv, sk, first, ex, K) {
-  const out = [], X = sk.X, fx = first.X;
+function gear(mv, sk, first, ex, K, free) {
+  const out = [], X = sk.X, fx = first.X, px = free ? X : fx;
   const rod = (a, b, r, c) => { const d = sub(b, a), y = unit(d), x = inPlane(Math.abs(y[1]) > .9 ? [1, 0, 0] : [0, 1, 0], y), z = cross(x, y); out.push([cyl, mul(x, r), d, mul(z, r), a, c]); };
   const box = (c, sx, sy, sz, col, ux, uy) => { ux = ux || [1, 0, 0]; uy = uy || [0, 1, 0]; out.push([cube, mul(ux, sx), mul(uy, sy), mul(cross(ux, uy), sz), c, col]); };
   const disc = (c, ax, r, w, col) => rod(sub(c, mul(ax, w / 2)), add(c, mul(ax, w / 2)), r, col);
@@ -227,18 +291,18 @@ function gear(mv, sk, first, ex, K) {
   const mid = mul(add(X.gr[0], X.gr[1]), .5);
   const cable = (from, to) => { rod(from, to, .0028, [.8, .82, .86]); };
   const tower = (p, h) => { box([p[0], (h || p[1] + .06) / 2, p[2]], .035, h || p[1] + .06, .05, DARK); disc([p[0], p[1], p[2]], [0, 0, 1], .024, .016, STEEL); };
-  if (mv.bench) { const [a, b] = mv.bench, y = mv.a.h[1] - .078; box([(a + b) / 2, y, 0], b - a, .035, .16, PAD); [a + .07, b - .07].forEach(x => { box([x, y / 2, 0], .025, y, .025, DARK); box([x, .008, 0], .03, .016, .2, DARK); }); }
-  if (mv.rest) { const h = X.pel, u = X.cu, f = X.cf, c = add(add(h, mul(u, .17)), mul(f, -.093)); box(c, .035, .38, .16, PAD, f, u); box([h[0] + .075, h[1] - .088, 0], .24, .035, .17, PAD); box([h[0] + .04, (h[1] - .1) / 2, 0], .05, h[1] - .1, .05, DARK); box([h[0] + .03, .008, 0], .34, .016, .05, DARK); }
+  if (mv.bench) { const [a, b] = mv.bench, y = fx.pel[1] - .078; box([(a + b) / 2, y, 0], b - a, .035, .16, PAD); [a + .07, b - .07].forEach(x => { box([x, y / 2, 0], .025, y, .025, DARK); box([x, .008, 0], .03, .016, .2, DARK); }); }
+  if (mv.rest) { const h = px.pel, u = px.cu, f = px.cf, c = add(add(h, mul(u, .17)), mul(f, -.093)); box(c, .035, .38, .16, PAD, f, u); box([h[0] + .075, h[1] - .088, 0], .24, .035, .17, PAD); box([h[0] + .04, (h[1] - .1) / 2, 0], .05, h[1] - .1, .05, DARK); box([h[0] + .03, .008, 0], .34, .016, .05, DARK); }
   if (mv.seat) { const h = fx.pel; box([h[0] + .02, h[1] - (mv.seat < 1 ? mv.seat : .062), 0], .22, .035, .17, PAD); box([h[0] + .01, (h[1] - .08) / 2, 0], .05, Math.max(.02, h[1] - .08), .05, DARK); }
   if (mv.foot) box([fx.an[0][0] + .055, fx.an[0][1] + .05, 0], .02, .16, .26, PAD, [C(-.5), S(-.5), 0], [-S(-.5), C(-.5), 0]);
-  if (mv.pad) { const c = add(add(X.waist, mul(X.cu, .09)), mul(X.cf, .092)); box(c, .035, .30, .13, PAD, X.cf, X.cu); box([c[0] + .02, c[1] / 2 - .02, 0], .04, c[1] - .04, .04, DARK); box([c[0], .008, 0], .3, .016, .2, DARK); }
+  if (mv.pad) { const c = add(add(fx.waist, mul(fx.cu, .09)), mul(fx.cf, .092)); box(c, .035, .30, .13, PAD, fx.cf, fx.cu); box([c[0] + .02, c[1] / 2 - .02, 0], .04, c[1] - .04, .04, DARK); box([c[0], .008, 0], .3, .016, .2, DARK); }
   if (mv.pad2) { box([.045, .40, 0], .06, .13, .19, PAD, [C(.76), S(.76), 0], [-S(.76), C(.76), 0]); box([.05, .19, 0], .04, .38, .04, DARK); const a = X.an[0]; rod([a[0] - .045, a[1] + .03, -.12], [a[0] - .045, a[1] + .03, .12], .024, PAD); rod([.05, .02, 0], [a[0], a[1] - .05, 0], .012, DARK); }
   if (mv.box) { const [x, h, w, z] = mv.box, cz = z || 0; box([x + w / 2, h - .018, cz], w, .036, z ? .15 : .36, PAD); [-1, 1].forEach(s => box([x + w / 2, (h - .03) / 2, cz + s * (z ? .05 : .13)], .03, h - .03, .03, DARK)); }
   if (mv.step) box([mv.a.F[0] + .085, .016, 0], .09, .032, .26, DARK);
   if (mv.high) { const g = fx.gr[0]; rod([g[0], g[1], -.34], [g[0], g[1], .34], .010, STEEL); [-1, 1].forEach(s => box([g[0], g[1] / 2, s * .34], .03, g[1], .03, DARK)); }
   if (mv.rail) [0, 1].forEach(i => { const g = fx.gr[i]; rod([g[0] - .17, g[1], g[2]], [g[0] + .17, g[1], g[2]], .011, STEEL); box([g[0] + .16, g[1] / 2, g[2]], .025, g[1], .025, DARK); });
   if (mv.sled) { const f = mul(add(X.an[0], X.an[1]), .5), v = [C(48 * RAD), S(48 * RAD), 0], u = [-S(48 * RAD), C(48 * RAD), 0], c = add(add(f, mul(v, .0)), mul(u, 0)), n = [S(48 * RAD) * 1, -C(48 * RAD) * 1, 0]; const face = add(f, mul([C(42 * RAD), S(42 * RAD), 0], .045)), nx = [C(42 * RAD), S(42 * RAD), 0], ny = [-S(42 * RAD), C(42 * RAD), 0]; box(add(face, mul(ny, .03)), .024, .30, .34, STEEL, nx, ny); [-1, 1].forEach(s => { disc(add(add(face, mul(nx, .05)), [0, 0, s * .23]), [0, 0, 1], .11, .04, IRON); disc(add(add(face, mul(nx, .05)), [0, 0, s * .23]), [0, 0, 1], .09, .044, K); disc(add(add(face, mul(nx, .05)), [0, 0, s * .23]), [0, 0, 1], .07, .045, IRON); rod([.02, .10, s * .2], [.52, .55, s * .2], .012, DARK); });
-    const u2 = X.cu, f2 = X.cf; box(add(add(X.pel, mul(u2, .16)), mul(f2, -.09)), .035, .42, .18, PAD, f2, u2); box(add(X.pel, [.05, -.10, 0]), .16, .035, .18, PAD, unit([1, .25, 0]), unit([-.25, 1, 0])); box([-.18, .05, 0], .30, .1, .06, DARK); }
+    const u2 = fx.cu, f2 = fx.cf; box(add(add(fx.pel, mul(u2, .16)), mul(f2, -.09)), .035, .42, .18, PAD, f2, u2); box(add(fx.pel, [.05, -.10, 0]), .16, .035, .18, PAD, unit([1, .25, 0]), unit([-.25, 1, 0])); box([-.18, .05, 0], .30, .1, .06, DARK); }
   if (mv.knees) [0, 1].forEach(i => { const s = i ? -1 : 1, c = add(X.kn[i], [-.02, 0, -s * .055 * mv.knees]); box(c, .10, .07, .026, PAD); });
   if (mv.kneepad) { const c = mul(add(X.kn[0], X.kn[1]), .5); box([c[0] - .015, c[1] + .055, 0], .09, .035, .26, PAD); rod([c[0] - .015, c[1] + .07, 0], [c[0] + .20, c[1] + .10, 0], .012, DARK); [-1, 1].forEach(s => disc([c[0] + .16, c[1] + .10, s * .05], [0, 0, 1], .07, .03, IRON)); }
   if (mv.yoke) { [0, 1].forEach(i => { const p = X.sh[i]; box([p[0] + .01, p[1] + .055, p[2]], .12, .032, .075, PAD); rod([p[0] + .06, p[1] + .055, p[2]], [p[0] + .24, p[1] + .055, p[2]], .012, DARK); }); box([X.sh[0][0] + .25, .5, 0], .04, 1, .10, DARK); }
@@ -260,7 +324,7 @@ function gear(mv, sk, first, ex, K) {
   if (it === 'grip') { rod(add(mid, [0, 0, -.04]), add(mid, [0, 0, .04]), .009, STEEL); }
   if (it === 'dgrip') (mv.one ? [0] : [0, 1]).forEach(i => rod(sub(X.gr[i], mul(X.ax[i], .035)), add(X.gr[i], mul(X.ax[i], .035)), .0085, STEEL));
   if (it === 'rope') [0, 1].forEach(i => rod(add(mid, mul(unit(sub([mv.cable[0], mv.cable[1], 0], mid)), .06)), X.gr[i], .009, ROPE));
-  if (it === 'plateFront' || it === 'plateBack') { const f = it === 'plateFront' ? 1 : -1, c = add(X.head, mul(X.hf, f * .066)); disc(add(c, mul(X.hu, .02)), X.hf, .062, .018, IRON); disc(add(c, mul(X.hu, .02)), X.hf, .052, .021, K); disc(add(c, mul(X.hu, .02)), X.hf, .040, .022, IRON); }
+  if (it === 'plateFront' || it === 'plateBack') { const f = it === 'plateFront' ? 1 : -1, z = mv.big || 1, c = add(X.head, mul(X.hf, f * .066)); disc(add(c, mul(X.hu, .02)), X.hf, .062 * z, .018 * z, IRON); disc(add(c, mul(X.hu, .02)), X.hf, .052 * z, .021 * z, K); disc(add(c, mul(X.hu, .02)), X.hf, .040 * z, .022 * z, IRON); }
   return out;
 }
 
@@ -274,19 +338,22 @@ const cache = new Map();
 /* orthographic view from the light, for shadows */
 function sunView(l, c, r) { const f = mul(l, -1), x = unit(cross(f, [0, 1, 0])), u = cross(x, f), k = 1 / r, d = r * 2; return new Float32Array([x[0] * k, u[0] * k, f[0] / d, 0, x[1] * k, u[1] * k, f[1] / d, 0, x[2] * k, u[2] * k, f[2] / d, 0, -dot(x, c) * k, -dot(u, c) * k, -dot(f, c) / d, 1]); }
 function frameOf(mv) { let f = cache.get(mv); if (f) return f; const lo = [9, 0, 9], hi = [-9, -9, -9]; [0, .5, 1].forEach(k => { const X = skeleton(mv, k).X, pts = [add(X.head, mul(X.hu, .06)), X.pel, ...X.wr, ...X.el, ...X.kn, ...X.an, ...X.toe.map((t, i) => add(X.an[i], mul(t, .09)))]; pts.forEach(p => p.forEach((v, i) => { lo[i] = Math.min(lo[i], v - .045); hi[i] = Math.max(hi[i], v + .045); })); }); lo[1] = -.02; if (/^bar/.test(mv.item || '') || mv.sled) hi[1] += mv.item === 'barHip' ? .10 : .07; f = { lo, hi, ctr: mul(add(lo, hi), .5), first: skeleton(mv, 0) }; cache.set(mv, f); return f; }
+/* right and wrong side by side share one frame, so the difference is him and not the camera */
+const pairs = new Map();
+function pairFrame(n) { let f = pairs.get(n); if (f) return f; const g = frameOf(moveFor(n)), w = wrong(n) && frameOf(wrong(n)); f = g; if (w) { const lo = g.lo.map((v, i) => Math.min(v, w.lo[i])), hi = g.hi.map((v, i) => Math.max(v, w.hi[i])); f = { lo, hi, ctr: mul(add(lo, hi), .5), first: g.first }; } pairs.set(n, f); return f; }
 const GROUP = ['none', 'chest', 'back', 'traps', 'delts', 'biceps', 'triceps', 'forearms', 'core', 'obliques', 'quads', 'hams', 'adductors', 'glutes', 'calves'], bones = new Float32Array(204), lit = new Float32Array(15);
 
 /* draws one frame into a 2D canvas; o = { name, k, yaw, spin, lit, K, work, pad } */
 function draw(ctx, W, H, ex, o) {
-  load(); if (state !== 2) return false; const mv = moveFor(ex.name), fr = frameOf(mv), sk = skeleton(mv, o.k), asp = W / H;
+  load(); if (state !== 2) return false; const good = moveFor(ex.name), bad = o.bad && wrong(ex.name), mv = bad || good, fl = bad && flawFor(ex.name), fr = o.cmp ? pairFrame(ex.name) : frameOf(good), sk = skeleton(mv, o.k), asp = W / H;
   if (cv.width < W) cv.width = W; if (cv.height < H) cv.height = H;
   const yaw = (mv.yaw * RAD) + (o.spin || 0), pitch = .13, fov = .42, size = sub(fr.hi, fr.lo), wide = Math.abs(S(yaw)) * size[0] + Math.abs(C(yaw)) * size[2], tall = size[1] + .10 * (Math.abs(C(yaw)) * size[0] + Math.abs(S(yaw)) * size[2]);
   const T = Math.tan(fov / 2), pad = o.pad || 1.10, dist = Math.max(tall / 2 / T, wide / 2 / T / asp) * pad + .22, ctr = [fr.ctr[0], fr.ctr[1] + (o.dy || 0) * tall, fr.ctr[2]], cam = camera(yaw, pitch, ctr, dist, asp, fov);
   gl.viewport(0, cv.height - H, W, H); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, cv.height - H, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND);
   const at = (P, list, stride) => { for (let i = 0; i < 8; i++) gl.disableVertexAttribArray(i); list.forEach(([n, s, t, norm, off]) => { const l = P.a(n); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, s, t, norm, stride, off); }); };
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, now = calm ? 0 : performance.now() / 1000, idle = ex.name === 'idle', hard = idle ? 0 : clamp(o.work, 0, 1);
-  const air = S(now * (idle ? 1.5 : 2.6)) * (idle ? .8 : 1); if (hard && !calm) { const a = (S(now * 47) + S(now * 31.7)) * .00028 * hard; sk.J.forEach(j => { j[1] += a; }); }
-  matrices(sk, bones); lit.fill(0); if (o.lit) for (const g in o.lit) { const j = GROUP.indexOf(g); if (j > 0) lit[j] = o.lit[g]; } else (ex.groups || []).forEach((g, i) => { const j = GROUP.indexOf(g); if (j > 0 && i < 4) lit[j] = (i ? .34 : 1) * o.work; }); const items = gear(mv, sk, fr.first, ex, o.K);
+  const air = o.breath != null ? o.breath * 2.2 : S(now * (idle ? 1.5 : 2.6)) * (idle ? .8 : 1); if (hard && !calm) { const a = (S(now * 47) + S(now * 31.7)) * .00028 * hard; sk.J.forEach(j => { j[1] += a; }); }
+  matrices(sk, bones); lit.fill(0); if (o.lit) for (const g in o.lit) { const j = GROUP.indexOf(g); if (j > 0) lit[j] = o.lit[g]; } else (ex.groups || []).forEach((g, i) => { const j = GROUP.indexOf(g); if (j > 0 && i < 4) lit[j] = (i ? .34 : 1) * o.work; }); const items = gear(mv, sk, fr.first, ex, o.K, fl && fl.free);
   /* lights turn with the camera so he is always lit like a poster */
   const V = unit(sub(cam.e, ctr)), Rt = unit(cross([0, 1, 0], V)), L = unit(add(add(mul(V, .50), mul(Rt, .72)), [0, .86, 0])), B1 = unit(add(add(mul(V, -.62), mul(Rt, -.80)), [0, .30, 0])), B2 = unit(add(add(mul(V, -.70), mul(Rt, .74)), [0, .42, 0]));
   const rad = .5 * len(size) + .16, sun = sunView(L, [fr.ctr[0], fr.ctr[1], 0], rad), heat = o.lit ? 1 : 0;
@@ -303,7 +370,13 @@ function draw(ctx, W, H, ex, o) {
   /* wet floor: his reflection, then the ground and his shadow over it */
   gl.blendFunc(gl.ONE, gl.ZERO); body(PB, cam.M, -1, 0, solid); props(PO, cam.M, -1); gl.disable(gl.DEPTH_TEST); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); common(PF, cam.M, 1); gl.uniform2f(PF.u('ctr'), ctr[0], 0); gl.bindBuffer(gl.ARRAY_BUFFER, quad.b); at(PF, [['p', 3, gl.FLOAT, false, 0]], 24); gl.drawArrays(gl.TRIANGLES, 0, quad.n);
   gl.enable(gl.DEPTH_TEST); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.BLEND); body(PB, cam.M, 1, 0, solid); props(PO, cam.M, 1); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); body(PB, cam.M, 1, solid, count - solid);
-  ctx.drawImage(cv, 0, 0, W, H, 0, 0, W, H); return true;
+  ctx.drawImage(cv, 0, 0, W, H, 0, 0, W, H);
+  if (fl && fl.on) {                                                        /* circle the joint that goes wrong */
+    const X = sk.X, key = fl.on.replace(/\d/, ''), two = X[key], P = /\d/.test(fl.on) ? [two[fl.on.slice(-1) - 1]] : !Array.isArray(two[0]) ? [two] : fl.on === 'sh' || fl.on === 'an' || mv.one || mv.item === 'dbOne' ? [two[0]] : two, m = cam.M, beat = calm ? .5 : now * 1.1 % 1;
+    P.forEach(v => { const w = m[3] * v[0] + m[7] * v[1] + m[11] * v[2] + m[15], x = ((m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12]) / w * .5 + .5) * W, y = (.5 - (m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13]) / w * .5) * H, r = H * .062;
+      ctx.lineWidth = Math.max(2, H * .009); ctx.strokeStyle = '#ffb020'; ctx.globalAlpha = .95; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); ctx.globalAlpha = .7 * (1 - beat); ctx.beginPath(); ctx.arc(x, y, r * (1 + beat * .8), 0, 7); ctx.stroke(); ctx.globalAlpha = 1; });
+  }
+  return true;
 }
-window.forgeAthlete = { draw, load, knows: n => MOVES.some(m => m[0].test(n)), failed: () => state === -1, alternates: n => !!moveFor(n).walk };
+window.forgeAthlete = { draw, load, knows: n => MOVES.some(m => m[0].test(n)), failed: () => state === -1, flaw: n => { const f = flawFor(n); return f ? { quick: !!f.quick, part: f.part || [0, 1] } : null; }, yaw: n => moveFor(n).yaw * RAD, lying: n => { const s = pairFrame(n), z = sub(s.hi, s.lo); return z[1] < z[0] * .95; }, alternates: n => !!moveFor(n).walk };
 })();

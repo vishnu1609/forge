@@ -662,6 +662,129 @@ test.describe('Motion graphics', () => {
     await page.evaluate(() => { location.hash = 'plan'; }); await page.locator('[data-road]').click(); await expect(page.locator('#fxRoadNow')).toContainText('Week 32'); await page.evaluate(() => window.forgeMotion.set({ w: 80, r: 5 })); await expect(page.locator('.fm-best')).toHaveCount(0);
   });
 
+  test('form check: every lift has a drawn mistake, and both athletes show', async ({ page }) => {
+    const errors = trackErrors(page); await open(page, '#train'); expect(await page.evaluate(() => Object.values(window.forgeEx).filter(e => window.forgeHow[e.name.toLowerCase()] && !window.forgeAthlete.flaw(e.name)).map(e => e.name))).toEqual([]);
+    await page.locator('#fxLifts [data-lift]').first().click(); await page.getByRole('button', { name: 'Check my form' }).click(); for (const s of ['#fcGood', '#fcBad']) await expect(page.locator(s)).toHaveClass(/is-on/, { timeout: 15000 });
+    await expect(page.locator('.fc[data-side="Bad"] span')).not.toBeEmpty(); await page.locator('[data-fc="0"]').click(); await expect(page.locator('[data-fc="0"]')).toHaveAttribute('aria-pressed', 'true'); await page.locator('[data-fcturn="90"]').click(); await page.waitForTimeout(1200);
+    expect(await page.evaluate(() => { const c = document.querySelector('#fcGood canvas'), d = document.querySelector('#fcBad canvas'); return c.toDataURL() === d.toDataURL(); })).toBe(false); await noHorizontalScroll(page); await page.getByRole('button', { name: 'Got it' }).click(); await expect(page.locator('.fc')).toHaveCount(0); expect(errors).toEqual([]);
+  });
+
+  test('form check opens inside a workout and returns to the same set', async ({ page }) => {
+    await open(page, '#train'); await startUpperA(page); await page.locator('#pxW').fill('62.5'); await page.locator('[data-px="form"]').click(); await expect(page.locator('#fcBad')).toBeVisible(); await page.getByRole('button', { name: 'Got it' }).click(); await expect(page.locator('#pxW')).toHaveValue('62.5'); await expect(page.locator('[data-px="log"]')).toBeVisible();
+  });
+
+  const endRest = async (page, ms) => { await page.evaluate(ms => { const a = JSON.parse(localStorage.getItem('forge_active')); a.rest.end = Date.now() + ms; localStorage.setItem('forge_active', JSON.stringify(a)); }, ms); await page.reload(); await page.locator('[data-resume]:visible').first().click(); };
+  test('rest: he breathes inside the ring, then the next lift comes in', async ({ page }) => {
+    const errors = trackErrors(page); await open(page, '#train'); await startUpperA(page); await page.locator('#pxW').fill('60'); await page.locator('[data-px="log"]').click(); const st = page.locator('.px-stage'); await expect(st).toHaveClass(/resting/); await expect(page.locator('.px-breath')).toHaveText(/Breathe (in|out)/);
+    await endRest(page, 10000); await expect(page.locator('.px-breath')).toHaveText('Next: 60 kg × ' + await page.locator('#pxR').inputValue(), { timeout: 12000 }); await expect(st).toHaveClass(/soon/);
+    await page.locator('[data-px="skip"]').click(); await expect(st).not.toHaveClass(/resting/); await expect(page.locator('.px-breath')).toBeEmpty(); expect(errors).toEqual([]);
+  });
+
+  test('strength levels: from body weight and best lift, and a level-up is announced', async ({ page }) => {
+    const errors = trackErrors(page); await openWith(page, '#train', { workout: bench([6, 6, 5, 5]), body: [{ date: day(-1), weight: 100 }] }); await startUpperA(page);
+    await page.evaluate(() => { new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => { if (n.classList && n.classList.contains('fm-best')) window.sawBest = n.textContent; }))).observe(document.body, { childList: true }); });
+    await page.locator('#pxW').fill('102.5'); await page.locator('#pxR').fill('1'); await page.locator('[data-px="log"]').click(); await page.waitForFunction(() => window.sawBest); expect(await page.evaluate(() => window.sawBest)).toContain('Level 4: Stalker');
+    await page.locator('[data-px="min"]').click(); await page.evaluate(() => { location.hash = 'progress'; }); const b = page.locator('#fxLevels li').first(); await expect(b).toContainText('Hunter'); await expect(b).toContainText('Level 3 of 6'); await expect(b).toContainText('4 kg more for Stalker'); await expect(page.locator('#fxLevels li').nth(1)).toContainText('Not started'); expect(errors).toEqual([]);
+  });
+
+  test('strength levels ask for body weight when there is none', async ({ page }) => { await openWith(page, '#progress', { workout: bench([6, 6]) }); await expect(page.locator('#fxLevels')).toContainText('Log your weight'); });
+
+  test('progress photos: add two, compare, hide, delete, and stay out of Health', async ({ page }) => {
+    const errors = trackErrors(page), pic = async c => Buffer.from((await page.evaluate(c => { const k = document.createElement('canvas'); k.width = 300; k.height = 400; const x = k.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 300, 400); return k.toDataURL('image/png'); }, c)).split(',')[1], 'base64');
+    await openWith(page, '#progress', { body: [{ date: day(-30), weight: 106 }, { date: day(0), weight: 103.5 }] }); const box = page.locator('#fxPhotos');
+    const add = async (d, c) => { await box.getByRole('button', { name: 'Add photo' }).click(); await page.getByRole('button', { name: 'Save photo' }).click(); await expect(page.locator('#phErr')).toContainText('Choose a photo'); await page.locator('[data-form="photo"] input[type="file"]').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: await pic(c) }); await page.locator('[data-form="photo"] input[type="date"]').fill(d); await page.getByRole('button', { name: 'Save photo' }).click(); await expect(page.locator('[data-form="photo"]')).toHaveCount(0); };
+    await add(day(-30), '#884422'); await expect(box).toContainText('Add a second one'); await add(day(0), '#224488'); await expect(box.locator('.ph-sum')).toContainText('−2.5 kg'); await expect(box.locator('img')).toHaveCount(2);
+    await page.locator('#phCut').focus(); await page.keyboard.press('ArrowRight'); expect(await box.locator('.ph-box').evaluate(e => e.style.getPropertyValue('--cut'))).toBe('51%'); const r = await box.locator('.ph-box').boundingBox(); await page.locator('.ph-box').click({ position: { x: r.width * .25, y: 60 } }); expect(await box.locator('.ph-box').evaluate(e => Math.round(parseFloat(e.style.getPropertyValue('--cut'))))).toBe(25);
+    await noHorizontalScroll(page); await page.evaluate(() => { location.hash = 'health'; }); await expect(page.locator('#hxDocs')).toBeVisible(); await expect(page.locator('[data-view="health"] [data-pic]')).toHaveCount(0); await page.evaluate(() => { location.hash = 'progress'; }); await expect(box.locator('.ph-hide')).toBeVisible(); await expect(box.locator('img')).toHaveCount(0);
+    await box.getByRole('button', { name: 'All photos' }).click(); const del = page.locator('.ph-list button').first(); await del.click(); await expect(del).toHaveText('Delete for good?'); await del.click(); await expect(page.locator('.ph-list li')).toHaveCount(1); expect(await page.evaluate(() => JSON.parse(localStorage.getItem('forge_health')).length)).toBe(1); expect(errors).toEqual([]);
+  });
+
+  test('progress photos survive a backup, and fit a narrow phone', async ({ page }) => {
+    await open(page, '#progress'); await page.setViewportSize({ width: 344, height: 740 });
+    const n = await page.evaluate(async () => {
+      const S = window.forgeStore, k = document.createElement('canvas'); k.width = k.height = 50; const f = await S.addFile(new File([await new Promise(q => k.toBlob(q, 'image/jpeg'))], 'p.jpg', { type: 'image/jpeg' }));
+      S.put('health', [{ id: S.uid(), type: 'photo', date: '2026-01-05', pose: 'front', files: [f] }]); const b = await S.backup(); S.put('health', []); await S.dropFile(f.id); const gone = !(await S.file(f.id).catch(() => null));
+      await S.restore(new File([typeof b === 'string' ? b : JSON.stringify(b)], 'b.json')); const h = S.get('health', []); return [gone, h.length, h[0] && h[0].type, h[0] && !!(await S.file(h[0].files[0].id))];
+    }); expect(n).toEqual([true, 1, 'photo', true]); await page.locator('[data-ph="show"]').click(); await expect(page.locator('#fxPhotos img')).toBeVisible();
+    for (const s of ['#fxLevels', '#fxPhotos', '#fxRecs']) expect(await page.locator(s).evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true); await noHorizontalScroll(page);
+  });
+
+  const listen = page => page.addInitScript(() => { window.heard = []; Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speak: u => window.heard.push(u.text), cancel() {}, getVoices: () => [] } }); });
+  test('spoken cues: silent until turned on, then rest, next set and go', async ({ page }) => {
+    test.setTimeout(60000);
+    const errors = trackErrors(page), heard = () => page.evaluate(() => window.heard.join(' | ')); await listen(page); await open(page, '#train'); await startUpperA(page); await page.locator('#pxW').fill('60'); await page.locator('[data-px="log"]').click(); await expect(page.locator('[data-px="skip"]')).toBeVisible(); expect(await heard()).toBe('');
+    await page.locator('[data-px="skip"]').click(); const v = page.locator('[data-px="voice"]'); await v.click(); await expect(v).toHaveAttribute('aria-pressed', 'true'); await page.locator('[data-px="log"]').click(); await expect.poll(heard).toMatch(/Voice on \| Rest \d+ (minutes?|seconds)/);
+    await endRest(page, 10000); await expect.poll(heard, { timeout: 12000 }).toMatch(/Next, set 3\. 60 kilos, \d+ reps/); await expect.poll(heard, { timeout: 15000 }).toMatch(/Go$/);
+    expect((await heard()).match(/Next, set 3/g).length).toBe(1); await v.click(); await expect(v).toHaveAttribute('aria-pressed', 'false'); expect(errors).toEqual([]);
+  });
+
+  test('pace me: counts in, counts every rep, then stops', async ({ page }) => {
+    const errors = trackErrors(page); await listen(page); await open(page, '#train'); await startUpperA(page); await page.locator('[data-px="voice"]').click(); await page.locator('#pxW').fill('60'); await page.locator('#pxR').fill('2'); await page.locator('[data-px="pace"]').click(); await expect(page.locator('[data-px="pace"]')).toHaveText('Stop'); await expect(page.locator('.px-breath')).toHaveText('Rep 1 of 2', { timeout: 8000 }); await expect(page.locator('.px-breath')).toHaveText('Set done. Log it.', { timeout: 20000 });
+    const h = await page.evaluate(() => window.heard); expect(h.slice(1, 4)).toEqual(['3', '2', '1']); expect(h.join(' ')).toContain('Ease'); expect(h.join(' ')).toContain('Drive'); expect(h.some(x => /^1\. Last one/.test(x))).toBe(true); expect(h[h.length - 1]).toBe('2. Set done. Log it.'); await expect(page.locator('[data-px="pace"]')).toHaveText('Pace me');
+    await page.locator('[data-px="pace"]').click(); await page.locator('[data-px="log"]').click(); await expect(page.locator('.px-stage')).toHaveClass(/resting/); await expect(page.locator('[data-px="pace"]')).toBeHidden(); expect(errors).toEqual([]);
+  });
+
+  test('warm-up sets follow the working weight and are never logged', async ({ page }) => {
+    const errors = trackErrors(page); await open(page, '#train'); await startUpperA(page); const w = page.locator('.px-warm'); await expect(w).toBeHidden(); await page.locator('#pxW').fill('97.5'); await page.locator('[data-dw="1"]').click(); await w.locator('summary').click();
+    await expect(w.locator('b')).toHaveText(['20 kg × 10', '50 kg × 5', '70 kg × 3', '85 kg × 1']); await expect(w.locator('li').nth(2)).toContainText('25 per side'); await w.locator('button').first().click(); await expect(w.locator('button').first()).toHaveAttribute('aria-pressed', 'true'); await noHorizontalScroll(page);
+    await page.locator('[data-px="log"]').click(); await expect(page.locator('.px-warm')).toBeHidden(); const a = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_active')).ex[0]); expect(a.sets.filter(s => s.done).length).toBe(1); expect(errors).toEqual([]);
+  });
+
+  test('warm-up calculator in the menu', async ({ page }) => {
+    await open(page, '#more'); await page.locator('[data-warmcalc]').click(); await page.locator('#wuW').fill('140'); await expect(page.locator('#wuOut b')).toHaveText(['20 kg × 10', '70 kg × 5', '97.5 kg × 3', '120 kg × 1']); await page.locator('[data-wkind="db"]').click(); await page.locator('#wuW').fill('30'); await expect(page.locator('#wuOut b')).toHaveText(['15 kg × 8', '22.5 kg × 4']); await page.locator('#wuW').fill(''); await expect(page.locator('#wuOut')).toContainText('Enter your working weight'); await noHorizontalScroll(page);
+  });
+
+  test('month recap: right numbers, a story to the end, and a share card', async ({ page }) => {
+    const errors = trackErrors(page), row = (date, weight, id) => ({ date, session: 'Upper A (Push)', exercise: 'Barbell Flat Bench Press', weight, sets: 2, reps: '5,5', id }); await openWith(page, '#progress', { workout: [row('2025-03-20', 60, 1), row('2025-04-02', 60, 2), row('2025-04-10', 65, 3), row('2025-04-30', 70, 4), row('2025-05-01', 90, 5)], body: ['01', '08', '20', '29'].map((d, i) => ({ date: '2025-04-' + d, weight: 106 - i })) });
+    const c = page.locator('#fxMonth'); await page.locator('#fxMonthPick').selectOption('2025-04'); await expect(c).toContainText('3 days trained'); await expect(c).toContainText('1,950 kg lifted'); await expect(c).toContainText('1 lift up'); const r = await page.evaluate(() => { const r = window.forgeWeek.month('2025-04'); return [r.change, r.up[0].d, r.part]; }); expect(r[0]).toBeCloseTo(-2, 5); expect(r[1]).toBeCloseTo(11.667, 2); expect(r[2]).toBe(false);
+    await c.getByRole('button', { name: 'Play April' }).click(); await expect(page.locator('.st-month .on')).toHaveCount(3); for (let i = 0; i < 12 && await page.locator('[data-step-to="1"]').isVisible(); i++) await page.locator('[data-step-to="1"]').click(); await expect(page.locator('.st-end')).toBeVisible(); await noHorizontalScroll(page); await page.locator('.st-end [data-sharemo]').click(); await expect(page.locator('#shGo')).toBeEnabled({ timeout: 20000 }); await expect(page.locator('#shPic canvas')).toHaveAttribute('aria-label', /April: 3 days/); expect(errors).toEqual([]);
+  });
+
+  test('month recap opens on a month with workouts, not one with only weigh-ins', async ({ page }) => {
+    await openWith(page, '#progress', { workout: [{ date: '2025-04-10', session: 'Upper A (Push)', exercise: 'Barbell Flat Bench Press', weight: 60, sets: 1, reps: '5', id: 1 }], body: [{ date: '2025-03-02', weight: 106 }, { date: '2025-05-02', weight: 105 }] }); await expect(page.locator('#fxMonthPick')).toHaveValue('2025-04'); await expect(page.locator('#fxMonth')).toContainText('1 day trained');
+  });
+
+  const LCODE = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'], OFF = '**/world.openfoodfacts.org/**';
+  test('scan a barcode: camera reads it, only the number is sent, and the food counts', async ({ page }) => {
+    const errors = trackErrors(page), asked = []; await page.route(OFF, r => { asked.push(r.request().url()); return r.fulfill({ json: { product: { product_name: 'Test Oats', brands: 'Acme', serving_quantity: 40, nutriments: { 'energy-kcal_100g': 380, proteins_100g: 13, carbohydrates_100g: 60, fat_100g: 7 } } }, headers: { 'access-control-allow-origin': '*' } }); });
+    await page.addInitScript(L => { const R = L.map(s => [...s].map(c => 1 - c).join('')), G = R.map(s => [...s].reverse().join('')), c = '8901058851311', F = 'LGLGGL', bits = '101' + [...c.slice(1, 7)].map((d, i) => (F[i] === 'L' ? L : G)[d]).join('') + '01010' + [...c.slice(7)].map(d => R[d]).join('') + '101';
+      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => { const k = document.createElement('canvas'); k.width = 1280; k.height = 720; const x = k.getContext('2d'), draw = () => { x.fillStyle = '#ddd'; x.fillRect(0, 0, 1280, 720); x.fillStyle = '#222'; [...bits].forEach((b, i) => { if (b === '1') x.fillRect(400 + i * 5, 220, 5, 280); }); }; draw(); const id = setInterval(draw, 60); const s = k.captureStream(20); window.cam = s; s.getTracks()[0].addEventListener('ended', () => clearInterval(id)); return s; } } }); }, LCODE);
+    await open(page, '#fuel'); await page.locator('[data-scan="open"]:visible').first().click(); await expect(page.locator('.sc-item h1')).toHaveText('Acme Test Oats', { timeout: 15000 }); expect(asked.length).toBe(1); expect(asked[0]).toContain('/8901058851311.json'); expect(await page.evaluate(() => window.cam.getTracks()[0].readyState)).toBe('ended');
+    await expect(page.locator('#scK')).toHaveText('152'); await page.locator('#scG').fill('100'); await expect(page.locator('#scK')).toHaveText('380'); await noHorizontalScroll(page); await page.getByRole('button', { name: 'Add to today' }).click(); await expect(page.locator('main')).toContainText('Acme Test Oats'); const x = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('forge_fuel')))[0].extra[0]); expect(x).toMatchObject({ kcal: 380, p: 13, c: 60, f: 7, q: '100 g' }); expect(errors).toEqual([]);
+  });
+
+  test('scan: no camera, a wrong number, and an unknown product remembered from its label', async ({ page }) => {
+    let calls = 0; await page.route(OFF, r => { calls++; return r.fulfill({ status: 404, json: { status: 0 }, headers: { 'access-control-allow-origin': '*' } }); }); await page.addInitScript(() => Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: undefined })); await open(page, '#fuel'); await page.locator('[data-scan="open"]:visible').first().click(); await expect(page.locator('#scSay')).toContainText('No camera'); const find = async c => { await page.locator('[name="code"]').fill(c); await page.getByRole('button', { name: 'Find it' }).click(); };
+    await find('8901058851312'); await expect(page.locator('#scErr')).toContainText('does not check out'); expect(calls).toBe(0); await find('8901058851311'); await expect(page.locator('#fxSheet h1')).toHaveText('Not in the database'); await page.locator('[name="n"]').fill('Local <b>chikki</b>'); await page.locator('[name="kcal"]').fill('5000'); await page.getByRole('button', { name: 'Next' }).click(); await expect(page.locator('#scErr')).toContainText('more than 100 g'); await page.locator('[name="kcal"]').fill('500'); await page.getByRole('button', { name: 'Next' }).click(); await expect(page.locator('#scK')).toHaveText('500'); await expect(page.locator('.sc-item h1')).toHaveText('Local <b>chikki</b>');
+    await page.getByRole('button', { name: 'Scan another' }).click(); await find('8901058851311'); await expect(page.locator('#scK')).toHaveText('500'); expect(calls).toBe(1); await noHorizontalScroll(page);
+  });
+
+  test('reminders: a valid calendar file with only what was picked', async ({ page }) => {
+    const errors = trackErrors(page); await open(page, '#more'); await page.locator('[data-remind]').click(); await noHorizontalScroll(page); await page.locator('.rm-row label').nth(4).click(); await page.locator('[name="trainAt"]').fill('17:15'); const [d] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Add to calendar' }).click()]); expect(d.suggestedFilename()).toBe('forge-reminders.ics'); const t = require('fs').readFileSync(await d.path(), 'utf8');
+    expect(t.match(/BEGIN:VEVENT/g).length).toBe(3); expect(t.match(/BEGIN:VALARM/g).length).toBe(3); expect(t).toContain('RRULE:FREQ=WEEKLY;BYDAY=MO,TU,TH,FR,SA'); expect(t).toMatch(/DTSTART:\d{8}T171500\r\n/); expect(t).toContain('RRULE:FREQ=WEEKLY;BYDAY=SU'); expect(t.split('\r\n').every(l => l.length <= 75)).toBe(true); await page.locator('[data-remind]').click(); await expect(page.locator('[name="trainAt"]')).toHaveValue('17:15'); expect(errors).toEqual([]);
+  });
+
+  const stale = [[-42, 60], [-35, 62.5], [-28, 65], [-21, 65], [-14, 65], [-7, 65]].map(([d, w], i) => ({ date: day(d), session: 'Upper A (Push)', exercise: 'Barbell Flat Bench Press', weight: w, sets: 3, reps: d < -28 ? '6,6,6' : d === -28 ? '5,5,5' : '4,4,4', id: 900 + i }));
+  test('stuck lift: spotted after three weeks, reset lowers the next weight, a new best frees it', async ({ page }) => {
+    const errors = trackErrors(page); await openWith(page, '#progress', { workout: stale }); const c = page.locator('#fxStuck'); await expect(c).toContainText('Barbell Flat Bench Press'); await expect(c).toContainText('3 weeks at the same best'); await noHorizontalScroll(page); await c.getByRole('button', { name: 'Use 57.5 kg next' }).click(); await expect(c).toBeHidden();
+    await page.evaluate(() => { location.hash = 'train'; }); await startUpperA(page); await expect(page.locator('#pxW')).toHaveValue('57.5'); await expect(page.locator('#pxR')).toHaveValue('6'); await expect(page.locator('.px-why')).toContainText('Reset'); expect(errors).toEqual([]);
+  });
+  test('stuck lift: not shown while a lift is still improving', async ({ page }) => { await openWith(page, '#progress', { workout: stale.map((l, i) => ({ ...l, weight: 60 + i * 2.5, reps: '5,5,5' })) }); await expect(page.locator('#fxLevels')).toBeVisible(); await expect(page.locator('#fxStuck')).toBeHidden(); });
+
+  test('swap a lift: same muscle, logged under its own name, the plan stays the same', async ({ page }) => {
+    const errors = trackErrors(page); await open(page, '#train'); await startUpperA(page); await page.locator('#pxW').fill('60'); await page.locator('[data-px="log"]').click(); await page.locator('[data-px="skip"]').click(); await page.locator('[data-px="swap"]').click(); const n = page.locator('[data-swpick]'); expect(await n.count()).toBeGreaterThan(0); await expect(page.locator('#swStage')).toHaveClass(/is-on/, { timeout: 15000 });
+    await page.locator('[data-swpick="DB Floor Press"]').click(); await expect(page.locator('#swStage')).toHaveClass(/is-on/, { timeout: 15000 }); await noHorizontalScroll(page); await page.getByRole('button', { name: 'Swap for today' }).click(); await expect(page.locator('.px-name h1')).toHaveText('DB Floor Press'); await page.reload(); await page.locator('[data-resume]:visible').first().click(); await expect(page.locator('.px-name h1')).toHaveText('DB Floor Press');
+    await page.locator('#pxW').fill('22.5'); await page.locator('[data-px="log"]').click(); await page.locator('[data-px="finish"]').click(); await page.locator('[data-px="save"]').click(); await expect(page.locator('.px-done')).toBeVisible(); await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('forge_workout') || '[]').map(l => l.exercise + ' ' + l.weight).sort())).toEqual(['Barbell Flat Bench Press 60', 'DB Floor Press 22.5']); expect(errors).toEqual([]);
+  });
+
+  test('every lift with a muscle partner offers a sensible swap', async ({ page }) => { await open(page, '#train'); const bad = await page.evaluate(() => Object.values(window.forgeEx).flatMap(e => window.forgeUI.altsFor(e.name, []).filter(a => a.groups[0] !== e.groups[0] || a.name === e.name).map(a => e.name + ' > ' + a.name))); expect(bad).toEqual([]); });
+
+  test('share card: draws a real picture on the phone and sends nothing', async ({ page }) => {
+    const errors = trackErrors(page), sent = []; await openWith(page, '#progress', { ...week, body: [{ date: day(0), weight: 104.3 }] }); page.on('request', q => { if (q.method() !== 'GET') sent.push(q.url()); });
+    await page.locator('[data-sharelift]').first().click(); const go = page.locator('#shGo'); await expect(go).toBeEnabled({ timeout: 20000 }); const c = page.locator('#shPic canvas'); expect(await c.evaluate(e => [e.width, e.height])).toEqual([1080, 1920]); await expect(c).toHaveAttribute('aria-label', /Personal best: \d/); expect(await c.getAttribute('aria-label')).not.toContain('104.3');
+    await page.locator('[data-shsize="0"]').click(); await expect.poll(() => c.evaluate(e => e.height), { timeout: 20000 }).toBe(1350); await expect(go).toBeEnabled(); await page.evaluate(() => { Object.defineProperty(navigator, 'canShare', { value: () => false, configurable: true }); }); const [d] = await Promise.all([page.waitForEvent('download'), go.click()]); expect(d.suggestedFilename()).toBe('forge.png'); await noHorizontalScroll(page); expect(sent).toEqual([]); expect(errors).toEqual([]);
+  });
+
   test('graphics never block taps', async ({ page }) => {
     await open(page);
     expect(await page.evaluate(() => { window.forgeMotion.claws('#fff'); return getComputedStyle(document.querySelector('.fm-claws')).pointerEvents; })).toBe('none');

@@ -141,7 +141,7 @@ async function backup() {
 }
 /* ids and dates end up in markup, so a backup may only carry plain ones */
 const ID = /^[\w-]{1,64}$/, DATE = /^\d{4}-\d\d-\d\d$/;
-const safe = h => ID.test(h.id) && ['rx', 'report'].includes(h.type) && DATE.test(h.date) && (!h.follow || DATE.test(h.follow)) && (h.files || []).every(f => f && ID.test(f.id)) && (h.meds || []).every(m => m && ID.test(m.id) && (!m.until || DATE.test(m.until))) && (h.values || []).every(v => v && ['v', 'lo', 'hi'].every(k => v[k] == null || typeof v[k] === 'number'));
+const safe = h => ID.test(h.id) && ['rx', 'report', 'photo'].includes(h.type) && (h.type !== 'photo' || ['front', 'side', 'back'].includes(h.pose) && (h.files || []).length === 1) && DATE.test(h.date) && (!h.follow || DATE.test(h.follow)) && (h.files || []).every(f => f && ID.test(f.id)) && (h.meds || []).every(m => m && ID.test(m.id) && (!m.until || DATE.test(m.until))) && (h.values || []).every(v => v && ['v', 'lo', 'hi'].every(k => v[k] == null || typeof v[k] === 'number'));
 /* restoring adds what is missing and never removes what is here */
 async function restore(f) {
   let d; try { d = JSON.parse(await f.text()); } catch { d = null; } if (!d || typeof d !== 'object' || !(d.body || d.workout || d.health)) { note('That is not a FORGE backup'); return false; }

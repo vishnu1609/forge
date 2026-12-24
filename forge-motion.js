@@ -120,29 +120,36 @@ function phaseAt(b, t) {
   x -= b[2]; return { k: 0, n: 3, left: b[3] - x };
 }
 const A3 = () => window.forgeAthlete;
+const mixTo = (a, b, dt) => a + (b - a) * Math.min(1, dt * 6);
+/* four seconds in, six seconds out */
+const inhale = () => Date.now() % 10000 < 4000, breath = () => { const s = Date.now() % 10000 / 1000; return s < 4 ? -Math.cos(s / 4 * Math.PI) : Math.cos((s - 4) / 6 * Math.PI); };
 function athlete(host) {
   const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); host.prepend(c);
   const el = (cls, on) => { if (!on) return null; const p = document.createElement('p'); p.className = cls; p.setAttribute('aria-hidden', 'true'); host.append(p); return p; };
   const quiet = host.dataset.quiet != null, tag = el('fm-beat', !quiet), cap = el('fm-cap', host.dataset.cap != null), names = host.dataset.demo.split('|'), x = c.getContext('2d');
   const root = host.closest('[data-steps]');
-  let cur = -1, ex, B, walk, began = 0, sum = 4, shown = 0, label = '', yaw = 0, vel = 0, grab = null, K = [1, 1, 1], K2 = K, fat = null, turn = null, now = null;
+  let cur = -1, ex, B, walk, began = 0, sum = 4, shown = 0, label = '', yaw = 0, vel = 0, grab = null, swap = null, K = [1, 1, 1], K2 = K, fat = null, turn = null, now = null;
   const load = (i, t) => {
-    cur = i; const n = names[i]; ex = (window.forgeEx || {})[n.toLowerCase()] || { name: n, equip: '', groups: [], tempo: '' }; walk = A3().alternates(n);
+    cur = i; const n = swap || names[i]; ex = (window.forgeEx || {})[n.toLowerCase()] || { name: n, equip: '', groups: [], tempo: '' }; walk = A3().alternates(n);
     B = walk ? [.62, 0, .62, 0] : n === 'idle' ? [2.6, 0, 2.6, 0] : beats(ex.tempo); sum = B[0] + B[1] + B[2] + B[3]; began = t; shown = 0;
     if (cap) cap.textContent = n.replace(/\s*\(.*/, ''); K = rgb(css(host, host.forgeMap ? '--upper' : '--k') || '#1dacd6'); K2 = host.forgeMap || host.forgeLit && names[0] === 'idle' ? rgb(css(host, '--lower') || '#ff2d78') : K;
   };
   const part = add({ el: host, draw(t, dt) {
     if (!A3() || A3().failed()) return true;
     fit(c, 2); const W = c.width, H = c.height; if (!W) return false;
+    /* between sets he stands and breathes, then the next lift slides in */
+    const R = host.forgeRest, want = R && R.left > 8 ? 'idle' : null; if (want !== swap && cur >= 0) { const back = swap; swap = want; load(cur, t); if (back && R && !calm()) c.animate([{ transform: 'translateX(70%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: EASE }); } else swap = want;
+    const Q = host.forgeLink; if (Q) { if (Q.t !== t) { Q.clk += (Q.t == null ? 0 : Math.min(.1, t - Q.t)) * Q.speed; if (Q.turn != null) { Q.yaw = calm() ? Q.turn : mixTo(Q.yaw, Q.turn, dt); if (Math.abs(Q.turn - Q.yaw) < .004) { Q.yaw = Q.turn; Q.turn = null; } } Q.t = t; } if (grab) Q.yaw = yaw; else { yaw = Q.yaw; vel = 0; } }
     if (cur < 0) load(0, t); if (names.length > 1 && t - began > Math.max(sum * 2, 5) && !calm() && !grab) load((cur + 1) % names.length, t);
-    const ph = calm() ? { k: names[cur] === 'idle' ? 0 : .55, n: -1, left: 0 } : phaseAt(B, t - began); if (!grab) { yaw += vel; vel *= .94; }
+    let ph = calm() && !(Q && Q.speed !== 1 && Q.go) ? { k: swap || names[cur] === 'idle' ? 0 : Q ? Q.still : .55, n: -1, left: 0 } : phaseAt(B, host.forgePace ? host.forgePace() : Q ? Q.clk : t - began);
+    if (host.forgeBad && !calm()) { const f = A3().flaw(names[cur]); if (f && f.quick) { const p = phaseAt([.3, 0, .28, .12], Q ? Q.clk : t); ph = { ...ph, k: p.k }; } if (f) ph = { ...ph, k: f.part[0] + (f.part[1] - f.part[0]) * ph.k }; } if (!grab) { yaw += vel; vel *= .94; }
     const work = calm() ? 1 : [.62, .8, 1, .95][ph.n]; x.clearRect(0, 0, W, H); x.globalAlpha = calm() ? 1 : Math.min(1, shown);
     const m = host.forgeMap, goal = host.forgeFat; if (goal != null) fat = fat == null || calm() ? goal : fat + (goal - fat) * Math.min(1, dt * 7);
     if (turn != null && !grab) { const go = turn - yaw; yaw += go * Math.min(1, dt * 5); vel = 0; if (Math.abs(go) < .01) turn = null; }
-    now = { k: ph.k, spin: yaw + (calm() || m ? 0 : Math.sin(t * .4) * .30), K, K2, work, lit: host.forgeLit, map: !!m, sel: m && m.sel, fat, pad: +host.dataset.pad || 1.1, dy: +host.dataset.dy || 0 };
+    now = { k: ph.k, bad: !!host.forgeBad, cmp: !!Q, breath: swap && !calm() ? breath() : null, spin: yaw + (calm() || m || Q ? 0 : Math.sin(t * .4) * .30), K, K2, work, lit: host.forgeLit, map: !!m, sel: m && m.sel, fat, pad: +host.dataset.pad || 1.1, dy: +host.dataset.dy || 0 };
     const ok = A3().draw(x, W, H, ex, now);
     x.globalAlpha = 1; if (!ok) return false; shown += dt * 3.5; host.classList.add('is-on');
-    const lab = ph.n < 0 || walk || quiet && !root ? '' : ph.n + '|' + Math.ceil(ph.left - .02);
+    const lab = ph.n < 0 || walk || swap || quiet && !root ? '' : ph.n + '|' + Math.ceil(ph.left - .02);
     if (lab !== label) { label = lab; if (tag) tag.innerHTML = lab ? `<b>${BEAT[ph.n]}</b>${B[ph.n] >= 1 ? Math.ceil(ph.left - .02) : ''}` : ''; if (root) $$('[data-step]', root).forEach(l => l.classList.toggle('now', !!lab && +l.dataset.step === ph.n)); }
   } });
   /* drag sideways to look around the lift */
@@ -237,12 +244,12 @@ function onView(v) {
 /* a new best: claws rip the screen, the panther rises, the weight slams in and the screen takes the hit */
 function best(o, p) {
   const col = kOf(p), n = document.createElement('div'), kg = v => String(Math.round(v * 100) / 100), up = o.up ? `${kg(o.up)} kg heavier than ever` : o.e > .05 ? `${(Math.round(o.e * 10) / 10)} kg up on your estimated max` : ''; n.className = 'fm-best'; n.dataset.kind = p.dataset.kind; n.setAttribute('aria-hidden', 'true');
-  n.innerHTML = `<i class="bk"></i><i class="cat"></i><i class="ring"></i><i class="ring"></i><div><span class="t">New best</span><strong style="--n:${kg(o.w).length}">${kg(o.w)}<small>kg</small></strong><span class="r">${o.r} rep${o.r === 1 ? '' : 's'}${o.each ? ', each hand' : ''}</span>${up ? `<em>${up}</em>` : ''}</div>`; document.body.append(n);
+  n.innerHTML = `<i class="bk"></i><i class="cat"></i><i class="ring"></i><i class="ring"></i><div><span class="t">New best</span><strong style="--n:${kg(o.w).length}">${kg(o.w)}<small>kg</small></strong><span class="r">${o.r} rep${o.r === 1 ? '' : 's'}${o.each ? ', each hand' : ''}</span>${up ? `<em>${up}</em>` : ''}${o.lvl ? `<b class="lv">${o.lvl}</b>` : ''}</div>`; document.body.append(n);
   const T = 2700, on = (s, f, x) => { const e = $(s, n); if (e) e.animate(f, { duration: T, fill: 'both', ...x }); }, HIT = 430;
   claws(col); on('.bk', [{ opacity: 0 }, { opacity: .97, offset: .10 }, { opacity: .97, offset: .82 }, { opacity: 0 }]);
   on('.cat', [{ opacity: 0, transform: 'scale(.86) translateY(5%)' }, { opacity: .5, transform: 'scale(1)', offset: .2 }, { opacity: .34, transform: 'scale(1.06)', offset: .8 }, { opacity: 0, transform: 'scale(1.5)' }]);
   on('strong', [{ transform: 'scale(5.5)', opacity: 0 }, { transform: 'scale(5.5)', opacity: 0, offset: .07, easing: 'cubic-bezier(.7,0,1,.6)' }, { transform: 'scale(.93)', opacity: 1, offset: HIT / T, easing: 'ease-out' }, { transform: 'scale(1.03)', offset: .20 }, { transform: 'none', offset: .24 }, { transform: 'scale(1.02)', opacity: 1, offset: .84 }, { transform: 'scale(1.35)', opacity: 0 }]);
-  ['.t', '.r', 'em'].forEach((s, i) => on(s, [{ transform: 'translateY(26px)', opacity: 0 }, { transform: 'translateY(26px)', opacity: 0, offset: .19 + i * .035, easing: EASE }, { transform: 'none', opacity: 1, offset: .29 + i * .035, easing: 'linear' }, { transform: 'none', opacity: 1, offset: .84 }, { opacity: 0, transform: 'none' }]));
+  ['.t', '.r', 'em', '.lv'].forEach((s, i) => on(s, [{ transform: 'translateY(26px)', opacity: 0 }, { transform: 'translateY(26px)', opacity: 0, offset: .19 + i * .035, easing: EASE }, { transform: 'none', opacity: 1, offset: .29 + i * .035, easing: 'linear' }, { transform: 'none', opacity: 1, offset: .84 }, { opacity: 0, transform: 'none' }]));
   $$('.ring', n).forEach((r, i) => r.animate([{ transform: 'scale(.15)', opacity: .95 }, { transform: 'scale(3.4)', opacity: 0 }], { duration: 950, delay: HIT + i * 130, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'both' }));
   setTimeout(() => { p.animate([[0, 0], [-9, 7], [8, -6], [-6, 4], [4, -2], [0, 0]].map(([x, y]) => ({ transform: `translate(${x}px,${y}px)` })), { duration: 340, easing: 'linear' }); burst(innerWidth * .5, innerHeight * .5, col, 110, 1.7); burst(innerWidth * .2, innerHeight * .56, col, 34, 1.2); burst(innerWidth * .8, innerHeight * .56, col, 34, 1.2); try { navigator.vibrate && navigator.vibrate([90, 40, 160]); } catch { /* unsupported */ } }, HIT);
   setTimeout(() => n.remove(), T);
@@ -252,6 +259,7 @@ function best(o, p) {
 let hero = null, done = null;
 const kOf = el => css(el, '--k') || '#1dacd6';
 window.forgeMotion = {
+  inhale, beats, phaseAt,
   scan, claws, burst, knows: n => !!A3() && A3().knows(n), pulse,
   start(go) { if (calm()) return go(); if (hero) hero.roar(); claws(kOf($('#hero')), go); },
   player() {

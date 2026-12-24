@@ -1,4 +1,4 @@
-const CACHE_NAME = 'forge-v21';
+const CACHE_NAME = 'forge-v22';
 const ASSETS = [
   './',
   './index.html',
@@ -17,7 +17,7 @@ const ASSETS = [
   './forge-health.js',
   './forge-coach.js',
   './forge-food.js',
-  './forge-whoop.js', './forge-week.js',
+  './forge-whoop.js', './forge-week.js', './forge-photos.js', './forge-share.js', './forge-voice.js', './forge-scan.js', './forge-remind.js',
   './icons/panther-face.png'
 ];
 
@@ -44,7 +44,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
 
   // Skip Supabase API calls — always go to network
-  if (url.hostname.includes('supabase')) return;
+  if (url.hostname.includes('supabase') || url.hostname.endsWith('openfoodfacts.org')) return;
 
   // Skip non-GET requests
   if (e.request.method !== 'GET') return;
