@@ -338,9 +338,9 @@ function welcome() {
   if (!localStorage.getItem('forge_welcomed')) setTimeout(() => m.classList.add('open'), 800);
 }
 function loader() {
-  const l = $('#forgeLoader'); if (!l) return; const t0 = performance.now(); let gone = false;
-  const hide = () => { if (gone) return; gone = true; l.classList.add('done'); setTimeout(() => l.remove(), 1000); }, go = () => setTimeout(hide, Math.max(0, 900 - (performance.now() - t0)));
-  if (document.readyState === 'complete') go(); else window.addEventListener('load', go, { once: true }); setTimeout(hide, 4000);
+  const l = $('#forgeLoader'); if (!l) return; let gone = false;
+  const hide = () => { if (gone) return; gone = true; l.classList.add('done'); setTimeout(() => l.remove(), 1000); }, go = () => setTimeout(hide, Math.max(0, 700 - performance.now()));
+  setTimeout(go, 0); /* every screen is drawn by then */
 }
 
 window.forgeOpenVideo = openVideo;

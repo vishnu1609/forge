@@ -263,8 +263,7 @@ window.forgeMotion = {
   scan, claws, burst, knows: n => !!A3() && A3().knows(n), pulse,
   start(go) { if (calm()) return go(); if (hero) hero.roar(); claws(kOf($('#hero')), go); },
   player() {
-    scan(); const p = $('#fxPlayer'); let c = $('.fm-rest', p); if (c || !$('.px-main', p)) return; c = document.createElement('canvas'); c.className = 'fm-rest'; c.setAttribute('aria-hidden', 'true'); p.prepend(c);
-    const from = +(p.dataset.lv || 0); let lv = 0; liquid(c, () => { const f = $('#pxFoot'), r = f && +f.dataset.left; lv = r > 0 ? .04 + r * .80 : 0; p.dataset.lv = lv.toFixed(3); return { level: lv, from, color: blend('#050506', kOf(p), .24), amp: 5 }; });
+    scan();
   },
   set(pr) {
     const p = $('#fxPlayer'), b = $('.px-sets li.done:last-of-type') || p, foot = $('#pxFoot'); if (!p || !foot) return; const f = foot.getBoundingClientRect(); burst(innerWidth / 2, f.top, kOf(p), pr ? 90 : 34, pr ? 1.5 : 1); if (calm()) return;

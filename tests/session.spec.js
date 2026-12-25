@@ -63,7 +63,7 @@ test('every lift and every sore part: a swap never loads what hurts and trains t
 });
 
 test('Something hurts mid-workout: sets stay logged, the swap is remembered, "feels fine" ends it', async ({ page }) => {
-  await open(page, ok()); await page.locator('#hero [data-start]').click(); await page.locator('#pxFoot [data-px="log"]').click(); await expect(page.locator('.px-sets li.done')).toHaveCount(1); await hurts(page, 'b'); await expect(page.locator(S)).toContainText('see a doctor or physio'); await page.locator('[data-dc="painswap"]').click(); await expect(page.locator('.px-name h1')).toHaveText('Bulgarian Split Squat (dumbbells)');
+  await open(page, ok()); await page.locator('#hero [data-start]').click(); await page.locator('#pxFoot [data-px="log"]').click(); await expect(page.locator('.px-sets li.done')).toHaveCount(1); await hurts(page, 'b'); await expect(page.locator(S)).toContainText('see a doctor or physio'); await page.locator('[data-dc="painswap"]').click(); await expect(page.locator('.px-name h1')).toHaveText('Bulgarian Split Squat');
   const a = await stored(page, 'active'); expect(a.gone).toEqual([expect.objectContaining({ name: SQUAT })]); expect((await stored(page, 'program')).pain[SQUAT.toLowerCase()]).toMatchObject({ as: 'Bulgarian Split Squat (dumbbells)', part: 'b' });
   await page.evaluate(() => localStorage.removeItem('forge_active')); await page.goto('./?again=1#train'); const L = page.locator('#fxLifts'); await expect(L).toContainText('because of your lower back'); await expect(L.locator('li').first()).toContainText('Bulgarian Split Squat'); await L.locator('[data-painok]').click(); await expect(L.locator('li').first()).toContainText('Barbell Back Squat'); expect((await stored(page, 'program')).pain).toEqual({});
 });

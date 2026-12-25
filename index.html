@@ -19,7 +19,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;600;700;800;900&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;600;700;800;900&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" crossorigin media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;600;700;800;900&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" crossorigin></noscript>
 <style>:root {
   --acid: #1dacd6;
   --acid2: #1798bd;
@@ -1156,7 +1157,7 @@ input.fi, select.fi, textarea.fi { background: var(--panel) !important; border: 
 .modal-card [style*="font-size:9px"], .modal-card [style*="font-size:10px"], .modal-card [style*="font-size:11px"], .modal-card [style*="font-size:12px"], .modal-card [class*="lbl"], .modal-card [class*="label"], .modal-card [class*="equip"] { font-size: 14px !important; letter-spacing: 0 !important; }
 </style>
 <link rel="stylesheet" href="forge.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js" crossorigin defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js" crossorigin async id="sbLib"></script>
 <script src="forge-data.js" defer></script>
 <script src="forge-log.js" defer></script>
 <script src="forge-lifts.js" defer></script>

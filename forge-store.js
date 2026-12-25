@@ -85,7 +85,9 @@ function client() {
   if (sb && sbKey === c.supabaseUrl + c.supabaseKey) return sb; sbKey = c.supabaseUrl + c.supabaseKey;
   try { sb = window.supabase.createClient(c.supabaseUrl, c.supabaseKey); } catch { sb = null; } return sb;
 }
-async function signedIn() { const s = client(); if (!s || !s.auth) return null; try { const { data } = await s.auth.getSession(); return data && data.session ? { sb: s, user: data.session.user } : null; } catch { return null; } }
+/* the database library loads on its own, so a slow connection never holds the app up */
+const lib = new Promise(ok => { const l = document.getElementById('sbLib'); if (window.supabase || !l) return ok(); ['load', 'error'].forEach(n => l.addEventListener(n, ok, { once: true })); setTimeout(ok, 8000); });
+async function signedIn() { if (!window.supabase) await lib; const s = client(); if (!s || !s.auth) return null; try { const { data } = await s.auth.getSession(); return data && data.session ? { sb: s, user: data.session.user } : null; } catch { return null; } }
 function connect(url, key) {
   url = url.trim().replace(/\/+$/, ''); key = key.trim();
   if (!/^https:\/\/[a-z0-9.-]+$/i.test(url)) return 'The address looks like https://abcd.supabase.co';
@@ -175,7 +177,7 @@ const note = t => window.forgeUI && window.forgeUI.toast(t);
 window.forgeStore = {
   get, put(k, v) { put(k, v); window.dispatchEvent(new Event('forge:dirty')); }, uid, addFile, file, dropFile, backup, restore, sync, connect, config, signedIn, status: () => status,
   cleared: k => put('cleared_' + k, 1), disconnect() { const { supabaseUrl, supabaseKey, ...c } = config(); put('cloud_config', { ...c, noHome: true }); sb = null; say('local'); },
-  async signIn(email, pw, fresh) { const s = client(); if (!s) return 'Could not reach the database. Check your connection.'; const { data, error } = fresh ? await s.auth.signUp({ email, password: pw, options: { emailRedirectTo: location.origin + location.pathname } }) : await s.auth.signInWithPassword({ email, password: pw }); if (error) return why(error); if (!data.session) return 'mail'; sync(); return ''; },
+  async signIn(email, pw, fresh) { if (!window.supabase) await lib; const s = client(); if (!s) return 'Could not reach the database. Check your connection.'; const { data, error } = fresh ? await s.auth.signUp({ email, password: pw, options: { emailRedirectTo: location.origin + location.pathname } }) : await s.auth.signInWithPassword({ email, password: pw }); if (error) return why(error); if (!data.session) return 'mail'; sync(); return ''; },
   async signOut() { const s = client(); if (s) await s.auth.signOut({ scope: 'local' }); say('signedout'); }
 };
 document.addEventListener('DOMContentLoaded', () => setTimeout(sync, 1200));

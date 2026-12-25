@@ -227,7 +227,7 @@ test.describe('App shell and workout mode', () => {
     await open(page, '#train', { workout: bench([6, 6, 6, 6]) });
     await startUpperA(page);
     await expect(page.locator('#pxW')).toHaveValue('82.5');
-    await expect(page.locator('.px-plates')).toHaveText('25 + 5 + 1.25 per side');
+    await expect(page.locator('.px-plates')).toHaveText('25 + 5 + 1.25 a side');
   });
 
   test('repeats the weight when a set fell short', async ({ page }) => {
@@ -247,7 +247,7 @@ test.describe('App shell and workout mode', () => {
   });
 
   const ready = (v, d = 0, old = false) => ({ v: 2, at: Date.now(), work: [], days: [], old, rec: { v, hrv: 40, rhr: 60, day: day(d) }, strain: null, sleep: null });
-  for (const [v, sets, w, why] of [[67, 4, '82.5', 'Add 2.5 kg'], [66, 4, '80', 'You earned 82.5 kg'], [34, 4, '80', 'every set, same weight'], [33, 2, '80', 'half the sets']]) test(`recovery ${v}%: ${sets} sets at ${w} kg`, async ({ page }) => {
+  for (const [v, sets, w, why] of [[67, 4, '82.5', 'Go up 2.5 kg'], [66, 4, '80', 'You earned 82.5 kg'], [34, 4, '80', 'every set, same weight'], [33, 2, '80', 'half the sets']]) test(`recovery ${v}%: ${sets} sets at ${w} kg`, async ({ page }) => {
     await open(page, '#train', { workout: bench([6, 6, 6, 6]), whoop: ready(v) }); await page.locator('[data-pick="upper-a"]').first().click(); await expect(page.locator('#fxLifts .fx-ready')).toContainText(`recovery ${v}%`); await noHorizontalScroll(page);
     await page.locator('#fxTrainHero [data-start]').click(); await expect(page.locator('.px-sets li')).toHaveCount(sets); await expect(page.locator('#pxW')).toHaveValue(w); await expect(page.locator('.px-why')).toContainText(why);
   });
@@ -296,7 +296,7 @@ test.describe('App shell and workout mode', () => {
     await open(page, '#train');
     await startUpperA(page);
     await page.locator('[data-px="log"]').click();
-    await expect(page.locator('.px-plates')).toHaveText('Enter the weight you lifted');
+    await expect(page.locator('.px-plates')).toHaveText('enter the weight you lifted');
     await expect(page.locator('.px-sets .done')).toHaveCount(0);
   });
 
