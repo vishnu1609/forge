@@ -510,6 +510,13 @@ test.describe('Extra food', () => {
     await page.locator('#fxMeals [data-food="add"]').click(); await page.locator('[data-food="tap"][data-k="0"]').click(); await page.locator('[data-sheet="close"]').click(); await expect(page.locator('#fxSheet')).toBeHidden(); d = await today(page); expect(d.extra).toHaveLength(2); expect(d.extra[0].id).not.toBe(d.extra[1].id); expect(errors).toEqual([]);
   });
 
+  test('a tap on a card that is still sliding in is never lost', async ({ page }) => {
+    await open(page, '#today'); const b = page.locator('#fxFuelToday [data-food="add"]'); await b.scrollIntoViewIfNeeded(); await page.waitForTimeout(900);
+    /* the same slide, slowed down so the press surely lands inside it */
+    await page.evaluate(() => { document.querySelector('#fxFuelToday').closest('.fx-card').animate([{ transform: 'translateY(60px)' }, { transform: 'none' }], { duration: 700, easing: 'linear' }); }); const q = await b.boundingBox();
+    await page.mouse.move(q.x + 20, q.y + 10); await page.mouse.down(); await page.waitForTimeout(600); await page.mouse.up(); await expect(page.locator('#fxSheet [data-food="key"]')).toBeVisible();
+  });
+
   test('no key: numbers can be typed, over the target says so, Today and Coach know', async ({ page }) => {
     await open(page, '#today'); await page.locator('#fxFuelToday [data-food="add"]').click(); await expect(page.locator('[data-food="key"]')).toBeVisible(); await page.fill('[name=what]', 'Biryani'); await page.locator('[data-food="self"]').click(); await expect(page.locator('[name=n]')).toHaveValue('Biryani');
     await page.locator('[data-form="foodsave"] .fx-go').click(); await expect(page.locator('#fdErr')).toBeVisible(); await page.locator('[name=kcal]').fill('9000'); await page.locator('[data-form="foodsave"] .fx-go').click(); await expect(page.locator('#fxSheet')).toBeHidden();

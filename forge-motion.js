@@ -260,13 +260,18 @@ function count(el) {
 }
 const grow = (sel, card, frames, gap, ms) => $$(sel, card).forEach((e, i) => e.animate(frames, { duration: ms || 700, delay: 120 + i * gap, easing: EASE, fill: 'backwards' }));
 function enter(card) {
-  card.animate([{ transform: 'perspective(900px) translateY(56px) rotateX(-9deg)', opacity: .0 }, { transform: 'none', opacity: 1 }], { duration: 760, easing: EASE });
+  card.animate([{ transform: 'perspective(900px) translateY(28px) rotateX(-5deg)', opacity: .0 }, { transform: 'none', opacity: 1 }], { duration: 480, easing: EASE });
   $$('.fx-meter b, .fx-sum dd, .fx-dl dd, .fx-vol b, .fx-cardhead span', card).forEach(count);
   grow('.fx-day b', card, [{ transform: 'rotateY(90deg) scale(.7)' }, { transform: 'none' }], 60); grow('.fx-lifts li, .fx-meals li, .fx-recs li', card, [{ transform: 'translateX(38px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 50);
   grow('.fx-meter > div div', card, [{ transform: 'scaleX(0)' }, {}], 80, 1000); grow('.fx-vol u, .fx-vol i', card, [{ width: 0 }, {}], 22, 900); grow('.fx-phases i', card, [{ transform: 'scaleY(0)' }, { transform: 'none' }], 60);
   grow('.fx-cal > div', card, [{ transform: 'translateY(-22px) scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], 45, 520); grow('.fx-body [data-group]:not([data-group="none"])', card, [{ opacity: 0, transform: 'translateY(-14px)' }, { opacity: 1, transform: 'none' }], 26, 520);
   $$('.fx-chart svg', card).forEach(s => { const l = $('.line', s), a = $('.area', s); if (l) l.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 1500, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'backwards' }); if (a) a.animate([{ opacity: 0 }, { opacity: .1 }], { duration: 900, delay: 900, fill: 'backwards' }); $$('.raw', s).forEach((r, i, all) => r.animate([{ opacity: 0 }, { opacity: .4 }], { duration: 300, delay: 1400 * i / all.length, fill: 'backwards' })); $$('.end, .val', s).forEach(r => r.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 350, delay: 1300, fill: 'backwards' })); });
 }
+/* a card still sliding in holds still under the finger, so a tap always ends on the button it started on */
+document.addEventListener('pointerdown', e => {
+  const c = e.target.closest && e.target.closest('.fx-card'), L = c ? c.getAnimations().filter(a => a.playState === 'running') : []; if (!L.length) return; L.forEach(a => a.pause());
+  const go = () => { removeEventListener('pointerup', go, true); removeEventListener('pointercancel', go, true); setTimeout(() => L.forEach(a => a.play()), 0); }; addEventListener('pointerup', go, true); addEventListener('pointercancel', go, true);
+}, true);
 const cards = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { cards.unobserve(e.target); enter(e.target); } }), { threshold: .06 });
 function scan() {
   $$('[data-demo]').forEach(h => { if (!$('canvas', h)) athlete(h); });

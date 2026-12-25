@@ -36,20 +36,20 @@ test('every lift shows Stretch, and the rep takes no longer than before', async 
 });
 
 test('phase buttons: a tap holds him, the step is shown, and a second tap carries on', async ({ page }) => {
-  await open(page); await lift(page, BENCH); const b = page.locator('.rep-parts [data-phase="1"]'), say = page.locator('.rep-parts p'); for (const h of await page.locator('.rep-parts button').evaluateAll(l => l.map(x => x.getBoundingClientRect().height))) expect(h).toBeGreaterThanOrEqual(48);
+  await open(page); await lift(page, BENCH); const b = page.locator('.rep-parts [data-part="1"]'), say = page.locator('.rep-parts p'); for (const h of await page.locator('.rep-parts button').evaluateAll(l => l.map(x => x.getBoundingClientRect().height))) expect(h).toBeGreaterThanOrEqual(48);
   await b.click(); await expect(b).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('.sh-stage .fm-beat')).toHaveText('Stretch'); await expect(say).toHaveText(await page.evaluate(n => window.forgeHow[n.toLowerCase()].steps[1], BENCH));
   await page.waitForTimeout(700); const k = () => page.evaluate(() => document.querySelector('.sh-stage').forgeNow().k); expect(await k()).toBe(1); await page.waitForTimeout(900); expect(await k()).toBe(1);
-  await page.locator('.rep-parts [data-phase="3"]').click(); await expect.poll(k).toBe(0); await expect(b).toHaveAttribute('aria-pressed', 'false');
-  await page.locator('.rep-parts [data-phase="3"]').click(); await expect(say).toHaveText('Tap a part to hold him there.'); await expect.poll(k).toBeGreaterThan(.2); expect(await page.evaluate(() => { const s = document.querySelector('#fxSheet'); return s.scrollWidth - s.clientWidth; })).toBeLessThanOrEqual(0);
+  await page.locator('.rep-parts [data-part="3"]').click(); await expect.poll(k).toBe(0); await expect(b).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('.rep-parts [data-part="3"]').click(); await expect(say).toHaveText('Tap a part to hold him there.'); await expect.poll(k).toBeGreaterThan(.2); expect(await page.evaluate(() => { const s = document.querySelector('#fxSheet'); return s.scrollWidth - s.clientWidth; })).toBeLessThanOrEqual(0);
 });
 
 test('phase buttons work with reduced motion too', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' }); await open(page); await lift(page, BENCH); await page.waitForTimeout(300); const a = await pic(page, '.sh-stage'); await page.locator('.rep-parts [data-phase="1"]').click(); await page.waitForTimeout(300); const b = await pic(page, '.sh-stage'); expect(b).not.toBe(a); await page.waitForTimeout(400); expect(await pic(page, '.sh-stage')).toBe(b);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await open(page); await lift(page, BENCH); await page.waitForTimeout(300); const a = await pic(page, '.sh-stage'); await page.locator('.rep-parts [data-part="1"]').click(); await page.waitForTimeout(300); const b = await pic(page, '.sh-stage'); expect(b).not.toBe(a); await page.waitForTimeout(400); expect(await pic(page, '.sh-stage')).toBe(b);
 });
 
 test('form check: one button holds both athletes at the same moment', async ({ page }) => {
   await open(page); await lift(page, BENCH); await page.getByRole('button', { name: 'Check my form' }).click(); for (const s of ['#fcGood', '#fcBad']) await expect(page.locator(s)).toHaveClass(/is-on/, { timeout: 15000 });
-  await page.locator('.rep-parts [data-phase="1"]').click(); await page.waitForTimeout(900); expect(await page.evaluate(() => ['#fcGood', '#fcBad'].map(s => document.querySelector(s).forgeNow().k))).toEqual([1, 1]);
+  await page.locator('.rep-parts [data-part="1"]').click(); await page.waitForTimeout(900); expect(await page.evaluate(() => ['#fcGood', '#fcBad'].map(s => document.querySelector(s).forgeNow().k))).toEqual([1, 1]);
 });
 
 test('his bar carries the plates for the weight you type', async ({ page }) => {

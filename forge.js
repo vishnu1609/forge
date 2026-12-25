@@ -679,9 +679,9 @@ function renderLevels() {
 
 /* four buttons that hold him in one part of the rep */
 const HINT = 'Tap a part to hold him there.', still4 = n => /farmer/i.test(n);
-const phaseBar = n => still4(n) || !FM() ? '' : `<div class="rep-parts"><div role="group" aria-label="Hold one part of the rep">${FM().BEAT.map((t, i) => `<button data-phase="${i}" aria-pressed="false" style="--p:${FM().TINT[i]}">${t}</button>`).join('')}</div><p aria-live="polite">${HINT}</p></div>`;
+const phaseBar = n => still4(n) || !FM() ? '' : `<div class="rep-parts"><div role="group" aria-label="Hold one part of the rep">${FM().BEAT.map((t, i) => `<button data-part="${i}" aria-pressed="false" style="--p:${FM().TINT[i]}">${t}</button>`).join('')}</div><p aria-live="polite">${HINT}</p></div>`;
 function holdPhase(b) {
-  const box = b.closest('.rep-parts'), on = b.getAttribute('aria-pressed') !== 'true', n = +b.dataset.phase, form = $('#fcGood'), host = form || $('.fx-stage', b.closest('[data-steps]')), lift = host.dataset.demo;
+  const box = b.closest('.rep-parts'), on = b.getAttribute('aria-pressed') !== 'true', n = +b.dataset.part, form = $('#fcGood'), host = form || $('.fx-stage', b.closest('[data-steps]')), lift = host.dataset.demo;
   $$('button', box).forEach(q => q.setAttribute('aria-pressed', on && q === b)); $('p', box).textContent = on ? HOW(lift).steps[n] : HINT;
   if (form) { link.hold = on ? n : null; link.clk = FM().holdAt(FM().beats(EX[key(lift)].tempo), n); formRedo(); } else { host.forgeHold = on ? n : null; if (host.forgeRedo) host.forgeRedo(); }
 }
@@ -1181,7 +1181,7 @@ async function click(e) {
   if (d.formCheck) return openForm(d.formCheck);
   if (d.sharelift) return window.forgeShare.lift(d.sharelift);
   if ('sharewk' in d) return window.forgeShare.week();
-  if (d.phase) return holdPhase(b);
+  if (d.part) return holdPhase(b);
   if (d.fc && link) { link.speed = +d.fc; link.go = 1; $$('[data-fc]').forEach(q => q.setAttribute('aria-pressed', q === b)); return formRedo(); }
   if (d.fcturn && link) { link.turn = +d.fcturn * Math.PI / 180 - link.base; $$('[data-fcturn]').forEach(q => q.setAttribute('aria-pressed', q === b)); return formRedo(); }
   if (d.lift) return vt('open', () => openLift(d.lift, d.in), () => $('.fx-n', b), () => $('#fxSheet h1'));
