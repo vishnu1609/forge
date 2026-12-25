@@ -58,3 +58,39 @@ test('his bar carries the plates for the weight you type', async ({ page }) => {
   await page.locator('#pxW').fill('60'); await expect.poll(async () => (await load()).w).toBe(60); await page.waitForTimeout(250); const a = await pic(page, '.px-stage'); await page.locator('#pxW').fill('100'); await expect.poll(async () => (await load()).w).toBe(100); await page.waitForTimeout(250); expect(await pic(page, '.px-stage')).not.toBe(a);
   const fit = await page.evaluate(() => { const f = document.querySelector('.px-fold').getBoundingClientRect(), b = document.querySelector('#pxFoot').getBoundingClientRect(); return { over: f.bottom - b.top, wide: document.documentElement.scrollWidth - innerWidth }; }); expect(fit.over).toBeLessThanOrEqual(1); expect(fit.wide).toBeLessThanOrEqual(0);
 });
+
+test('quality steps down when frames are slow, comes back when smooth, and does not flap', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await open(page); const r = await page.evaluate(() => { const M = window.forgeMotion, q = M.quality; let t = 0; const run = (ms, n) => { for (let i = 0; i < n; i++) { t += ms; M.judge(ms, t); } return q.n; }; q.n = 0; q.slow = q.good = 0; q.bad = [0, 0, 0, 0];
+    const o = { fast: run(16.7, 600), blip: run(60, 2), slow: 0, soon: 0, later: 0, floor: 0, pause: 0 }; run(16.7, 60); o.slow = run(34, 20); o.soon = run(16.7, 500); o.later = run(16.7, 4200); o.floor = run(40, 400); o.pause = run(4000, 3); return o; });
+  expect(r).toEqual({ fast: 0, blip: 0, slow: 1, soon: 1, later: 0, floor: 3, pause: 3 });
+});
+
+test('he gets sweatier as sets are logged, and muscles shorten as he lifts', async ({ page }) => {
+  await open(page); const f = await page.evaluate(() => { const F = window.forgeAthlete.flex; return { curl: [F('DB Hammer Curl', 1).biceps, F('DB Hammer Curl', 0).biceps], squat: [F('Barbell Back Squat (high bar)', 1).quads, F('Barbell Back Squat (high bar)', 0).quads], bench: [F('Barbell Flat Bench Press', 1).chest, F('Barbell Flat Bench Press', 0).chest], legcurl: [F('Seated Leg Curl', 1).hams, F('Seated Leg Curl', 0).hams] }; });
+  for (const k in f) expect(f[k][1], k).toBeGreaterThan(f[k][0] + .15);
+  await page.locator('[data-start]:visible').first().click(); await expect(page.locator('#pxW')).toBeVisible(); const sweat = () => page.evaluate(() => document.querySelector('.px-stage').forgeSweat); expect(await sweat()).toBe(0); await page.locator('#pxW').fill('20'); await page.locator('[data-px="log"]').click(); await expect.poll(sweat).toBeGreaterThan(0);
+});
+
+/* ───────── phase 9: he moves like a person ───────── */
+test('no pops, foot sliding or feet in the floor: set-up, reps, rest, a new best and back again, on every lift', async ({ page }) => {
+  test.setTimeout(90000); await open(page); const bad = await page.evaluate(() => { const Y = window.forgeStory, K = window.forgeAthlete.kit, out = [], dt = 1 / 60;
+    for (const e of new Map(Object.values(window.forgeEx).map(e => [e.name, e])).values()) { if (/farmer/i.test(e.name)) continue; const S = Y.create(e.name), B = window.forgeMotion.beats(e.tempo), seen = new Set(); let was = null, fast = 0, slide = 0, low = 9, nan = 0;
+      for (let t = 0; t < 34; t += dt) { if (Math.abs(t - 14) < .01) S.react = 'best'; const r = Y.step(S, dt, { B, reps: 2, load: { w: 40 }, rest: t > 14 && t < 32 ? { left: 60 } : null, hold: null }); seen.add(r.mode); const sk = Y.settle(S, r.mode === 'reps' ? K.skeleton(S.s.mv, r.ph.k, window.forgeAthlete.sides(e.name) ? S.rep & 1 : 0) : r.sk); if (sk.J.some(j => j.some(v => !isFinite(v)))) nan++;
+        if (was) { sk.J.forEach((j, i) => { fast = Math.max(fast, Math.hypot(...j.map((v, q) => v - was.J[i][q])) / dt); }); if (r.mode !== 'reps') [9, 16].forEach(i => { const a = sk.J[i], c = was.J[i]; if (a[1] < .04 && c[1] < .04) slide = Math.max(slide, Math.hypot(a[0] - c[0], a[2] - c[2]) / dt); low = Math.min(low, a[1]); }); } was = sk; }
+      if (nan || fast > 10 || slide > 1 ||   /* 1 = one frame of touch-down, 1.6% of his height */ low < .02 || !['setup', 'reps', 'finish', 'cheer', 'rest'].every(m => seen.has(m))) out.push([e.name, { nan, fast, slide, low, seen: [...seen] }]); } return out; }); expect(bad).toEqual([]);
+});
+
+test('only the last reps slow down, and a heavy weight leaves the bottom slower', async ({ page }) => {
+  await open(page); const r = await page.evaluate(() => { const Y = window.forgeStory; return { t: [0, 3, 5, 6, 7].map(i => Y.tired(i, 8, 1)), beats: Y.repBeats([3, 1, 1, 1], 1), light: Y.drive(.3, 0), heavy: Y.drive(.3, 1), end: Y.drive(1, 1), h: [Y.heavy('Barbell Back Squat (high bar)', { w: 20 }), Y.heavy('Barbell Back Squat (high bar)', { w: 140 })] }; });
+  expect(r.t.slice(0, 2)).toEqual([0, 0]); expect(r.t[2]).toBeGreaterThan(0); expect(r.t[4]).toBeGreaterThan(r.t[3]); expect(r.beats[2]).toBeGreaterThan(1.5); expect(r.heavy).toBeLessThan(r.light * .7); expect(r.end).toBeCloseTo(1, 5); expect(r.h[1]).toBeGreaterThan(r.h[0]);
+});
+
+test('logging a set: the screen changes at once, he re-racks and rests, and skipping the rest brings him straight back', async ({ page }) => {
+  await open(page); await page.locator('[data-start]:visible').first().click(); const mode = () => page.evaluate(() => { const s = document.querySelector('.px-stage').forgeStory; return s && s() && s().mode; }); await expect(page.locator('.px-stage')).toHaveClass(/is-on/, { timeout: 15000 }); await expect.poll(mode, { timeout: 15000 }).toBe('reps');
+  await page.locator('#pxW').fill('20'); const ms = await page.evaluate(() => { const t = performance.now(); document.querySelector('[data-px="log"]').click(); return document.querySelector('.on-rest, .at-rest') ? performance.now() - t : -1; }); expect(ms).toBeGreaterThan(0); expect(ms).toBeLessThan(1000);
+  await expect.poll(mode).toMatch(/finish|cheer|rest/); await expect.poll(mode, { timeout: 12000 }).toBe('rest'); await page.locator('[data-px="skip"]').click(); await expect.poll(mode).toMatch(/setup|reps/); await expect.poll(mode, { timeout: 12000 }).toBe('reps');
+});
+
+test('reduced motion: he stands still, no walking about', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await open(page); await page.locator('[data-start]:visible').first().click(); await expect(page.locator('.px-stage')).toHaveClass(/is-on/, { timeout: 15000 }); expect(await page.evaluate(() => document.querySelector('.px-stage').forgeStory())).toBeNull(); let a; await expect.poll(async () => { const was = a; a = await pic(page, '.px-stage'); return a === was; }, { intervals: [1200] }).toBe(true); await page.waitForTimeout(1500); expect(await pic(page, '.px-stage')).toBe(a);
+});

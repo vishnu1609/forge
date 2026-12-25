@@ -647,7 +647,7 @@ function howList(e) {
 function openLift(name, id) {
   const e = EX[key(name)]; if (!e) return; const p = plan(e, !eases(id)), hist = history(e.name).slice(0, 4), b = best(history(e.name)), P = PROGRAM[id], i = P && P.ex.length ? sess(id).L.findIndex(x => key(x.e.name) === key(name)) : -1, vid = API().EXERCISE_VIDEOS[e.name];
   const el = openSheet(`<div data-steps>
-    <div class="fx-stage sh-stage" data-demo="${esc(e.name)}"></div><p class="sh-hint">Drag to turn</p>${HOW(e.name) ? phaseBar(e.name) : ''}
+    <div class="fx-stage sh-stage" data-story="lift" data-demo="${esc(e.name)}"></div><p class="sh-hint">Drag to turn</p>${HOW(e.name) ? phaseBar(e.name) : ''}
     <h1>${esc(e.name)}</h1><p class="sh-sub">${esc(e.equip.replace(/ · STRENGTH/, ''))}</p>${HOW(e.name) ? `<button class="fx-quiet wide fc-open" data-form-check="${esc(e.name)}">Check my form</button>` : ''}
     <dl class="fx-big"><div><dd>${p.sets} × ${esc(p.range)}</dd><dt>sets × reps</dt></div><div><dd>${p.w ? kg(p.w) + ' kg' : '–'}</dd><dt>${p.w ? 'lift today' : 'no weight yet'}</dt></div><div><dd>${clock(e.rest)}</dd><dt>rest</dt></div></dl>
     <p class="fx-note">${esc(p.why)}</p>
@@ -656,7 +656,7 @@ function openLift(name, id) {
     <details class="fx-more"><summary>Coaching notes</summary><p>${e.cue}</p></details>
     ${hist.length ? `<h2>Last times</h2><ul class="fx-recs">${hist.map(h => `<li><span>${shortDate(h.date)}</span><b>${[...new Set(h.sets.map(s => s.w))].map(w => (w ? kg(w) + ' × ' : '') + h.sets.filter(s => s.w === w).map(s => s.r).join(', ')).join(' / ')}</b></li>`).join('')}</ul>${b.e ? `<p class="fx-note">Best ever: ${kg(b.w)} kg × ${b.r[b.w]}</p>` : ''}` : ''}
     <div class="sh-foot">${i >= 0 ? `<button class="fx-go" data-startat="${id}" data-name="${esc(e.name)}">Start here</button>` : ''}${vid ? `<button class="fx-quiet" data-video="${esc(e.name)}">Watch a video</button>` : ''}</div><button class="fx-text" data-pain="${esc(e.name)}">Something hurts on this lift</button>`, { title: '', kind: e.kind, lift: name });
-  const st = $('.sh-stage', el); if (st) st.forgeLoad = loadFor(e, p.w);
+  const st = $('.sh-stage', el); if (st) { st.forgeLoad = loadFor(e, p.w); st.forgeReps = p.r || 8; }
   const lit = {}; e.groups.forEach((g, j) => { lit[g] = j ? .35 : 1; }); paint($('.fx-bodies', el), lit);
 }
 
@@ -682,6 +682,8 @@ function holdPhase(b) {
   $$('button', box).forEach(q => q.setAttribute('aria-pressed', on && q === b)); $('p', box).textContent = on ? HOW(lift).steps[n] : HINT;
   if (form) { link.hold = on ? n : null; link.clk = FM().holdAt(FM().beats(EX[key(lift)].tempo), n); formRedo(); } else { host.forgeHold = on ? n : null; if (host.forgeRedo) host.forgeRedo(); }
 }
+/* he starts dry and is soaked by about the eighteenth logged set */
+const sweatNow = () => Math.min(1, A.ex.reduce((n, x) => n + x.sets.filter(s => s.done).length, 0) / 18);
 /* the weight on his bar is the weight you typed */
 const loadFor = (e, w) => !w ? null : e.bar ? { w, bar: e.barKg, out: plates(w, e.barKg).out } : { w };
 
@@ -908,7 +910,7 @@ const VO = () => window.forgeVoice, say = (t, add) => VO() && VO().say(t, add);
 const spoken = n => n.replace(/\s*\(.*?\)/g, '').replace(/\bDB\b/g, 'dumbbell').replace(/\bEZ\b/g, 'E Z').replace(/\bRDL\b/g, 'Romanian deadlift');
 const setLine = (e, s) => `${s.w ? kg(s.w) + (e.db ? ' kilos each hand, ' : ' kilos, ') : ''}${s.r} ${e.meters ? 'metres' : s.r === 1 ? 'rep' : 'reps'}`;
 const TOPFIRST = n => /press|squat|fly|\bdips?\b|overhead|romanian|rdl|lunge|dead bug|leg raise|hyperext/i.test(n) && !/shoulder press|pallof|reverse (fly|pec)/i.test(n);
-let pace = null, saidFor = 0;
+let pace = null, saidFor = 0, react = null;
 function paceStop(quiet) { if (!pace) return; clearInterval(pace.id); const st = $('.px-stage'); if (st) st.forgePace = null; pace = null; P().classList.remove('pacing'); if (!quiet) { if (VO()) VO().stop(); paceShow(''); } }
 function paceShow(t) { P().classList.toggle('pacing', !!pace); const p = $('.px-breath'), b = $('[data-px="pace"]'); if (p && p.textContent !== t) p.textContent = t; if (b) { b.textContent = pace ? 'Stop' : 'Pace me'; b.setAttribute('aria-pressed', !!pace); } }
 function paceStart() {
@@ -992,7 +994,7 @@ function drawPlayer() {
   <div class="px-segs" aria-hidden="true">${A.ex.map((q, i) => `<i class="${i === A.idx ? 'now' : ''}"><u style="width:${q.sets.filter(z => z.done).length / q.sets.length * 100}%"></u></i>`).join('')}</div>
   <div class="px-main" data-steps>
     <div class="px-fold">
-      <div class="fx-stage px-stage" data-demo="${esc(e.name)}"><div class="px-time"><b id="pxRest" role="timer"></b><span>rest</span></div><p class="px-breath" aria-hidden="true"></p></div>
+      <div class="fx-stage px-stage" data-story="set" data-demo="${esc(e.name)}"><div class="px-time"><b id="pxRest" role="timer"></b><span>rest</span></div><p class="px-breath" aria-hidden="true"></p></div>
       <div class="px-bar" aria-hidden="true"><i></i></div>
       <div class="px-undo" ${undo ? '' : 'hidden'}>${undo}</div>
       <div class="px-rest"></div>
@@ -1016,7 +1018,7 @@ function drawPlayer() {
     </section>
   </div>
   <footer class="px-foot" id="pxFoot"></footer>`;
-  $('.px-stage').forgeLoad = loadFor(e, s.w); const lit = {}; e.groups.forEach((g, i) => { lit[g] = i ? .35 : 1; }); paint($('#pxBody'), lit); drawWarm(); drawRest();
+  $('.px-stage').forgeLoad = loadFor(e, s.w); $('.px-stage').forgeSweat = sweatNow(); $('.px-stage').forgeReps = s.r; $('.px-stage').forgeReact = react; react = null; const lit = {}; e.groups.forEach((g, i) => { lit[g] = i ? .35 : 1; }); paint($('#pxBody'), lit); drawWarm(); drawRest();
   foot(); if (FM()) FM().player();
 }
 /* update the plate text and the button in place, so a tap that closes the keyboard still lands */
@@ -1080,6 +1082,7 @@ function logSet() {
   x.sets.slice(si + 1).forEach(q => { if (!q.done) q.w = s.w; });
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch { /* no audio */ }
   try { navigator.vibrate && navigator.vibrate(s.pr ? [40, 40, 120] : 20); } catch { /* unsupported */ }
+  react = s.pr ? 'best' : x.sets.every(q => q.done) ? 'lift' : null;
   if (setsDone() < setsAll()) { A.rest = { end: Date.now() + e.rest * 1000, total: e.rest }; beeped = false; } else A.rest = null;
   if (x.sets.every(q => q.done)) { const n = A.ex.findIndex((q, i) => i > A.idx && q.sets.some(z => !z.done)), m = n >= 0 ? n : A.ex.findIndex(q => q.sets.some(z => !z.done)); if (m >= 0) A.idx = m; }
   const same = curEx() === e, rs = A.rest ? A.rest.total : 0; save(); drawPlayer(); say(`${s.pr ? 'New best! ' : ''}${rs ? `Rest ${rs % 60 ? rs + ' seconds' : rs === 60 ? '1 minute' : rs / 60 + ' minutes'}.${same ? '' : ' Then ' + spoken(curEx().name) + '.'}` : 'That was the last set. Well done.'}`); P().scrollTop = 0; P().focus({ preventScroll: true }); send(); if (FM()) FM().set(s.pr && { w: s.w, r: s.r, name: e.name, each: e.db, up: s.w > b.w ? s.w - b.w : 0, e: e1rm(s.w, s.r) - b.e, lvl: levelUp(e.name, top, e1rm(s.w, s.r)) || was });
@@ -1233,7 +1236,7 @@ const forAct = {
   allowed: n => { const S = forAct.sessions().filter(s => s.ex.some(x => key(x.own.name) === key(n))); return altsFor(n, S.flatMap(s => s.ex.flatMap(x => [x.own.name, x.now.name])), 40); },
   refresh() { called = null; if (A) return; pick = null; render(); }
 };
-window.forgeUI = { openLift, plan: program, show, weekOf, PHASES, expect, altsFor, best, mood, muscles: (from, to) => { const got = {}; logs().forEach(l => { const e = EX[key(l.exercise)]; if (e && l.date >= from && l.date <= to) e.groups.forEach((g, i) => { got[g] = (got[g] || 0) + (repList(l).length || +l.sets || 0) * (i ? .35 : 1); }); }); return got; }, gname: g => GNAME[g], history, e1rm, eatenToday, bodyLog, phaseOn, metres: n => !!(EX[key(n)] || {}).meters, act: forAct, liftPlan: e => plan(e, true), eatenNow: () => { const f = fuelDay(); return eatenToday(window.forgeTune.target(program().phase), { ...f, meals: f.meals || [] }); }, coachData, coachProgram,  $, $$, esc, ICON, toast, openSheet, closeSheet, hideSheet, lineChart, hero, today, iso, parse, daysAgo, shortDate, ago, kg, field, card, show, dirty: v => { if (S) S.dirty = v; }, view: () => view };
+window.forgeUI = { openLift, topFirst: TOPFIRST, plan: program, show, weekOf, PHASES, expect, altsFor, best, mood, muscles: (from, to) => { const got = {}; logs().forEach(l => { const e = EX[key(l.exercise)]; if (e && l.date >= from && l.date <= to) e.groups.forEach((g, i) => { got[g] = (got[g] || 0) + (repList(l).length || +l.sets || 0) * (i ? .35 : 1); }); }); return got; }, gname: g => GNAME[g], history, e1rm, eatenToday, bodyLog, phaseOn, metres: n => !!(EX[key(n)] || {}).meters, act: forAct, liftPlan: e => plan(e, true), eatenNow: () => { const f = fuelDay(); return eatenToday(window.forgeTune.target(program().phase), { ...f, meals: f.meals || [] }); }, coachData, coachProgram,  $, $$, esc, ICON, toast, openSheet, closeSheet, hideSheet, lineChart, hero, today, iso, parse, daysAgo, shortDate, ago, kg, field, card, show, dirty: v => { if (S) S.dirty = v; }, view: () => view };
 
 document.addEventListener('DOMContentLoaded', () => {
   if (!API()) return;

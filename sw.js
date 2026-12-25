@@ -8,6 +8,7 @@ const ASSETS = [
   './forge-data.js', './forge-log.js',
   './forge-lifts.js',
   './forge-athlete.js',
+  './forge-story.js',
   './athlete.bin',
   './athlete-skin.webp',
   './athlete-norm.webp',

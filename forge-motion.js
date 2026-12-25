@@ -16,8 +16,20 @@ const seen = new IntersectionObserver(es => { es.forEach(e => { parts.forEach(p 
 function add(p) { p.on = true; parts.add(p); seen.observe(p.el); wake(); return p; }
 function drop(p) { parts.delete(p); seen.unobserve(p.el); if (p.end) p.end(); }
 function wake() { if (!raf && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+/* Automatic quality. It watches how long frames really take. Too slow for half a second: one step down. Smooth for six seconds: one step
+   up, but a step that already failed is not tried again for a minute. Reflections fade instead of switching off, so nothing jumps. */
+const STEPS = [{ px: 1, taps: 12, mir: 1 }, { px: .85, taps: 10, mir: 1 }, { px: .72, taps: 8, mir: 0 }, { px: .6, taps: 5, mir: 0 }];
+const Q3 = { n: 0, mir: 1, slow: 0, good: 0, bad: [0, 0, 0, 0], ms: 16 };
+function judge(ms, now) {
+  if (ms > 250) return Q3.n; Q3.ms += (ms - Q3.ms) * .1;
+  if (ms > 21) { Q3.slow += ms; Q3.good = 0; } else { Q3.slow = Math.max(0, Q3.slow - ms * .5); Q3.good += ms; }
+  if (Q3.slow > 500 && Q3.n < 3) { Q3.bad[Q3.n] = now; Q3.n++; Q3.slow = Q3.good = 0; }
+  else if (Q3.good > 6000 && Q3.n > 0 && (!Q3.bad[Q3.n - 1] || now - Q3.bad[Q3.n - 1] > 60000)) { Q3.n--; Q3.slow = Q3.good = 0; }
+  return Q3.n;
+}
+let drew = false;
 function frame(now) {
-  raf = 0; const dt = Math.min(.05, (now - last) / 1000); last = now; let busy = false;
+  raf = 0; if (drew && !calm()) judge(now - last, now); drew = false; const dt = Math.min(.05, (now - last) / 1000); last = now; let busy = false;
   parts.forEach(p => {
     if (!p.el.isConnected) return drop(p);
     if (!p.on) return;
@@ -27,7 +39,8 @@ function frame(now) {
   if (busy && !document.hidden) raf = requestAnimationFrame(frame);
 }
 document.addEventListener('visibilitychange', wake); calmQ.addEventListener('change', wake);
-function fit(c, cap) { const d = Math.min(devicePixelRatio || 1, cap || 2), w = Math.round(c.clientWidth * d), h = Math.round(c.clientHeight * d); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return d; }
+const clamp01 = v => Math.max(0, Math.min(1, v));
+function fit(c, cap, k) { const d = Math.min((devicePixelRatio || 1) * (k || 1), cap || 2), w = Math.round(c.clientWidth * d), h = Math.round(c.clientHeight * d); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return d; }
 
 /* ───────── the panther ───────── */
 const FACE = new Image(); FACE.src = 'icons/panther-face.png';
@@ -122,15 +135,20 @@ function phaseAt(b, t) {
   x -= b[2]; return { k: 0, n: 3, left: b[3] - x };
 }
 const A3 = () => window.forgeAthlete;
+/* the light in the room: cool on upper days, pink on lower days, warm for boxing */
+const MOOD = { box: [1, .56, .22], rest: [.62, .70, .82], home: [.55, .62, .74] };
 const mixTo = (a, b, dt) => a + (b - a) * Math.min(1, dt * 6);
 /* four seconds in, six seconds out */
 const inhale = () => Date.now() % 10000 < 4000, breath = () => { const s = Date.now() % 10000 / 1000; return s < 4 ? -Math.cos(s / 4 * Math.PI) : Math.cos((s - 4) / 6 * Math.PI); };
+/* the man carries over from one screen of the workout to the next, so he never jumps */
+const carry = {};
 function athlete(host) {
   const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); host.prepend(c);
   const el = (cls, on) => { if (!on) return null; const p = document.createElement('p'); p.className = cls; p.setAttribute('aria-hidden', 'true'); host.append(p); return p; };
   const quiet = host.dataset.quiet != null, tag = el('fm-beat', !quiet), cap = el('fm-cap', host.dataset.cap != null), names = host.dataset.demo.split('|'), x = c.getContext('2d');
   const root = host.closest('[data-steps]');
-  let cur = -1, ex, B, walk, began = 0, sum = 4, shown = 0, label = '', yaw = 0, vel = 0, grab = null, swap = null, K = [1, 1, 1], K2 = K, fat = null, turn = null, now = null, tint = null, kk = null, held = null, sides = 0;
+  let cur = -1, ex, B, walk, began = 0, sum = 4, shown = 0, label = '', yaw = 0, vel = 0, grab = null, swap = null, K = [1, 1, 1], K2 = K, fat = null, turn = null, now = null, tint = null, kk = null, held = null, sides = 0, S = null, eq = 0;
+  const tale = host.dataset.story, STY = () => window.forgeStory;
   const load = (i, t) => {
     cur = i; const n = swap || names[i]; ex = (window.forgeEx || {})[n.toLowerCase()] || { name: n, equip: '', groups: [], tempo: '' }; walk = A3().alternates(n); sides = A3().sides(n); held = null; kk = null;
     B = walk ? [.62, 0, .62, 0] : n === 'idle' ? [2.6, 0, 2.6, 0] : beats(ex.tempo); sum = B[0] + B[1] + B[2] + B[3]; began = t; shown = 0;
@@ -138,26 +156,38 @@ function athlete(host) {
   };
   const part = add({ el: host, draw(t, dt) {
     if (!A3() || A3().failed()) return true;
-    fit(c, 2); const W = c.width, H = c.height; if (!W) return false;
+    const told = tale != null && STY() && !calm() && !host.forgeLink && names.length === 1 && !/farmer|^idle$/i.test(names[0]);
+    const step = STEPS[calm() ? 0 : Q3.n]; drew = true; Q3.mir = calm() ? 1 : clamp01(Q3.mir + (step.mir > Q3.mir ? dt : -dt) * 1.5); fit(c, 2 * step.px, step.px); const W = c.width, H = c.height; if (!W) return false;
     /* between sets he stands and breathes, then the next lift slides in */
-    const R = host.forgeRest, want = R && R.left > 8 ? 'idle' : null; if (want !== swap && cur >= 0) { const back = swap; swap = want; load(cur, t); if (back && R && !calm()) c.animate([{ transform: 'translateX(70%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: EASE }); } else swap = want;
+    const R = host.forgeRest, want = R && R.left > 8 && !told ? 'idle' : null; if (want !== swap && cur >= 0) { const back = swap; swap = want; load(cur, t); if (back && R && !calm()) c.animate([{ transform: 'translateX(70%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: EASE }); } else swap = want;
     const Q = host.forgeLink; if (Q) { if (Q.t !== t) { Q.clk += (Q.t == null ? 0 : Math.min(.1, t - Q.t)) * Q.speed; if (Q.turn != null) { Q.yaw = calm() ? Q.turn : mixTo(Q.yaw, Q.turn, dt); if (Math.abs(Q.turn - Q.yaw) < .004) { Q.yaw = Q.turn; Q.turn = null; } } Q.t = t; } if (grab) Q.yaw = yaw; else { yaw = Q.yaw; vel = 0; } }
     if (cur < 0) load(0, t); if (names.length > 1 && t - began > Math.max(sum * 2, 5) && !calm() && !grab) load((cur + 1) % names.length, t);
     let ph = calm() && !(Q && Q.speed !== 1 && Q.go) ? { k: swap || names[cur] === 'idle' ? 0 : Q ? Q.still : .55, n: -1, left: 0 } : phaseAt(B, host.forgePace ? host.forgePace() : Q ? Q.clk : t - began);
     const hold = Q ? Q.hold : host.forgeHold, clk = host.forgePace ? host.forgePace() : Q ? Q.clk : t - began, still = names[cur] === 'idle' || walk || !!swap;
+    let r = null, pose = null, gx = null, from = null;
+    if (told) {
+      if (!S) { const c = carry[tale], ok = c && c.S && c.until > performance.now(); S = STY().create(names[0], ok ? c.S : null); if (ok) { shown = 1; yaw = c.yaw; if (c.S.name !== names[0]) from = { c: c.canvas, a: 1 }; } S.react = host.forgeReact || S.react; if (from) S.old = from; S.cam = S.cam || {}; }
+      r = STY().step(S, dt, { rest: R, hold, pace: host.forgePace || null, B, reps: host.forgeReps, load: host.forgeLoad }); ph = r.ph;
+    }
     /* lifts done one side at a time change sides where both sides look the same */
-    let side = !sides || calm() && hold == null ? 0 : Math.floor((sides === 1 ? clk + B[2] + B[3] : clk) / sum) & 1;
-    if (hold != null && !still) {
-      if (!held || held.n !== hold) { held = { n: hold, side: held ? held.side : side }; if (!Q) began = t - holdAt(B, hold) - (held.side !== (sides === 1 && hold > 1 ? 1 : 0) ? sum : 0); }
-      side = held.side; kk = kk == null || calm() ? HOLD[hold] : kk + (HOLD[hold] - kk) * Math.min(1, dt * 9); if (Math.abs(kk - HOLD[hold]) < .002) kk = HOLD[hold]; ph = { k: kk, n: hold, left: 0 };
+    let side = r ? sides ? S.rep & 1 : 0 : !sides || calm() && hold == null ? 0 : Math.floor((sides === 1 ? clk + B[2] + B[3] : clk) / sum) & 1;
+    if (hold != null && !still && (!r || r.mode === 'reps')) {
+      if (!held || held.n !== hold) { held = { n: hold, side: held ? held.side : side }; if (r) S.clk = Math.max(0, holdAt(B, hold) - (S.s.top ? 0 : B[0] + B[1])); else if (!Q) began = t - holdAt(B, hold) - (held.side !== (sides === 1 && hold > 1 ? 1 : 0) ? sum : 0); }
+      side = r ? side : held.side; kk = kk == null || calm() ? HOLD[hold] : kk + (HOLD[hold] - kk) * Math.min(1, dt * 9); if (Math.abs(kk - HOLD[hold]) < .002) kk = HOLD[hold]; ph = { k: kk, n: hold, left: 0 };
     } else { held = null; if (!still && ph.n >= 0) { kk = kk == null ? ph.k : kk + (ph.k - kk) * Math.min(1, dt * 22); if (Math.abs(kk - ph.k) < .03) kk = ph.k; ph = { ...ph, k: kk }; } else kk = null; }
+    if (r) {
+      if (r.mode === 'reps') { const h = r.h, x = ph.n === 2 ? 1 - ph.left / Math.max(B[2], .1) : 0; pose = A3().kit.skeleton(S.s.mv, ph.k, side, h * .007 * Math.sin(Math.max(0, Math.min(1, x)) * Math.PI)); } else pose = r.sk;
+      pose = STY().settle(S, pose); gx = r.mode === 'reps' || r.held === 1 && !(r.gx && r.gx.hold) ? null : r.gx; eq += ((r.mode === 'reps' ? 1 : 0) - eq) * Math.min(1, dt * 6);
+      carry[tale] = { S, yaw, canvas: c, until: performance.now() + 1500 };
+    }
     { const c = rgb(TINT[ph.n < 0 ? 2 : ph.n]); tint = !tint || calm() ? c : tint.map((v, i) => v + (c[i] - v) * Math.min(1, dt * 16)); }
     if (host.forgeBad && !calm() && hold == null) { const f = A3().flaw(names[cur]); if (f && f.quick) { const p = phaseAt([.3, 0, .28, .12], Q ? Q.clk : t); ph = { ...ph, k: p.k }; } if (f) ph = { ...ph, k: f.part[0] + (f.part[1] - f.part[0]) * ph.k }; } if (!grab) { yaw += vel; vel *= .94; }
-    const work = calm() ? 1 : [.62, .8, 1, .95][ph.n] || .8; x.clearRect(0, 0, W, H); x.globalAlpha = calm() ? 1 : Math.min(1, shown);
+    const work = calm() ? 1 : ([.62, .8, 1, .95][ph.n] || .8) * (r ? .25 + .75 * eq : 1); x.clearRect(0, 0, W, H); x.globalAlpha = calm() ? 1 : Math.min(1, shown);
     const m = host.forgeMap, goal = host.forgeFat; if (goal != null) fat = fat == null || calm() ? goal : fat + (goal - fat) * Math.min(1, dt * 7);
     if (turn != null && !grab) { const go = turn - yaw; yaw += go * Math.min(1, dt * 5); vel = 0; if (Math.abs(go) < .01) turn = null; }
-    now = { k: ph.k, bad: !!host.forgeBad, cmp: !!Q, breath: swap && !calm() ? breath() : null, spin: yaw + (calm() || m || Q ? 0 : Math.sin(t * .4) * .30), K, K2, work, n: ph.n, side, tint: still || host.forgeLit || m ? null : tint, path: !still && !m && (!quiet || !!Q), load: swap ? null : host.forgeLoad, lit: host.forgeLit, map: !!m, sel: m && m.sel, fat, pad: +host.dataset.pad || 1.1, dy: +host.dataset.dy || 0 };
+    now = { k: ph.k, bad: !!host.forgeBad, cmp: !!Q, breath: calm() ? 0 : r ? r.air != null ? r.air * (1 + r.tire * .5) : breath() * 1.3 : swap ? breath() : null, dt, ...(r ? { sk: pose, gx, cam: S.cam, held: r.mode === 'reps' ? 1 : r.held, bottle: r.bottle, drink: r.bottle && r.bottle.up[1] !== 1, shake: r.tire, push: r.last, lift: eq, bend: r.h * (r.mode === 'reps' ? 1 + (ph.n === 2 ? .7 * Math.sin(Math.min(1, ph.left / B[2]) * Math.PI) : 0) : r.held ? .8 : 0), wide: r.mode === 'reps' || r.mode === 'setup' && S.t > S.s.T * .45 || r.mode === 'finish' && S.t < S.s.T * .4 ? null : r.mode === 'setup' || r.mode === 'finish' ? S.s.wide : S.s.stroll } : null), spin: yaw + (calm() || m || Q ? 0 : Math.sin(t * .4) * .30), K, K2, work, n: ph.n, side, tint: still || host.forgeLit || m ? null : tint, path: !still && !m && (!quiet || !!Q) && (!r || r.mode === 'reps' && S.su >= 1), load: swap ? null : host.forgeLoad, lit: host.forgeLit, map: !!m, room: !m && (!quiet || !!Q), sweat: host.forgeSweat || 0, taps: step.taps, mirror: Q3.mir, mood: MOOD[(host.closest('[data-kind]') || {}).dataset?.kind], sel: m && m.sel, fat, pad: +host.dataset.pad || 1.1, dy: +host.dataset.dy || 0 };
     const ok = A3().draw(x, W, H, ex, now);
+    if (S && S.old) { S.old.a -= dt / .45; if (S.old.a > 0) { x.globalAlpha = ease(S.old.a); x.drawImage(S.old.c, 0, 0, W, H); } else S.old = null; }
     x.globalAlpha = 1; if (!ok) return false; shown += dt * 3.5; host.classList.add('is-on');
     const lab = ph.n < 0 || walk || swap || quiet && !root ? '' : ph.n + '|' + Math.ceil(ph.left - .02) + (hold != null ? 'h' : '');
     if (lab !== label) { label = lab; if (tag) tag.innerHTML = lab ? `<b style="--p:${TINT[ph.n]}">${BEAT[ph.n]}</b>${hold == null && B[ph.n] >= 1 ? Math.ceil(ph.left - .02) : ''}` : ''; if (root) $$('[data-step]', root).forEach(l => l.classList.toggle('now', !!lab && +l.dataset.step === ph.n)); }
@@ -168,7 +198,7 @@ function athlete(host) {
   host.addEventListener('pointerup', e => { const g = grab; grab = null; if (!g || !host.forgeMap || !now || e.timeStamp - g.t > 500 || Math.hypot(e.clientX - g.x0, e.clientY - g.y0) > 9) return; const r = c.getBoundingClientRect(), hit = A3().draw(x, c.width, c.height, ex, { ...now, pick: [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height] }); if (hit) host.forgeMap.tap(hit); });
   ['pointercancel', 'pointerleave'].forEach(n => host.addEventListener(n, () => { grab = null; }));
   /* redraw a still frame, or turn him to show his front or back */
-  host.forgeNow = () => now;
+  host.forgeNow = () => now; host.forgeStory = () => S;
   host.forgeRedo = side => { if (side != null) { if (calm()) yaw = side; else turn = side; } part.still = false; wake(); };
 }
 
@@ -269,7 +299,7 @@ function best(o, p) {
 /* ───────── workout moments ───────── */
 let hero = null, done = null;
 const kOf = el => css(el, '--k') || '#1dacd6';
-window.forgeMotion = { BEAT, TINT, holdAt,
+window.forgeMotion = { quality: Q3, judge, BEAT, TINT, holdAt,
   inhale, beats, phaseAt,
   scan, claws, burst, knows: n => !!A3() && A3().knows(n), pulse,
   start(go) { if (calm()) return go(); if (hero) hero.roar(); claws(kOf($('#hero')), go); },
