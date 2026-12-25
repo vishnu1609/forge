@@ -997,7 +997,7 @@ function drawPlayer() {
   <div class="px-segs" aria-hidden="true">${A.ex.map((q, i) => `<i class="${i === A.idx ? 'now' : ''}"><u style="width:${q.sets.filter(z => z.done).length / q.sets.length * 100}%"></u></i>`).join('')}</div>
   <div class="px-main" data-steps>
     <div class="px-fold">
-      <div class="fx-stage px-stage" data-story="set" data-demo="${esc(e.name)}"><div class="px-time"><b id="pxRest" role="timer"></b><span>rest</span></div><p class="px-breath" aria-hidden="true"></p></div>
+      <div class="fx-stage px-stage" data-story="set" data-demo="${esc(e.name)}"><div class="px-time"><b id="pxRest" role="timer"></b><span>rest</span></div><p class="px-breath" aria-hidden="true"></p>${!all && window.forgeCam && window.forgeCam.can(e.name) ? '<button class="px-count" data-px="count">Count my reps</button>' : ''}</div>
       <div class="px-bar" aria-hidden="true"><i></i></div>
       <div class="px-undo" ${undo ? '' : 'hidden'}>${undo}</div>
       <div class="px-rest"></div>
@@ -1151,6 +1151,7 @@ function playerClick(b) {
     more: () => $('#pxMore').scrollIntoView({ behavior: calm.matches ? 'instant' : 'smooth' }), how: () => { const h = $('.px-how'); h.open = true; h.scrollIntoView({ behavior: calm.matches ? 'instant' : 'smooth' }); },
     swap: () => { readInputs(); save(); openSwap(); },
     voice: () => { const v = VO().toggle(); b.setAttribute('aria-pressed', v); }, pace: paceStart,
+    count: () => { paceStop(); readInputs(); save(); const i = A.idx, set = nextSet(); window.forgeCam.open(curEx().name, n => { if (!A || A.idx !== i || nextSet() !== set) return; $('#pxR').value = n; readInputs(); save(); drawLoad(); toast(`${n} reps filled in. Tap Done to log them`); }); },
     form: () => { paceStop(); readInputs(); save(); openForm(curEx().name); }, share: () => window.forgeShare.lift(b.dataset.lift),
     video: () => window.forgeOpenVideo && window.forgeOpenVideo(curEx().name)
   }[px] || (() => {}))();
