@@ -520,5 +520,20 @@ function draw(ctx, W, H, ex, o) {
   }
   return true;
 }
-window.forgeAthlete = { kit: { skeleton: (mv, k, side, sway) => { SWAY = sway || 0; const s = skeleton(mv, k, side); SWAY = 0; return s; }, solve, moveFor, frameOf: (mv, ex) => ({ ...frameOf(mv), rack: rackOf(mv, ex || {}) }), add, sub, mul, dot, cross, unit, len, mix, mix3, clamp, reach, cols, inPlane, onBack, stand, IDLE: MOVES[0][1], TH, SK }, draw, load, knows: n => MOVES.some(m => m[0].test(n)), failed: () => state === -1, flaw: n => { const f = flawFor(n); return f ? { quick: !!f.quick, part: f.part || [0, 1] } : null; }, yaw: n => moveFor(n).yaw * RAD, lying: n => { const s = pairFrame(n), z = sub(s.hi, s.lo); return z[1] < z[0] * .95; }, alternates: n => !!moveFor(n).walk, sides: n => { const m = moveFor(n); return m.alt ? 1 : m.alt2 && !m.walk ? 2 : 0; }, flex: (n, k) => flexOf(skeleton(moveFor(n), k), 0), reach: n => { const m = moveFor(n); return [0, .25, .5, .75, 1].map(k => { const X = skeleton(m, k).X; return len(sub(X.wr[0], X.sh[0])) / (UA + FA); }); }, skeleton: (n, k, side) => skeleton(moveFor(n), k, side).X };
+/* ───────── boxing: a guard, a light bounce, then jab, jab, cross ─────────
+   Hands are aimed in the room, then turned back into his twisted chest, so a punch goes straight however far he turns. */
+const GUARD = { h: [-.01, .487], t: 9, w: 24, L: [.185, .815, .055], R: [.115, .80, -.060], lq: 0, rq: 0 },
+  JAB = { h: [.025, .483], t: 11, w: 40, L: [.47, .815, .012], R: [.115, .81, -.055], lq: 1, rq: 0 },
+  CROSS = { h: [.045, .478], t: 14, w: -26, L: [.14, .80, .060], R: [.475, .805, -.005], lq: 0, rq: 1 };
+const boxMove = p => { const wx = p.h[0] + S(p.t * RAD) * WAIST, c = C(p.w * RAD), s = S(p.w * RAD), aim = v => [wx + (v[0] - wx) * c - v[2] * s, v[1], v[2] * c + (v[0] - wx) * s], l = aim(p.L), r = aim(p.R), a = { h: p.h, t: p.t, n: 4, w: p.w, H: [l[0], l[1]], H2: [r[0], r[1]], F: [.13, .035], F2: [-.15, .052], s: .07, z2: .02 };
+  return { a, b: a, g: l[2], g2: -r[2], p: [-.15, -1, .35], q: [0, -p.lq, p.lq - 1], q2: [0, -p.rq, p.rq - 1], yaw: 40 }; };
+function box(t) {
+  const x = t == null ? 0 : t % 4.4, hit = at => { const d = x - at; return t == null || d < 0 || d > .46 ? 0 : d < .13 ? 1 - Math.pow(1 - d / .13, 2) : d < .18 ? 1 : (1 + Math.cos((d - .18) / .28 * Math.PI)) / 2; };
+  const j = Math.max(hit(.9), hit(2.5)), c = hit(2.86), p = {}; for (const k in GUARD) { const a = GUARD[k]; p[k] = Array.isArray(a) ? a.map((v, i) => v + (JAB[k][i] - v) * j + (CROSS[k][i] - v) * c) : a + (JAB[k] - a) * j + (CROSS[k] - a) * c; }
+  if (t != null) { const b = Math.abs(S(t * 4.3)) * .011, r = S(t * 2.15) * .010; p.h = [p.h[0] + r, p.h[1] + b - .006]; [p.L, p.R] = [p.L, p.R].map((v, i) => [v[0] + r, v[1] + b - .006 + S(t * 4.3 + i) * .004, v[2]]); }
+  const sk = solve(boxMove(p), 0), w = p.w * RAD * .85; sk.R[2] = sk.R[2].map(v => [v[0] * C(w) - v[2] * S(w), v[1], v[2] * C(w) + v[0] * S(w)]); return sk;   /* his eyes stay on the target */
+}
+MOVES.splice(1, 0, [/^boxing$/i, boxMove(GUARD)]); { const m = MOVES[1][1], j = boxMove(JAB); m.b = j.a; m.gb = j.g; }
+
+window.forgeAthlete = { box,  kit: { skeleton: (mv, k, side, sway) => { SWAY = sway || 0; const s = skeleton(mv, k, side); SWAY = 0; return s; }, solve, moveFor, frameOf: (mv, ex) => ({ ...frameOf(mv), rack: rackOf(mv, ex || {}) }), add, sub, mul, dot, cross, unit, len, mix, mix3, clamp, reach, cols, inPlane, onBack, stand, IDLE: MOVES[0][1], TH, SK }, draw, load, knows: n => MOVES.some(m => m[0].test(n)), failed: () => state === -1, flaw: n => { const f = flawFor(n); return f ? { quick: !!f.quick, part: f.part || [0, 1] } : null; }, yaw: n => moveFor(n).yaw * RAD, lying: n => { const s = pairFrame(n), z = sub(s.hi, s.lo); return z[1] < z[0] * .95; }, alternates: n => !!moveFor(n).walk, sides: n => { const m = moveFor(n); return m.alt ? 1 : m.alt2 && !m.walk ? 2 : 0; }, flex: (n, k) => flexOf(skeleton(moveFor(n), k), 0), reach: n => { const m = moveFor(n); return [0, .25, .5, .75, 1].map(k => { const X = skeleton(m, k).X; return len(sub(X.wr[0], X.sh[0])) / (UA + FA); }); }, skeleton: (n, k, side) => skeleton(moveFor(n), k, side).X };
 })();
