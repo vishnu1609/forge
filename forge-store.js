@@ -41,7 +41,7 @@ async function dropFile(id) { await op('readwrite', s => s.delete(id)); const m 
 /* ───────── every record as id → { kind, data } ───────── */
 const flat = v => Array.isArray(v) ? '[' + v.map(flat).join() + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + flat(v[k])).join() + '}' : JSON.stringify(v === undefined ? null : v);
 const hash = v => { let a = 0x811c9dc5, b = 5381; const s = flat(v); for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 16777619); b = Math.imul(b, 33) + c | 0; } return (a >>> 0).toString(36) + (b >>> 0).toString(36); };
-const LISTS = ['body', 'workout', 'sessions'], DAYS = ['fuel', 'taken'], KEPT = ['foods', 'reminders'];
+const LISTS = ['body', 'workout', 'sessions'], DAYS = ['fuel', 'taken', 'day'], KEPT = ['foods', 'reminders', 'day'];
 /* scanned foods, one row per barcode, and reminder times. Nothing in the app deletes them, so a missing one is always lost data. */
 const gram = v => { const n = +v; return n >= 0 && n < 1e4 ? n : 0; };
 const okFood = (c, x) => /^\d{8,14}$/.test(c) && x && typeof x === 'object' && x.n ? { n: String(x.n).slice(0, 60), kcal: gram(x.kcal), p: gram(x.p), c: gram(x.c), f: gram(x.f), serve: gram(x.serve) } : null;
@@ -62,7 +62,7 @@ function snapshot() {
 const supps = (a, b) => { const m = new Map(); [a, b].forEach(l => (Array.isArray(l) ? l : []).forEach(x => { if (!x || !x.id) return; const o = m.get(x.id); if (!o || (x.at || 0) >= (o.at || 0)) m.set(x.id, x); })); return [...m.values()]; };
 /* calorie steps from two phones: one per phase and day, the later tap wins */
 const eats = (a, b) => { const m = new Map(); [a, b].forEach(l => (Array.isArray(l) ? l : []).forEach(x => { if (!x || !x.at) return; const k = x.ph + '|' + x.at, o = m.get(k); if (!o || (x.t || 0) >= (o.t || 0)) m.set(k, x); })); return [...m.values()].sort((x, y) => String(x.at).localeCompare(String(y.at))); };
-const union = (kind, a, b) => kind === 'program' ? { ...a, ...b, ...(a.supps || b.supps ? { supps: supps(a.supps, b.supps) } : {}), ...(a.eat || b.eat ? { eat: eats(a.eat, b.eat) } : {}) } : kind === 'taken' ? { ...a, ...b } : { ...a, ...b, meals: [...new Set([...(a.meals || []), ...(b.meals || [])])], supps: [...new Set([...(a.supps || []), ...(b.supps || [])])], water: Math.max(a.water || 0, b.water || 0), ...(a.extra || b.extra ? { extra: [...new Map([].concat(a.extra || [], b.extra || []).filter(x => x && x.id).map(x => [x.id, x])).values()] } : {}) };
+const union = (kind, a, b) => kind === 'program' ? { ...a, ...b, ...(a.supps || b.supps ? { supps: supps(a.supps, b.supps) } : {}), ...(a.eat || b.eat ? { eat: eats(a.eat, b.eat) } : {}) } : kind === 'taken' ? { ...a, ...b } : kind === 'day' ? ((a.at || 0) > (b.at || 0) ? a : b) : { ...a, ...b, meals: [...new Set([...(a.meals || []), ...(b.meals || [])])], supps: [...new Set([...(a.supps || []), ...(b.supps || [])])], water: Math.max(a.water || 0, b.water || 0), ...(a.extra || b.extra ? { extra: [...new Map([].concat(a.extra || [], b.extra || []).filter(x => x && x.id).map(x => [x.id, x])).values()] } : {}) };
 /* write a batch of changes: [id, kind, data | null] */
 function apply(rows) {
   const by = {}; rows.forEach(r => (by[r[1]] = by[r[1]] || []).push(r));
@@ -147,7 +147,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) soon
 const b64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = () => no(r.error); r.readAsDataURL(b); });
 async function backup() {
   const files = []; for (const f of get('health', []).flatMap(h => h.files || [])) { const b = await file(f.id).catch(() => null); if (b) files.push({ ...f, data: await b64(b) }); }
-  const out = { v: 2, exported: new Date().toISOString(), body: get('body', []), workout: get('workout', []), app: { program: get('program', null), fuel: get('fuel', {}), sessions: get('sessions', []), foods: get('foods', {}), reminders: get('reminders', null), active: get('active', null) }, health: get('health', []), taken: get('taken', {}), files };
+  const out = { v: 2, exported: new Date().toISOString(), body: get('body', []), workout: get('workout', []), app: { program: get('program', null), fuel: get('fuel', {}), sessions: get('sessions', []), foods: get('foods', {}), reminders: get('reminders', null), active: get('active', null), day: get('day', {}) }, health: get('health', []), taken: get('taken', {}), files };
   const a = document.createElement('a'), u = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' })); a.href = u; a.download = `forge-backup-${out.exported.slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); put('backed', out.exported); window.dispatchEvent(new Event('forge:data')); return out;
 }
 /* ids and dates end up in markup, so a backup may only carry plain ones */
@@ -155,12 +155,13 @@ const ID = /^[\w-]{1,64}$/, DATE = /^\d{4}-\d\d-\d\d$/;
 const safe = h => ID.test(h.id) && ['rx', 'report', 'photo'].includes(h.type) && (h.type !== 'photo' || ['front', 'side', 'back'].includes(h.pose) && (h.files || []).length === 1) && DATE.test(h.date) && (!h.follow || DATE.test(h.follow)) && (h.files || []).every(f => f && ID.test(f.id)) && (h.meds || []).every(m => m && ID.test(m.id) && (!m.until || DATE.test(m.until))) && (h.values || []).every(v => v && ['v', 'lo', 'hi'].every(k => v[k] == null || typeof v[k] === 'number'));
 /* an unfinished workout comes back only if none is open here and it was not saved since */
 const okActive = a => a && typeof a === 'object' && ['upper-a', 'lower-a', 'upper-b', 'lower-b', 'db-home'].includes(a.id) && DATE.test(a.date) && a.start > 0 && Array.isArray(a.ex) && a.ex.length > 0 && a.idx >= 0 && a.idx < a.ex.length && a.ex.every(x => x && typeof x.name === 'string' && Array.isArray(x.sets) && x.sets.every(q => q && [q.w, q.r].every(n => n == null || typeof n === 'number')));
+const days = v => { const o = {}; if (v && typeof v === 'object') for (const k in v) { const x = window.forgeDay.ok(v[k]); if (x) o[k] = x; } return o; };
 /* restoring adds what is missing and never removes what is here */
 async function restore(f) {
   let d; try { d = JSON.parse(await f.text()); } catch { d = null; } if (!d || typeof d !== 'object' || !(d.body || d.workout || d.health)) { note('That is not a FORGE backup'); return false; }
   const day = e => e && typeof e === 'object' && /^\d{4}-\d\d-\d\d/.test(e.date), rows = [], app = d.app || {}, list = v => Array.isArray(v) ? v : [];
   [['body', d.body], ['workout', d.workout], ['sessions', app.sessions]].forEach(([k, v]) => { const n = {}; list(v).filter(day).forEach(e => { const b = idOf(k, e, 0); n[b] = (n[b] || 0) + 1; rows.push([idOf(k, e, n[b] - 1), k, clean(e)]); }); });
-  DAYS.forEach(k => { const v = k === 'fuel' ? app.fuel : d.taken, here = get(k, {}); if (v && typeof v === 'object') for (const x in v) if (/^\d{4}-\d\d-\d\d$/.test(x)) rows.push([k + ':' + x, k, here[x] ? union(k, v[x], here[x]) : v[x]]); });
+  DAYS.forEach(k => { const v = k === 'fuel' ? app.fuel : k === 'day' ? days(app.day) : d.taken, here = get(k, {}); if (v && typeof v === 'object') for (const x in v) if (/^\d{4}-\d\d-\d\d$/.test(x)) rows.push([k + ':' + x, k, here[x] ? union(k, v[x], here[x]) : v[x]]); });
   if (app.program && typeof app.program === 'object') rows.push(['program:1', 'program', union('program', app.program, get('program', null) || {})]);
   const F = app.foods, mine = get('foods', {}); if (F && typeof F === 'object') for (const c in F) if (!mine[c] && okFood(c, F[c])) rows.push(['foods:' + c, 'foods', F[c]]);
   if (!get('reminders', null) && okRemind(app.reminders)) rows.push(['reminders:1', 'reminders', app.reminders]);

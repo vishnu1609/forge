@@ -125,19 +125,27 @@ function setWeek(w) {
   const { start, week, from, ...p } = read('program', null) || {};
   write('program', w ? { ...p, week: w, from: iso(monday(new Date())) } : p); window.dispatchEvent(new Event('forge:dirty'));
 }
-/* today's WHOOP recovery decides how much to do: 67+ the full plan, 34 to 66 one set less per lift, under 34 half the sets.
-   Weights never go up below 67. Only a score from today counts, and a deload week is light enough already. */
-function recovery() {
-  const d = read('whoop', null), v = d && d.v === 2 && !d.old && d.rec && d.rec.day === today() ? d.rec.v : null;
-  if (typeof v !== 'number' || program().deload) return null;
-  return { v, zone: v >= 67 ? 'hi' : v >= 34 ? 'mid' : 'lo', off: read('fullplan', '') === today() };
+/* today's decision: WHOOP if there is a score from today, the check-in, recent training and yesterday's food. The rules are in forge-day.js.
+   Push: the full plan. Normal: every set, same weights. Easy: half the sets, same weights. A deload week is already light, so it is never cut twice. */
+const DY = () => window.forgeDay;
+const whoopToday = () => { const d = read('whoop', null), v = d && d.v === 2 && !d.old && d.rec && d.rec.day === today() ? d.rec.v : null; return typeof v === 'number' ? v : null; };
+/* a workout moved this week counts for the day it moved to */
+const idOn = ds => { const x = DY().get(ds); return x.id != null ? x.id || null : byDay(parse(ds).getDay()); };
+const dayAt = (ds, n) => { const d = parse(ds); d.setDate(d.getDate() + n); return iso(d); };
+const weekDays = () => { const m = iso(monday(new Date())); return WEEK.map((_, i) => dayAt(m, i)); };
+let called = null;
+function decision() {
+  if (called) return called.r; const t = today(), y = dayAt(t, -1), x = DY().get(t), id = idOn(t), kind = id ? META[id].kind : '', was = doneOn(y), f = read('fuel', {})[y], L = new Set(logs().map(l => l.date).concat(read('sessions', []).map(q => q && q.date))); let streak = 0; while (L.has(dayAt(t, -streak - 1))) streak++;
+  const N = window.forgeTune && window.forgeFood ? window.forgeTune.target(program().phase) : null, food = f && N ? { logged: (f.meals || []).length + (f.extra || []).length, pro: Math.round(eatenToday(N, { ...f, meals: f.meals || [] }).pro), goal: N.protein } : null;
+  const c = { rec: whoopToday(), sore: x.sore, energy: x.energy, kind, again: !!(kind && kind !== 'box' && was && META[was] && META[was].kind === kind), streak, food, deload: program().deload }, r = DY().decide(c);
+  const out = r || x.pick ? { ...(r || { because: '' }), v: x.pick || r.v, own: !!x.pick, was: r && r.v, c, x } : null; called = { r: out }; Promise.resolve().then(() => { called = null; }); return out;
 }
 /* a workout shown for another day (Next up) keeps its full plan */
-const eases = id => view === 'train' || id === byDay(new Date().getDay());
+const eases = id => view === 'train' || id === idOn(today());
+const CALL = { push: 'Push', normal: 'Normal', easy: 'Easy', rest: 'Rest' }, DOES = { push: 'Every set. Add weight where you earned it.', normal: 'Every set, same weights as last time.', easy: 'Half the sets, same weights.', rest: 'No lifting. An easy walk is enough.' };
 function readyNote(id) {
-  const r = eases(id) && recovery(); if (!r) return '';
-  const t = r.zone === 'hi' ? 'Full plan. Add weight where you earned it.' : r.off ? 'You chose the full plan today.' : r.zone === 'mid' ? 'One set less per lift, same weights.' : 'Half the sets, same weights. Resting is fine too.';
-  return `<div class="fx-ready ${r.zone}"><p><b>Recovery ${r.v}%</b>${t}</p>${r.zone === 'hi' || read('active', null) ? '' : `<button class="fx-quiet" data-ease>${r.off ? 'Go lighter' : 'Do full plan'}</button>`}</div>`;
+  const r = eases(id) && decision(); if (!r || r.c.deload) return '';
+  return `<div class="fx-ready ${({ push: 'hi', normal: 'mid' })[r.v] || 'lo'}"><p><b>${CALL[r.v]}${r.c.rec == null ? '' : `, recovery ${r.c.rec}%`}</b>${r.own ? 'You chose this today. ' : ''}${r.v === 'rest' ? 'If you still train, half the sets at the same weights.' : DOES[r.v]}</p>${r.v === 'push' && !r.own || read('active', null) ? '' : `<button class="fx-quiet" data-ease>${r.own && r.v === 'push' ? 'Go lighter' : 'Do full plan'}</button>`}</div>`;
 }
 /* a lighter day (fewer sets, every one at the top) must not cancel a weight increase earned on the last full day */
 function earned(ex, h, w) {
@@ -145,15 +153,15 @@ function earned(ex, h, w) {
   return false;
 }
 function plan(ex, full) {
-  const h = history(ex.name).filter(x => x.date !== today()), last = h[0], deload = program().deload, r = full ? null : recovery(), ease = r && !r.off && r.zone !== 'hi' ? r.zone : '';
-  const sets = deload || ease === 'lo' ? Math.ceil(ex.sets / 2) : ease ? Math.max(1, ex.sets - 1) : ex.sets, unit = ex.meters ? ' m' : ex.unit ? ' ' + ex.unit : '';
+  const h = history(ex.name).filter(x => x.date !== today()), last = h[0], deload = program().deload, r = full ? null : decision(), ease = r && r.v !== 'push' ? (r.v === 'normal' ? 'mid' : 'lo') : '';
+  const sets = deload || ease === 'lo' ? Math.ceil(ex.sets / 2) : ex.sets, unit = ex.meters ? ' m' : ex.unit ? ' ' + ex.unit : '';
   const range = (ex.lo === ex.hi ? ex.lo : ex.lo + '–' + ex.hi) + unit;
   if (!last) return { sets, w: null, range, why: ex.body ? 'First time logging this. Bodyweight is fine.' : `First time logging this. Pick a weight you could lift ${ex.hi + 2} times.` };
   const w = Math.max(...last.sets.map(s => s.w)), top = last.sets.filter(s => s.w === w);
   if (deload) return { sets, w, range, last, why: 'Deload week: half the sets, same weight, nothing to failure.' };
   const R = resets()[key(ex.name)]; if (R && R.w > 0 && last.date <= R.date && R.date <= today()) return { sets, w: R.w, range, last, r: ex.hi, why: `Reset: ${kg(R.w)} kg for ${ex.hi} clean reps. Then build back up past ${kg(R.from)} kg.` };
   const all = earned(ex, h, w);
-  if (ease) return { sets, w, range, last, why: (sets === ex.sets ? 'Lighter day: same weight.' : ease === 'lo' ? 'Low recovery: half the sets, nothing to failure.' : 'One set less today, same weight.') + (all && w > 0 ? ` You earned ${kg(w + ex.step)} kg. Save it for a recovered day.` : '') };
+  if (ease) return { sets, w, range, last, why: (ease === 'mid' ? 'Normal day: every set, same weight.' : 'Easy day: half the sets, nothing to failure.') + (all && w > 0 ? ` You earned ${kg(w + ex.step)} kg. Save it for a Push day.` : '') };
   if (all && w > 0) return { sets, w: w + ex.step, range, last, up: true, why: `You hit ${ex.hi} on every set. Add ${kg(ex.step)} kg.` };
   if (all) return { sets, w, range, last, up: true, why: `You hit ${ex.hi} on every set. Slow it down or add weight.` };
   return { sets, w, range, last, why: `Beat ${top.map(s => s.r).join(', ')} at ${w ? kg(w) + ' kg' : 'bodyweight'}.` };
@@ -283,31 +291,73 @@ const doneOn = d => { const s = logs().filter(l => l.date === d).map(l => l.sess
 const lastDone = id => logs().filter(l => (l.session || '').startsWith(META[id].name)).map(l => l.date).sort().pop();
 const kindOf = id => id && META[id] ? META[id].kind : 'rest';
 
+let asks = null, whyOpen = false;
+const dayWord = ds => ds === dayAt(today(), 1) ? 'tomorrow' : parse(ds).toLocaleDateString('en-GB', { weekday: 'long' });
+/* where today's workout goes if today is a rest day */
+function restPlan(from, since = today()) { const days = weekDays(), done = {}, plan = {}; days.forEach(d => { done[d] = doneOn(d); plan[d] = idOn(d); }); const nx = byDay(1); return DY().shuffle({ days, done, plan, from, since, kind: id => META[id] ? META[id].kind : '', next: nx && META[nx].kind }); }
+function saveWeek(p) { const mv = Date.now(), out = {}; for (const ds in p.plan) if ((idOn(ds) || '') !== p.plan[ds]) out[ds] = { id: p.plan[ds], mv }; called = null; DY().set(out); }
+function askHtml(id) {
+  const row = (k, n, L, V) => `<div class="dc-q" role="group" aria-label="${n}"><span>${n}</span>${L.map((t, i) => `<button data-dc="ask" data-k="${k}" data-v="${V[i]}" aria-pressed="${asks[k] === V[i]}">${t}</button>`).join('')}</div>`;
+  return `<h1><span>${esc(META[id].name)}</span></h1><h2 class="dc-h">How are you today?</h2>${row('sore', 'Soreness', DY().SORE, [0, 1, 2])}${row('energy', 'Energy', DY().ENERGY, [0, 1, 2])}${row('time', 'Time', DY().TIMES.map(t => t + ' min'), DY().TIMES)}<button class="dc-skip" data-dc="skip">Skip, use my plan</button>`;
+}
+function cardHtml(id, r) {
+  const P = PROGRAM[id], full = P.ex.reduce((t, e) => t + e.sets, 0), L = P.ex.map(e => plan(e)), n = L.reduce((t, p) => t + p.sets, 0), up = L.filter(p => p.up && p.last).length, B = r.because ? r.because[0].toUpperCase() + r.because.slice(1) + '. ' : '', lead = r.own ? 'You chose this today. ' : B; let sub = `${P.name}, ${n === full ? `all ${full} sets` : `${n} of ${full} sets`}`, act, go = `<button class="fx-go" data-start="${id}">Start workout</button>`, alt = ['change', 'Change'];
+  if (r.v === 'push') act = up ? `Add weight on ${up} ${up === 1 ? 'lift' : 'lifts'}.` : 'Beat last time’s reps.'; else if (r.v === 'normal') act = 'Do every set, but keep the same weights as last time.'; else if (r.v === 'easy') act = 'Same weights, half the sets.';
+  else {
+    const p = restPlan(dayAt(today(), 1)), to = p && p.moved.find(m => m.id === id), rest = p ? p.moved.filter(m => m.id !== id) : []; act = 'An easy walk is enough today.' + (to && rest.length ? ' ' + rest.map(m => `${META[m.id].name} moves to ${dayWord(m.to)}.`).join(' ') : ''); alt = ['anyway', 'Train anyway'];
+    sub = to ? `${P.name} moves to ${dayWord(to.to)}` : `${P.name} can wait`; go = `<button class="fx-go" data-dc="move">${to ? `Move it to ${dayWord(to.to)}` : 'Rest today'}</button>`;
+  }
+  return `<h1><span>${CALL[r.v]}</span></h1><p class="fx-sub">${esc(sub)}</p><p class="dc-r">${esc(lead + act)}</p><div class="fx-row">${go}<div class="dc-alt"><button data-dc="why" aria-expanded="${whyOpen}" aria-controls="fxWhy">${whyOpen ? 'Hide why' : 'Why?'}</button><button data-dc="${alt[0]}">${alt[1]}</button></div></div>`;
+}
+/* every number the decision used, and where it came from */
+function renderWhy(r, id) {
+  const el = $('#fxWhy'); el.hidden = !(r && whyOpen); if (el.hidden) { el.innerHTML = ''; return; } const { c, x } = r, said = x.said ? 'You said so at ' + new Date(x.said).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }) : 'You said so today', R = [], add = (a, b, t) => R.push(`<div><dt>${a}</dt><dd>${esc(b)}</dd><dd class="s">${esc(t)}</dd></div>`);
+  add('WHOOP recovery', c.rec == null ? 'No score' : c.rec + '%', c.rec == null ? 'Nothing from today, so it was not used' : c.rec >= 67 ? 'Today’s score. 67 or more is a good sign' : c.rec >= 34 ? 'Today’s score. 34 to 66 is neutral' : 'Today’s score. Under 34 counts against training hard');
+  add('Soreness', x.sore == null ? 'Not asked' : DY().SORE[x.sore], x.sore == null ? 'You skipped the check-in' : said); add('Energy', x.energy == null ? 'Not asked' : DY().ENERGY[x.energy], x.energy == null ? 'You skipped the check-in' : said); if (x.time) add('Time', x.time + ' min', 'Saved. It does not change the sets yet');
+  const k = META[id].kind, ds = [...new Set(logs().map(l => l.date))].filter(d => d < today() && (doneOn(d) || '') in META && META[doneOn(d)].kind === k).sort().pop(); add(k === 'lower' ? 'Last leg day' : 'Last upper body day', ds ? ago(ds) : 'None yet', ds ? `${META[doneOn(ds)].name}, ${parse(ds).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}` : 'Nothing logged');
+  if (c.streak > 1) add('Days in a row', String(c.streak), c.streak >= 4 ? 'Four or more counts against training hard' : 'Fine until four'); add('Protein yesterday', c.food && c.food.logged ? `${c.food.pro} of ${c.food.goal} g` : 'Not logged', c.food && c.food.logged ? 'From your Fuel log' : 'So it was not used'); if (c.deload) add('Deload week', 'Yes', `Week ${program().week} of your plan halves the sets`);
+  el.innerHTML = `<div class="fx-cardhead"><h2>Why</h2>${r.own && r.was ? `<span>FORGE said ${CALL[r.was]}</span>` : ''}</div><dl class="dc-why">${R.join('')}</dl>`;
+}
+function openChange() {
+  const r = decision(), x = DY().get(today()); openSheet(`<h1>Change today</h1><ul class="dc-pick">${Object.keys(CALL).map(k => `<li><button data-dc="pick" data-v="${k}" aria-pressed="${!!r && r.v === k}"><b>${CALL[k]}</b><span>${DOES[k]}</span></button></li>`).join('')}</ul><button class="fx-quiet wide" data-dc="again">${x.sore == null ? 'Do the check-in' : 'Answer the check-in again'}</button>`, { title: 'Today', kind: kindOf(idOn(today())) });
+}
+function dayClick(b) {
+  const d = b.dataset, t = today(), put = o => { called = null; DY().set({ [t]: o }); called = null; }, redraw = f => { renderHero(); renderWeek(); renderPlan(); if (FM()) FM().scan(); const q = f && $(f); if (q) q.focus({ preventScroll: true }); };
+  if (d.dc === 'ask') { asks[d.k] = +d.v; if (['sore', 'energy', 'time'].some(k => asks[k] == null)) { $$('[data-dc="ask"]').forEach(q => q.setAttribute('aria-pressed', asks[q.dataset.k] === +q.dataset.v)); return; } put({ ...asks, said: Date.now(), skip: null, pick: null }); asks = null; redraw('#hero .fx-go'); const r = decision(); if (r) toast(`${CALL[r.v]} day`); return; }
+  if (d.dc === 'skip') { asks = null; put({ skip: true }); return redraw('#hero .fx-go'); }
+  if (d.dc === 'why') { whyOpen = !whyOpen; redraw('[data-dc="why"]'); if (whyOpen) $('#fxWhy').scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'instant' : 'smooth' }); return; }
+  if (d.dc === 'change') return openChange();
+  if (d.dc === 'anyway') { put({ pick: 'easy' }); return redraw('#hero .fx-go'); }
+  if (d.dc === 'pick') { put({ pick: d.v }); closeSheet(true); return redraw('#hero .fx-go'); }
+  if (d.dc === 'again') { asks = {}; put({ sore: null, energy: null, time: null, said: null, skip: null, pick: null }); closeSheet(true); return redraw('[data-dc="ask"]'); }
+  if (d.dc === 'move') { const p = restPlan(dayAt(t, 1)), id = idOn(t), to = p && p.moved.find(m => m.id === id); if (to) saveWeek(p); else { called = null; DY().set({ [t]: { id: '', mv: Date.now() } }); } called = null; pick = null; whyOpen = false; redraw('#hero .fx-go, #hero .fx-quiet'); return toast(to ? `${META[id].name} is on ${dayWord(to.to)}` : 'Rest day saved'); }
+  if (d.dc === 'undo') { const mv = DY().get(t).mv, out = {}; weekDays().forEach(ds => { if (DY().get(ds).mv === mv) out[ds] = { id: null, mv: null }; }); called = null; DY().set(out); called = null; pick = null; redraw('#hero .fx-go'); return toast('Back to your normal days'); }
+}
 function renderHero() {
-  const now = new Date(), id = byDay(now.getDay()), a = read('active', null), done = doneOn(today()), P = PROGRAM[a ? a.id : id];
-  const kind = P ? P.kind : 'rest';
-  $('#hero').dataset.kind = kind;
+  const now = new Date(), t = today(), id = idOn(t), a = read('active', null), done = doneOn(t), P = PROGRAM[a ? a.id : id], x = DY().get(t), H = $('#hero');
+  $('#fxDate').textContent = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); H.dataset.kind = P ? P.kind : 'rest'; H.classList.remove('tall');
+  const lift = !a && !done && P && P.ex.length > 0, r = lift ? decision() : null;
+  if (lift && x.sore == null && !x.skip && !x.pick) { if (!asks) asks = {}; H.classList.add('tall'); renderWhy(null); $('#fxHeroText').innerHTML = askHtml(id); return; }
+  renderWhy(r, id); if (r) { if (r.v === 'rest') H.dataset.kind = 'rest'; $('#fxHeroText').innerHTML = cardHtml(id, r); return; }
   let title = P ? P.name : 'Rest', sub = P ? P.sub : 'Recover and grow', btn = '', facts = [];
   if (P && P.ex.length) facts = [P.dur.toLowerCase(), P.ex.length + ' exercises']; else if (P) facts = [P.dur.toLowerCase()];
-  const l = P && lastDone(P.id); if (l && l !== today()) facts.push('last done ' + ago(l));
+  const l = P && lastDone(P.id); if (l && l !== t) facts.push('last done ' + ago(l));
   if (a) btn = `<button class="fx-go" data-resume>Resume workout</button>`;
   else if (done && done !== 'other' && done === id) { sub = 'Done for today'; btn = `<button class="fx-go" data-go="progress">See your progress</button>`; }
   else if (id === 'boxing') btn = `<button class="fx-go" data-boxing>Mark class done</button>`;
-  else if (P) btn = `<button class="fx-go" data-start="${id}">Start workout</button>`;
+  else if (P) btn = `<button class="fx-go" data-start="${id}">Start workout</button><div class="dc-alt"><button data-dc="again">Check in</button><button data-dc="change">Change</button></div>`;
   else {
     facts = ['20 min mobility', '8+ hours sleep'];
-    let n = 1; while (!byDay((now.getDay() + n) % 7)) n++;
-    const nx = PROGRAM[byDay((now.getDay() + n) % 7)];
-    btn = `<button class="fx-go" data-openflow>Mobility flow</button><button class="fx-quiet" data-peek="${nx.id}">${n === 1 ? 'Tomorrow' : DAYNAME[nx.day]}: ${nx.name}</button>`;
+    let n = 1; while (n < 8 && !idOn(dayAt(t, n))) n++; const ds = dayAt(t, n), nx = PROGRAM[idOn(ds) || byDay(1)];
+    btn = `<button class="fx-go" data-openflow>Mobility flow</button>${x.id === '' && x.mv ? '<button class="fx-quiet" data-dc="undo">Undo the move</button>' : `<button class="fx-quiet" data-peek="${nx.id}">${n === 1 ? 'Tomorrow' : DAYNAME[parse(ds).getDay()]}: ${nx.name}</button>`}`;
   }
   $('#fxHeroText').innerHTML = `<h1><span>${esc(title)}</span></h1><p class="fx-sub">${esc(sub)}</p><p class="fx-facts">${facts.map(esc).join('<i></i>')}</p><div class="fx-row">${btn}</div>`;
-  $('#fxDate').textContent = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 function renderWeek() {
   const start = monday(new Date()); let n = 0;
   const cells = WEEK.map((d, i) => {
     const date = new Date(start); date.setDate(start.getDate() + i);
-    const ds = iso(date), id = byDay(d), did = doneOn(ds); if (did) n++;
+    const ds = iso(date), id = idOn(ds), did = doneOn(ds); if (did) n++;
     const kind = kindOf(did && META[did] ? did : id), isT = ds === today();
     const state = did ? 'done' : !id ? 'rest' : date < parse(today()) ? 'missed' : 'due';
     return `<button class="fx-day" data-kind="${kind}" data-state="${state}" ${isT ? 'aria-current="date"' : ''} data-peek="${id || 'rest-wed'}" aria-label="${DAYNAME[d]} ${date.getDate()}, ${id ? META[id].name : 'rest'}, ${state}"><span>${DAYNAME[d]}</span><b>${did ? ICON.check : id ? ({ upper: 'U', lower: 'L', box: 'B' })[kind] : ''}</b><em>${date.getDate()}</em></button>`;
@@ -319,8 +369,8 @@ function planRow(e, id) {
   return `<li><button data-lift="${esc(e.name)}" data-in="${id}"><span class="fx-n">${esc(e.name)}</span><span class="fx-t">${p.w ? `<b>${kg(p.w)} kg</b>${p.up ? '<u>up</u>' : ''}` : ''}<i>${p.sets} × ${esc(p.range)}</i></span></button></li>`;
 }
 function renderPlan() {
-  const el = $('#fxPlan'); let id = byDay(new Date().getDay()), title = 'Today’s lifts';
-  if (!id || !PROGRAM[id].ex.length) { let n = 1; while (!(byDay((new Date().getDay() + n) % 7) && PROGRAM[byDay((new Date().getDay() + n) % 7)].ex.length)) n++; id = byDay((new Date().getDay() + n) % 7); title = `Next up: ${META[id].name}, ${n === 1 ? 'tomorrow' : DAYNAME[META[id].day]}`; }
+  const el = $('#fxPlan'); let id = idOn(today()), title = 'Today’s lifts';
+  if (!id || !PROGRAM[id].ex.length) { const at = n => idOn(dayAt(today(), n)); let n = 1; while (n < 14 && !(at(n) && PROGRAM[at(n)].ex.length)) n++; id = at(n) || byDay(1); title = `Next up: ${META[id].name}, ${n === 1 ? 'tomorrow' : DAYNAME[parse(dayAt(today(), n)).getDay()]}`; }
   const P = PROGRAM[id], open = el.dataset.open === '1', list = open ? P.ex : P.ex.slice(0, innerWidth >= 1000 ? 8 : 5);
   el.dataset.kind = P.kind; el.dataset.id = id;
   el.innerHTML = `<div class="fx-cardhead"><h2>${title}</h2><span>${P.ex.reduce((s, e) => s + plan(e, !eases(id)).sets, 0)} sets</span></div>${readyNote(id)}<div class="fx-stage" data-cap data-demo="${esc(list.map(e => e.name).join('|'))}"></div><ol class="fx-lifts">${list.map(e => planRow(e, id)).join('')}</ol>${P.ex.length > 8 || innerWidth < 1000 ? `<button class="fx-text" data-more>${open ? 'Show fewer' : `Show all ${P.ex.length}`}</button>` : ''}`;
@@ -560,8 +610,8 @@ const list2 = items => `<ul class="fx-list">${items.map(([a, b]) => `<li><span>$
 let pick = null;
 const restId = d => d === 3 ? 'rest-wed' : 'rest';
 function renderTrain() {
-  const now = new Date().getDay(); if (!pick) { const a = read('active', null); pick = a ? a.id : byDay(now) || restId(now); }
-  const P = PROGRAM[pick], N = notesOf(pick === 'rest' ? 'rest-wed' : pick), isT = P ? P.day === now : pick === restId(now), a = read('active', null), l = P && lastDone(P.id);
+  const now = new Date().getDay(); if (!pick) { const a = read('active', null); pick = a ? a.id : idOn(today()) || restId(now); }
+  const P = PROGRAM[pick], N = notesOf(pick === 'rest' ? 'rest-wed' : pick), isT = pick === (idOn(today()) || restId(now)), a = read('active', null), l = P && lastDone(P.id);
   const btn = a && a.id === pick ? '<button class="fx-go" data-resume>Resume workout</button>' : !P ? '' : P.ex.length ? `<button class="fx-go" data-start="${pick}">Start workout</button>` : '<button class="fx-go" data-boxing>Mark class done</button>';
   hero('fxTrainHero', { kind: P ? P.kind : 'rest', bar: isT ? 'Today' : P && P.day != null ? 'Every ' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][P.day] : P ? 'Any day' : pick === 'rest' ? 'Every Sunday' : 'Every Wednesday', title: P ? P.name : 'Rest', sub: P ? P.sub : 'Mobility, 20 minutes', facts: P ? [P.dur.toLowerCase(), P.ex.length && P.ex.length + ' exercises', l ? 'last done ' + ago(l) : ''] : ['8+ hours sleep', 'easy walk'], btn });
   art('fxTrainHero', P && P.ex.length ? P.ex.map(e => e.name) : ['idle'], P && P.ex.length ? undefined : P ? { delts: 1, core: 1, obliques: 1, calves: .8, triceps: .6 } : {});
@@ -952,6 +1002,7 @@ async function click(e) {
   if (b.classList.contains('log-quick-btn')) { e.stopImmediatePropagation(); e.preventDefault(); const id = b.closest('.sb').id; if (PROGRAM[id]) start(id, PROGRAM[id].ex.findIndex(x => key(x.name) === key(b.dataset.exercise))); return; }
   if (d.go) { show(d.go); if (d.to) setTimeout(() => { const t = document.getElementById(d.to); if (t) t.scrollIntoView({ block: 'center', behavior: calm.matches ? 'instant' : 'smooth' }); }, 420); return; }
   if (d.start) return start(d.start);
+  if (d.dc) return dayClick(b);
   if (d.span) { span = +d.span; return renderSum(); }
   if (d.muscle) return pickMuscle(d.muscle, true);
   if (d.side) return $('#fxMap').forgeRedo && $('#fxMap').forgeRedo(+d.side * Math.PI);
@@ -999,7 +1050,7 @@ async function click(e) {
 const setsOf = h => h.sets.map(s => (s.w ? kg(s.w) + 'x' : '') + s.r).join(' ');
 function coachProgram() { return WEEK.map(d => { const id = byDay(d), P = id && PROGRAM[id]; return DAYNAME[d] + ': ' + (P ? P.name + ' (' + P.sub + ')' + (P.ex.length ? ': ' + P.ex.map(e => `${e.name} ${e.sets}x${e.lo === e.hi ? e.lo : e.lo + '-' + e.hi}`).join('; ') : '') : 'Rest and mobility'); }).join('\n') + '\nPhases: ' + PHASES.map((p, i) => { const n = API().NUTRITION['p' + (i + 1)]; return `weeks ${p[0]}-${p[1]} ${p[2]} ${n.cal} kcal, ${n.protein} g protein`; }).join('; ') + '\nExpected weight: ' + MILES.map(m => `week ${m[0]} ${m[1]} kg`).join(', '); }
 function coachData() {
-  const p = program(), N = window.forgeTune.target(p.phase), f = fuelDay(), now = new Date(), id = byDay(now.getDay()), P = id && PROGRAM[id], meal = m => `${mealName(m)} (${m.time}, ${macro(m, /(\d+)\s*kcal/)} kcal, ${macro(m, /P:\s*(\d+)/)} g protein): ${m.desc}`, F = read('fuel', {}), w = worked();
+  const p = program(), N = window.forgeTune.target(p.phase), f = fuelDay(), now = new Date(), id = idOn(today()), P = id && PROGRAM[id], meal = m => `${mealName(m)} (${m.time}, ${macro(m, /(\d+)\s*kcal/)} kcal, ${macro(m, /P:\s*(\d+)/)} g protein): ${m.desc}`, F = read('fuel', {}), w = worked();
   const names = [...new Set(logs().map(l => key(l.exercise)))].filter(k => EX[k]);
   return {
     now: DAYNAME[now.getDay()] + ' ' + today() + ', ' + ['night', 'morning', 'afternoon', 'evening'][Math.floor(now.getHours() / 6)], plan: p.set ? { week: p.week, phase: PHASES[p.phase][2], deload: p.deload } : 'week not set yet',
@@ -1030,7 +1081,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window.addEventListener('forge:data', () => { if (!A && !S) render(); });
   const redo = () => { if (A || S) return; if (view === 'today') renderPlan(); else if (view === 'train') renderTrain(); if (FM()) FM().scan(); };
   window.addEventListener('forge:ready', redo);
-  document.addEventListener('click', e => { if (!e.target.closest('[data-ease]')) return; const r = recovery(); write('fullplan', r && r.off ? '' : today()); redo(); const b = $$('[data-ease]').find(x => x.offsetParent); if (b) b.focus({ preventScroll: true }); });
+  document.addEventListener('click', e => { if (!e.target.closest('[data-ease]')) return; const r = decision(); called = null; DY().set({ [today()]: { pick: r && r.own && r.v === 'push' ? null : 'push' } }); called = null; redo(); if (view === 'today') renderHero(); const b = $$('[data-ease]').find(x => x.offsetParent); if (b) b.focus({ preventScroll: true }); });
   window.addEventListener('popstate', () => { if (skipPop) { skipPop = false; return; } if (S) { if (mayClose()) hideSheet(); else window.history.pushState({ sheet: 1 }, ''); return; } route(true); });
   $('#fxSheet').addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
   $('#fxSheet').addEventListener('input', () => { if (S && S.form) S.dirty = true; });

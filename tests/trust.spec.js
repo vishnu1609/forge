@@ -75,10 +75,10 @@ test('two phones: logs made on both, one of them offline, all end up on both', a
   const server = { rows: [] }, cfg = { cloud_config: { supabaseUrl: 'https://x.test', supabaseKey: 'k'.repeat(30) } }, a = await phone(browser, { ...cfg, workout: [past] }, { serviceWorkers: 'block' }), b = await phone(browser, cfg, { serviceWorkers: 'block' }); await wire(a, server); await wire(b, server);
   const p = await go(a), q = await go(b); expect(await sync(p)).toBe('synced'); await sync(q); expect(await stored(q, 'workout')).toHaveLength(1);
   await q.evaluate(() => { window.offline = true; }); expect(await sync(q)).toBe('error');
-  await q.evaluate(async d => { await window.forgeAPI.forgeDB.addWorkout({ date: d, session: 'Upper B (Pull)', exercise: 'Chin-Ups', weight: 0, sets: 3, reps: '8,7,6', id: 77 }); window.forgeStore.put('fuel', { [d]: { meals: [1], water: 2 } }); }, day(0));
+  await q.evaluate(async d => { await window.forgeAPI.forgeDB.addWorkout({ date: d, session: 'Upper B (Pull)', exercise: 'Chin-Ups', weight: 0, sets: 3, reps: '8,7,6', id: 77 }); window.forgeStore.put('fuel', { [d]: { meals: [1], water: 2 } }); window.forgeDay.set({ [d]: { sore: 1, energy: 0, time: 35 } }); }, day(0));
   await p.evaluate(async d => { await window.forgeAPI.forgeDB.addBody({ date: d, weight: 104 }); window.forgeStore.put('fuel', { [d]: { meals: [0], water: 4 } }); }, day(0)); await sync(p);
   await q.evaluate(() => { window.offline = false; }); expect(await sync(q)).toBe('synced'); await sync(p);
-  for (const x of [p, q]) { expect(await stored(x, 'workout')).toHaveLength(2); expect(await stored(x, 'body')).toHaveLength(1); const f = (await stored(x, 'fuel'))[day(0)]; expect(f.meals.sort()).toEqual([0, 1]); expect(f.water).toBe(4); }
+  for (const x of [p, q]) { expect(await stored(x, 'workout')).toHaveLength(2); expect(await stored(x, 'body')).toHaveLength(1); const f = (await stored(x, 'fuel'))[day(0)]; expect(f.meals.sort()).toEqual([0, 1]); expect(f.water).toBe(4); expect((await stored(x, 'day'))[day(0)]).toMatchObject({ sore: 1, energy: 0, time: 35 }); }
   await a.close(); await b.close();
 });
 

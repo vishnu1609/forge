@@ -247,14 +247,14 @@ test.describe('App shell and workout mode', () => {
   });
 
   const ready = (v, d = 0, old = false) => ({ v: 2, at: Date.now(), work: [], days: [], old, rec: { v, hrv: 40, rhr: 60, day: day(d) }, strain: null, sleep: null });
-  for (const [v, sets, w, why] of [[67, 4, '82.5', 'Add 2.5 kg'], [66, 3, '80', 'You earned 82.5 kg'], [34, 3, '80', 'One set less'], [33, 2, '80', 'half the sets']]) test(`recovery ${v}%: ${sets} sets at ${w} kg`, async ({ page }) => {
-    await open(page, '#train', { workout: bench([6, 6, 6, 6]), whoop: ready(v) }); await page.locator('[data-pick="upper-a"]').first().click(); await expect(page.locator('#fxLifts .fx-ready')).toContainText(`Recovery ${v}%`); await noHorizontalScroll(page);
+  for (const [v, sets, w, why] of [[67, 4, '82.5', 'Add 2.5 kg'], [66, 4, '80', 'You earned 82.5 kg'], [34, 4, '80', 'every set, same weight'], [33, 2, '80', 'half the sets']]) test(`recovery ${v}%: ${sets} sets at ${w} kg`, async ({ page }) => {
+    await open(page, '#train', { workout: bench([6, 6, 6, 6]), whoop: ready(v) }); await page.locator('[data-pick="upper-a"]').first().click(); await expect(page.locator('#fxLifts .fx-ready')).toContainText(`recovery ${v}%`); await noHorizontalScroll(page);
     await page.locator('#fxTrainHero [data-start]').click(); await expect(page.locator('.px-sets li')).toHaveCount(sets); await expect(page.locator('#pxW')).toHaveValue(w); await expect(page.locator('.px-why')).toContainText(why);
   });
 
   test('recovery: the full plan can be chosen and undone, and the coach never sees the score', async ({ page }) => {
     await open(page, '#train', { workout: bench([6, 6, 6, 6]), whoop: ready(20) }); await page.locator('[data-pick="upper-a"]').first().click(); const row = page.locator('#fxLifts [data-lift="' + BENCH + '"]'), b = page.locator('#fxLifts [data-ease]');
-    await expect(row).toContainText('2 ×'); const said = await page.evaluate(() => JSON.stringify(window.forgeUI.coachData())); expect(said).not.toMatch(/half the sets|recovered day|One set less|Low recovery/);
+    await expect(row).toContainText('2 ×'); const said = await page.evaluate(() => JSON.stringify(window.forgeUI.coachData())); expect(said).not.toMatch(/half the sets|Push day|Normal day|Easy day/);
     await b.click(); await expect(row).toContainText('82.5 kg'); await expect(row).toContainText('4 ×'); await page.reload(); await page.locator('[data-pick="upper-a"]').first().click(); await expect(row).toContainText('4 ×'); await b.click(); await expect(row).toContainText('2 ×');
   });
 
