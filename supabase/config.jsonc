@@ -12,6 +12,7 @@
   },
   "functions": {
     // The function checks the signed-in user itself, so it also works with the new signing keys.
-    "whoop": { "verify_jwt": false, "entrypoint": "./functions/whoop/index.ts" }
+    "whoop": { "verify_jwt": false, "entrypoint": "./functions/whoop/index.ts" },
+    "push": { "verify_jwt": false, "entrypoint": "./functions/push/index.ts" }
   }
 }
