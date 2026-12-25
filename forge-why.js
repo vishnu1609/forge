@@ -6,15 +6,17 @@ const nice = d => U().parse(d).toLocaleDateString('en-GB', { day: 'numeric', mon
 
 /* ───────── a stuck lift: the workouts behind it, and one fix ───────── */
 let m = null, info = null;
+const Q = (x, k) => k === 'swap' ? { do: 'swap', from: x.name, to: x.alt } : { do: k, lift: x.name }, make = (x, k) => A().make(Q(x, k)), LABEL = { reset: 'Go lighter once', range: 'New rep range', swap: 'Swap the lift' };
 function stuck(name) {
-  const x = U().act.stuck(name), c = x && A().make({ do: 'reset', lift: name }); if (!x || c.no) return U().toast('That lift is not stuck any more');
-  const h = U().history(name).filter(y => y.sets.some(s => s.w > 0)), n = x.v.length - 1 - x.i; info = { x, n, rows: h.slice(0, Math.min(5, n + 1)).reverse(), best: h[n], cut: /cut/i.test(U().PHASES[U().plan().phase][2]) }; m = { q: { do: 'reset', lift: name }, c }; draw(true);
+  const x = U().act.stuck(name), c = x && make(x, x.fix.k); if (!x || c.no) return U().toast('That lift is not stuck any more');
+  const h = U().history(name).filter(y => y.sets.some(s => s.w > 0)), n = x.v.length - 1 - x.i; info = { x, n, rows: h.slice(0, Math.min(5, n + 1)).reverse(), best: h[n], cut: /cut/i.test(U().PHASES[U().plan().phase][2]) }; m = { q: Q(x, x.fix.k), c, k: x.fix.k }; draw(true);
 }
 const line = y => { const w = [...new Set(y.sets.map(s => s.w))]; return w.map(k => (w.length > 1 ? (k ? kg(k) + ' kg × ' : '') : '') + y.sets.filter(s => s.w === k).map(s => s.r).join(', ')).join(' / ') + ' reps'; };
 function draw(first) {
-  const { x, n, rows, best, cut } = info, c = m.c, on = m.id && !(A().find(m.id) || {}).undone, two = x.w < x.from;
+  const { x, n, rows, best, cut } = info, c = m.c, k = m.k, on = m.id && !(A().find(m.id) || {}).undone, two = x.w < x.from, others = [x.fix.k, ...x.fix.more].filter(o => o !== k), name = s => U().esc(s);
+  const what = k === 'reset' ? [`${name(c.b[0])}, ${name(c.b[1].replace(' clean reps', ''))}`, two ? 'Lighter once, with every rep clean. Then build back up past ' + kg(x.from) + ' kg.' : 'Keep the weight and make every rep clean.', `Use ${kg(x.w)} kg`] : k === 'range' ? [name(c.b[0]), `${name(c.b[1])}, instead of ${name(c.a[0])}. It stays until you change it back on the lift’s page.`, `Use ${name(c.b[0])}`] : [name(c.b[0]), `${name(c.b[1])}. It stays until you change it back.`, 'Swap it'];
   const html = `<div class="rt sk"><h1>Stuck at ${kg(x.from)} kg</h1><p class="rt-ld">${n} workouts without beating your best from ${nice(best.date)}, ${x.weeks} weeks before the last one.${cut ? ' You are losing weight, so holding your strength is already good.' : ''}</p>${rows.map(y => `<div class="ck"><span>${nice(y.date)}<small>${line(y)}</small></span><b class="${y === best ? '' : 'w'}">${kg(Math.max(...y.sets.map(s => s.w)))} kg</b></div>`).join('')}
-    <h2 class="sp-h">${on ? 'Set for next time' : 'Try this next time'}</h2><div class="rt-fc"><div><h2>${U().esc(c.b[0])}, ${U().esc(c.b[1].replace(' clean reps', ''))}</h2></div><p>${two ? 'Lighter once, with every rep clean. Then build back up past ' + kg(x.from) + ' kg. A short step back often gets a lift moving again.' : 'Keep the weight and make every rep clean.'}</p></div><div class="rt-bt">${on ? '<button class="fx-quiet" data-sk="undo">Undo</button>' : `<button class="fx-go" data-sk="yes">Use ${kg(x.w)} kg</button><button class="fx-quiet" data-sk="no">Keep ${kg(x.from)} kg</button>`}</div></div>`;
+    <h2 class="sp-h">${on ? 'Set for next time' : 'Try this next time'}</h2><div class="rt-fc"><div><h2>${what[0]}</h2></div><p>${k === x.fix.k ? `${name(x.fix.why)} ` : ''}${what[1]}</p></div><div class="rt-bt">${on ? '<button class="fx-quiet" data-sk="undo">Undo</button>' : `<button class="fx-go" data-sk="yes">${what[2]}</button><button class="fx-quiet" data-sk="no">Change nothing</button>`}</div>${on || !others.length ? '' : `<h2 class="sp-h">Or try</h2><div class="sk-o">${others.map(o => `<button class="fx-quiet" data-skpick="${o}">${LABEL[o]}</button>`).join('')}</div>`}</div>`;
   if (first) return U().openSheet(html, { title: cap(A().lift(x.name)), kind: U().act.lift(x.name).kind }); const s = $('#fxSheet .sk'); if (!s) return; s.outerHTML = html; const b = $('.sk [data-sk]'); if (b) b.focus({ preventScroll: true });
 }
 
@@ -51,7 +53,8 @@ async function older() {
 }
 document.addEventListener('click', e => {
   const s = e.target.closest('[data-stuck]'); if (s) return stuck(s.dataset.stuck); if (e.target.closest('[data-patterns]')) { show(true); return older(); }
-  const b = e.target.closest('[data-sk]'); if (!b || !m) return; const k = b.dataset.sk; if (k === 'yes') A().tap(m, () => m.c.no ? U().closeSheet(true) : draw()); if (k === 'no') { U().closeSheet(true); U().toast('Left as it was'); } if (k === 'undo') { if (A().undo(m.id)) { m = { q: m.q, c: m.c }; U().toast('Undone'); } draw(); }
+  const pk = e.target.closest('[data-skpick]'); if (pk && m && info) { const c = make(info.x, pk.dataset.skpick); if (c.no) return U().toast(c.why); m = { q: Q(info.x, pk.dataset.skpick), c, k: pk.dataset.skpick }; return draw(); }
+  const b = e.target.closest('[data-sk]'); if (!b || !m) return; const k = b.dataset.sk; if (k === 'yes') A().tap(m, () => m.c.no ? U().closeSheet(true) : draw()); if (k === 'no') { U().closeSheet(true); U().toast('Left as it was'); } if (k === 'undo') { if (A().undo(m.id)) { m = { q: m.q, c: m.c, k: m.k }; U().toast('Undone'); } draw(); }
 });
 window.forgeWhy = { patterns, split };
 })();

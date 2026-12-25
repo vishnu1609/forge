@@ -45,10 +45,11 @@ function fix(r) {
 }
 /* a change FORGE can make itself: a calorie step the weight trend asks for, or a stuck lift 10% lighter once. What he chose for this week stays */
 function change(r) {
-  const A = window.forgeAct, L = A.log().filter(x => x.wk === r.D.to).pop(), T = m => { const c = m.c; return { t: c.k === 'reset' ? `Go lighter on ${A.lift(c.name)} once` : `Move calories to ${c.b[0]}`, s: c.sub || c.note, m }; };
+  const A = window.forgeAct, L = A.log().filter(x => x.wk === r.D.to).pop(), T = m => { const c = m.c; return { t: c.k === 'reset' ? `Go lighter on ${A.lift(c.name)} once` : c.k === 'range' ? `New reps for ${A.lift(c.name)}` : c.k === 'swap' ? `Swap ${c.a[0]}` : c.k === 'sets' ? `${c.title} of ${A.lift(c.name)}` : `Move calories to ${c.b[0]}`, s: c.sub || c.note, m }; };
   if (L && L.c) return T({ q: L.q, c: L.c, id: L.id, wk: r.D.to }); if (read('review_skip', '') === r.D.to || r.D.to < U().act.dayAt(U().today(), -6)) return null;
   const t = window.forgeTune.check(), make = q => { const c = A.make(q); return c.no ? null : T({ q, c, wk: r.D.to }); }; if (t.s === 'ask') { const m = make({ do: 'target', kcal: t.N.cal - t.d + t.next }); if (m) return m; }
-  const S = stalled()[0]; return S ? make({ do: 'reset', lift: S.name }) : null;
+  const S = stalled()[0], q = S && (S.fix.k === 'swap' ? { do: 'swap', from: S.name, to: S.alt } : { do: S.fix.k, lift: S.name }); if (q) { const m = make(q) || make({ do: 'reset', lift: S.name }); if (m) return m; }
+  const v = window.forgeTips.pick(); return v ? make(v) : null;
 }
 const stalled = since => [...new Set(read('workout', []).filter(l => l && l.date).map(l => l.exercise))].map(n => U().act.stuck(n, since)).filter(Boolean).sort((a, b) => b.weeks - a.weeks);
 const cell = (t, v, s) => `<div><dt>${t}</dt><dd>${v}</dd><p>${s}</p></div>`;

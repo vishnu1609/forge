@@ -44,7 +44,7 @@ function body(f, need, path, least) {
   return { n: Q.length, now, y, past: weekly(Q), fast: L.k > 1.5, up: L.k < 0 && togo < 0, lo: w => mid(w) - h(w), hi: w => mid(w) + h(w) };
 }
 function strength(re) {
-  const u = U(), names = [...new Set(read('workout', []).map(l => l && l.exercise).filter(n => n && re.test(n)))], H = names.map(n => u.history(n)).sort((a, b) => b.length - a.length)[0] || [], P = recent(H.filter(h => h.sets.some(s => s.w > 0)).map(h => ({ date: h.date, y: Math.max(...h.sets.map(s => u.e1rm(s.w, s.r))) })).reverse(), 10).map(p => ({ ...p, w: u.weekOf(p.date) })), no = ready(P, 5); if (no) return { need: 5, ...no, have: Math.min(no.have, 5) };
+  const u = U(), names = [...new Set(read('workout', []).map(l => l && l.exercise).filter(n => n && re.test(n)))], H = names.map(n => u.history(n)).sort((a, b) => b.length - a.length)[0] || [], P = recent(u.tops(H), 10).map(p => ({ ...p, w: u.weekOf(p.date) })), no = ready(P, 5); if (no) return { need: 5, ...no, have: Math.min(no.have, 5) };
   const now = u.weekOf(u.today()), t0 = P[0].date, L = line(P.map(p => [gap(t0, p.date) / 7, p.y])), y = mean(P.slice(-3).map(p => p.y)), cap = y * .02, a = Math.max(-cap, Math.min(cap, L.k - L.e)), b = Math.max(-cap, Math.min(cap, L.k + L.e)), fade = (n, h) => h / Math.LN2 * (1 - 2 ** (-n / h)), G = w => [a, b].flatMap(p => [y + p * fade(w - now, 12), y + p * fade(w - now, 4)]), h = w => (w - now) / (END - now);
   return { n: P.length, now, y, past: weekly(P), lo: w => Math.min(...G(w)) - h(w), hi: w => Math.max(...G(w)) + h(w) };
 }
@@ -67,6 +67,7 @@ function openForecast() {
     on.forEach(l => { h += box(l.name + ' max', span(l, 'kg'), chart(l, l.name + ' max', 'kg'), `${plural(l.n, 'session')}. ${l.lo(END) + l.hi(END) < l.y * 2 ? 'It has been slipping lately, and this carries that on.' : 'Gains get slower as the weeks go on.'}`); });
     if (W.need) h += wait('Weight', W, 'Weigh-ins, over at least 3 weeks. Three mornings a week is plenty.', 'weigh-in'); if (S.need) h += wait('Waist', S, 'Tape checks, a week apart.', 'tape check');
     if (!on.length) h += wait(off[0].name, off[0], 'Sessions with a weight logged. Each main lift counts on its own.', 'session'); else if (off.length) h += `<p class="fx-note">Not enough sessions yet: ${off.map(l => `${l.name.toLowerCase().replace('romanian', 'Romanian')} ${l.have} of 5`).join(', ')}.</p>`;
+    h += window.forgeTips.whatIf(F);
     if (any) h += '<details class="fx-more"><summary>How this is worked out</summary><p>Only from your own logs of the last 10 weeks. For weight and waist, FORGE checks how much of the plan’s expected change really happens and carries that on, with the diet break and the small bulk included. For lifts, it carries on your weekly gain and lets it fade. Weeks you skip push week 32 back. It is an estimate, not a promise.</p></details>';
   }
   U().openSheet(`<div class="rt">${h}</div>`, { title: 'Where this is heading', kind: 'upper' });
@@ -104,5 +105,5 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-mileshare]') && mile && mile.share) { const s = mile.share; window.forgeShare.open({ kind: /squat|deadlift|thrust/i.test(s.lift) ? 'lower' : 'upper', lift: s.lift, k: /squat|deadlift|thrust/i.test(s.lift) ? .85 : .12, top: 'Milestone', big: s.big, unit: s.unit, lines: [s.line], date: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) }); return; }
   if (due) soon(700);
 });
-window.forgeReturn = { consist, forecast, earned };
+window.forgeReturn = { END, consist, forecast, earned };
 })();

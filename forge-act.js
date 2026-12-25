@@ -69,9 +69,19 @@ const MAKE = {
   reset(q) {
     const x = X().stuck(q.lift); if (!x) return stop('That lift is not stuck any more.', ''); const e = X().lift(q.lift), p = U().liftPlan(e);
     return { k: 'reset', name: x.name, title: 'Lighter weight once', sub: `${cap(X().spoken(x.name))} has not moved in ${x.weeks} weeks, so go lighter once and build back up.`, a: [kg(x.from) + ' kg', reps(p)], b: [kg(x.w) + ' kg', `${p.sets} sets of ${e.hi} clean reps`], put: { lift: X().key(x.name), w: x.w, from: x.from } };
+  },
+  /* the next two also come only from FORGE's own rules (forge-rules.js), never from the coach */
+  range(q) {
+    const x = X().stuck(q.lift), e = X().lift(q.lift); if (!x || !e) return stop('That lift is not stuck any more.', ''); const r = window.forgeRules.range(e.lo, e.hi, X().hurts(e.name)); if (!r) return stop('A new rep range does not suit this lift.', ''); const p = U().liftPlan(e), w = window.forgeRules.load(Math.max(0, ...U().tops(U().history(e.name).slice(0, 3)).map(t => t.y)), Math.round((r[0] + r[1]) / 2), e.step, e.bar ? e.barKg : e.step);
+    return { k: 'range', name: x.name, title: 'New rep range', sub: `${cap(X().spoken(x.name))}, until you change it back.`, a: [`${e.lo}–${e.hi} reps`, kg(x.from) + ' kg last time'], b: [`${r[0]}–${r[1]} reps`, `${p.sets} sets, about ${kg(w)} kg`], put: { lift: X().key(e.name), lo: r[0], hi: r[1] } };
+  },
+  sets(q) {
+    const e = X().lift(q.lift), b = X().base(q.lift), d = q.d === 1 || q.d === -1 ? q.d : 0; if (!e || !b || !d) return stop('That lift is not in your plan.', ''); const n = e.sets + d, all = n - b.sets; if (n < 2 || n > 5 || Math.abs(all) > 2) return stop('That lift has enough changes already.', 'FORGE keeps every lift between 2 and 5 sets.');
+    return { k: 'sets', name: e.name, title: d > 0 ? 'One more set' : 'One set less', sub: `${cap(X().spoken(e.name))}, every week until you change it back.`, a: [`${e.sets} sets`, `${e.lo}–${e.hi} reps`], b: [`${n} sets`, 'Same weight and reps'], note: q.why || '', put: { lift: X().key(e.name), d: all } };
   }
 };
-function propose(q) { if (!q || typeof q !== 'object' || q.broken) return stop('The suggested change could not be read.', 'Ask again in other words.'); const f = Object.hasOwn(MAKE, q.do) && q.do !== 'reset' ? MAKE[q.do] : null; if (!f) return stop('That is not something the coach can change.', 'It can swap a lift, move a day, shorten today, log food or change the calorie target.'); try { return f(q); } catch (e) { console.warn('Change not understood:', e); return stop('The suggested change could not be read.', 'Ask again in other words.'); } }
+const MINE = ['reset', 'range', 'sets'];
+function propose(q) { if (!q || typeof q !== 'object' || q.broken) return stop('The suggested change could not be read.', 'Ask again in other words.'); const f = Object.hasOwn(MAKE, q.do) && !MINE.includes(q.do) ? MAKE[q.do] : null; if (!f) return stop('That is not something the coach can change.', 'It can swap a lift, move a day, shorten today, log food or change the calorie target.'); try { return f(q); } catch (e) { console.warn('Change not understood:', e); return stop('The suggested change could not be read.', 'Ask again in other words.'); } }
 
 /* ───────── apply and undo ───────── */
 const log = () => { const l = D().get('coach_log', []); return Array.isArray(l) ? l.filter(x => x && x.id && x.k && x.was && x.put) : []; }, find = id => log().find(x => x.id === id), keep = x => D().put('coach_log', [...log().filter(y => y.id !== x.id), x].slice(-30));
@@ -84,16 +94,18 @@ const DO = {
   short({ time }) { const d = U().today(), was = { [d]: dayBit(d, ['time', 'home']) }, now = { [d]: { time, home: null } }; window.forgeDay.set(now); return [was, now]; },
   food({ items }) { return [{}, { day: U().today(), ids: F().put(items) }]; },
   target({ d }) { return T().put(d); },
-  reset({ lift, w, from }) { const was = part('resets', lift), now = { w, from, date: U().today() }; setIn('resets', lift, now); return [was, now]; }
+  reset({ lift, w, from }) { const was = part('resets', lift), now = { w, from, date: U().today() }; setIn('resets', lift, now); return [was, now]; },
+  range({ lift, lo, hi }) { const was = part('range', lift), now = { lo, hi, at: U().today() }; setIn('range', lift, now); return [was, now]; },
+  sets({ lift, d }) { const was = part('vol', lift), now = d ? { d, at: U().today() } : null; setIn('vol', lift, now); return [was, now]; }
 };
-const holds = { swap: x => same(part('swap', x.put.from), x.now), reset: x => same(part('resets', x.put.lift), x.now), target: x => T().is(x.now), food: x => F().has(x.now.day, x.now.ids) };
+const holds = { range: x => same(part('range', x.put.lift), x.now), sets: x => same(part('vol', x.put.lift), x.now), swap: x => same(part('swap', x.put.from), x.now), reset: x => same(part('resets', x.put.lift), x.now), target: x => T().is(x.now), food: x => F().has(x.now.day, x.now.ids) };
 holds.move = holds.short = x => Object.keys(x.now).every(d => same(dayBit(d, Object.keys(x.now[d])), x.now[d]));
 /* a day that has been trained keeps its workout, and food is only taken back on its own day */
 const can = x => !x.undone && holds[x.k](x) && !(x.k === 'move' && Object.keys(x.now).some(d => d >= x.day && d < U().today() || X().doneOn(d))) && !(x.k === 'short' && (x.day !== U().today() || X().doneOn(x.day) || D().get('active', null))) && !(x.k === 'food' && x.day !== U().today());
 function apply(c, extra) { const [was, now] = DO[c.k](c.put); const x = { id: D().uid(), k: c.k, day: U().today(), t: Date.now(), title: c.title, text: c.rows ? c.rows.map(r => `${r[0]}: ${r[2]}`).join(', ') : c.foods ? c.foods.map(f => f.n).join(', ') : `${c.a[0]} to ${c.b[0]}`, put: c.put, was: was || {}, none: !was, now, ...extra }; keep(x); X().refresh(); return x; }
 function undo(id) {
   const x = find(id); if (!x || x.undone) return false; if (!can(x)) { U().toast('This has changed since, so it can’t be undone here'); return false; } const was = x.none ? null : x.was;
-  if (x.k === 'swap') setIn('swap', x.put.from, was); if (x.k === 'reset') setIn('resets', x.put.lift, was); if (x.k === 'target') T().undo(x.now, was); if (x.k === 'food') F().take(x.now.day, x.now.ids); if (x.k === 'move' || x.k === 'short') window.forgeDay.set(was);
+  if (x.k === 'swap') setIn('swap', x.put.from, was); if (x.k === 'reset') setIn('resets', x.put.lift, was); if (x.k === 'range') setIn('range', x.put.lift, was); if (x.k === 'sets') setIn('vol', x.put.lift, was); if (x.k === 'target') T().undo(x.now, was); if (x.k === 'food') F().take(x.now.day, x.now.ids); if (x.k === 'move' || x.k === 'short') window.forgeDay.set(was);
   keep({ ...x, undone: true }); X().refresh(); return true;
 }
 
@@ -109,7 +121,7 @@ function card(m, i) {
 }
 /* checked again on the tap: the plan, the food log or the date may have moved since the card was drawn */
 function tap(m, redraw, extra) {
-  if (m.id || m.busy) return; const c = m.c.no ? m.c.near : m.c, again = (m.q.do === 'reset' ? MAKE.reset : propose)(m.q), now = again.no ? again.near : again;
+  if (m.id || m.busy) return; const c = m.c.no ? m.c.near : m.c, again = (MINE.includes(m.q.do) ? MAKE[m.q.do] : propose)(m.q), now = again.no ? again.near : again;
   if (!now || !same(now.put, c.put) || !same(now.a, c.a) || !same(now.b, c.b) || !same(now.rows, c.rows)) { m.c = again; redraw(); U().toast('Your plan changed since. Check it again.'); return; }
   m.id = apply(c, extra).id; redraw(); U().toast(c.k === 'food' ? `${n0(c.foods.reduce((s, f) => s + f.kcal, 0))} kcal added` : 'Done. You can undo it.');
 }
