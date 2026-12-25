@@ -1000,7 +1000,7 @@ test.describe('Calorie target', () => {
 
   test('too slow: suggests one step, changes nothing until approved, then meals, totals and Coach follow', async ({ page }) => {
     const errors = trackErrors(page); await open(page, '#fuel', make(-.1)); await expect(card(page)).toContainText('Try 2,230 kcal'); await expect(card(page)).toContainText('Leave out the rotte at lunch'); expect(await stored(page, 'program')).toBeNull(); await expect(page.locator('#fxFuelHero h1')).toHaveText('2,380'); await noHorizontalScroll(page);
-    await page.locator('#fxNav [data-go="today"]').last().click(); await page.locator('.tn-tip').click(); await expect(card(page)).toBeInViewport();
+    await page.locator('#fxNav [data-go="today"]').last().click(); await page.locator('.tn-tip[data-to="fxTune"]').click(); await expect(card(page)).toBeInViewport();
     await page.locator('[data-tune="yes"]').click(); await expect(page.locator('#fxFuelHero h1')).toHaveText('2,230'); await expect(page.locator('#fxKcal')).toHaveText('2,230'); await expect(card(page)).toContainText('Still learning');
     await page.locator('[data-mealinfo="1"]').click(); await expect(page.locator('#fxMeals .fx-dots')).not.toContainText('rotte'); await expect(page.locator('#fxMeals')).toContainText('715 kcal');
     const N = await page.evaluate(() => { const n = window.forgeTune.target(0), k = re => n.meals.reduce((s, m) => s + +m.macros.match(re)[1], 0); return [n.cal, k(/(\d+)\s*kcal/), n.carbs, k(/C:\s*(\d+)/), n.protein, k(/P:\s*(\d+)/), window.forgeUI.coachData().food.target]; }); expect(N[0]).toBe(N[1]); expect(N[2]).toBe(N[3]); expect(N[4]).toBe(N[5]); expect(N[6]).toContain('2230 kcal');
