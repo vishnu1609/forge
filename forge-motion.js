@@ -110,9 +110,11 @@ function panther(host, anchor, scrollFades) {
 }
 
 /* ───────── the athlete: the 3D body from forge-athlete.js, in time with the lift's tempo ───────── */
-const beats = s => { const m = String(s || '').match(/\d+/g); const v = m && m.length >= 3 ? m.map(Number) : [2, 0, 1, 1]; return [Math.max(v[0], 1.2), v[1], Math.max(v[2], .85), Math.max(v[3] || 0, .35)]; };
+const beats = s => { const m = String(s || '').match(/\d+/g); const v = m && m.length >= 3 ? m.map(Number) : [2, 0, 1, 1]; const b = [Math.max(v[0], 1.2), v[1], Math.max(v[2], .85), Math.max(v[3] || 0, .35)]; if (b[1] < .35) { b[0] -= .35 - b[1]; b[1] = .35; } return b; };
 const ease = k => k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2, press = k => 1 - Math.pow(1 - k, 2.2) * (1 - k * .25);
-const BEAT = ['Ease', 'Stretch', 'Drive', 'Squeeze'];
+const BEAT = ['Ease', 'Stretch', 'Drive', 'Squeeze'], TINT = ['#2f86ff', '#9a55ff', '#ff7614', '#ffb51f'];
+/* the moment each phase is held at, and where the clock carries on from */
+const HOLD = [.5, 1, .5, 0], holdAt = (b, n) => n === 0 ? b[0] / 2 : n === 1 ? b[0] + b[1] * .5 : n === 2 ? b[0] + b[1] + b[2] / 2 : b[0] + b[1] + b[2] + b[3] * .3;
 function phaseAt(b, t) {
   let x = t % (b[0] + b[1] + b[2] + b[3]); if (x < b[0]) return { k: ease(x / b[0]), n: 0, left: b[0] - x };
   x -= b[0]; if (x < b[1]) return { k: 1, n: 1, left: b[1] - x };
@@ -128,9 +130,9 @@ function athlete(host) {
   const el = (cls, on) => { if (!on) return null; const p = document.createElement('p'); p.className = cls; p.setAttribute('aria-hidden', 'true'); host.append(p); return p; };
   const quiet = host.dataset.quiet != null, tag = el('fm-beat', !quiet), cap = el('fm-cap', host.dataset.cap != null), names = host.dataset.demo.split('|'), x = c.getContext('2d');
   const root = host.closest('[data-steps]');
-  let cur = -1, ex, B, walk, began = 0, sum = 4, shown = 0, label = '', yaw = 0, vel = 0, grab = null, swap = null, K = [1, 1, 1], K2 = K, fat = null, turn = null, now = null;
+  let cur = -1, ex, B, walk, began = 0, sum = 4, shown = 0, label = '', yaw = 0, vel = 0, grab = null, swap = null, K = [1, 1, 1], K2 = K, fat = null, turn = null, now = null, tint = null, kk = null, held = null, sides = 0;
   const load = (i, t) => {
-    cur = i; const n = swap || names[i]; ex = (window.forgeEx || {})[n.toLowerCase()] || { name: n, equip: '', groups: [], tempo: '' }; walk = A3().alternates(n);
+    cur = i; const n = swap || names[i]; ex = (window.forgeEx || {})[n.toLowerCase()] || { name: n, equip: '', groups: [], tempo: '' }; walk = A3().alternates(n); sides = A3().sides(n); held = null; kk = null;
     B = walk ? [.62, 0, .62, 0] : n === 'idle' ? [2.6, 0, 2.6, 0] : beats(ex.tempo); sum = B[0] + B[1] + B[2] + B[3]; began = t; shown = 0;
     if (cap) cap.textContent = n.replace(/\s*\(.*/, ''); K = rgb(css(host, host.forgeMap ? '--upper' : '--k') || '#1dacd6'); K2 = host.forgeMap || host.forgeLit && names[0] === 'idle' ? rgb(css(host, '--lower') || '#ff2d78') : K;
   };
@@ -142,15 +144,23 @@ function athlete(host) {
     const Q = host.forgeLink; if (Q) { if (Q.t !== t) { Q.clk += (Q.t == null ? 0 : Math.min(.1, t - Q.t)) * Q.speed; if (Q.turn != null) { Q.yaw = calm() ? Q.turn : mixTo(Q.yaw, Q.turn, dt); if (Math.abs(Q.turn - Q.yaw) < .004) { Q.yaw = Q.turn; Q.turn = null; } } Q.t = t; } if (grab) Q.yaw = yaw; else { yaw = Q.yaw; vel = 0; } }
     if (cur < 0) load(0, t); if (names.length > 1 && t - began > Math.max(sum * 2, 5) && !calm() && !grab) load((cur + 1) % names.length, t);
     let ph = calm() && !(Q && Q.speed !== 1 && Q.go) ? { k: swap || names[cur] === 'idle' ? 0 : Q ? Q.still : .55, n: -1, left: 0 } : phaseAt(B, host.forgePace ? host.forgePace() : Q ? Q.clk : t - began);
-    if (host.forgeBad && !calm()) { const f = A3().flaw(names[cur]); if (f && f.quick) { const p = phaseAt([.3, 0, .28, .12], Q ? Q.clk : t); ph = { ...ph, k: p.k }; } if (f) ph = { ...ph, k: f.part[0] + (f.part[1] - f.part[0]) * ph.k }; } if (!grab) { yaw += vel; vel *= .94; }
-    const work = calm() ? 1 : [.62, .8, 1, .95][ph.n]; x.clearRect(0, 0, W, H); x.globalAlpha = calm() ? 1 : Math.min(1, shown);
+    const hold = Q ? Q.hold : host.forgeHold, clk = host.forgePace ? host.forgePace() : Q ? Q.clk : t - began, still = names[cur] === 'idle' || walk || !!swap;
+    /* lifts done one side at a time change sides where both sides look the same */
+    let side = !sides || calm() && hold == null ? 0 : Math.floor((sides === 1 ? clk + B[2] + B[3] : clk) / sum) & 1;
+    if (hold != null && !still) {
+      if (!held || held.n !== hold) { held = { n: hold, side: held ? held.side : side }; if (!Q) began = t - holdAt(B, hold) - (held.side !== (sides === 1 && hold > 1 ? 1 : 0) ? sum : 0); }
+      side = held.side; kk = kk == null || calm() ? HOLD[hold] : kk + (HOLD[hold] - kk) * Math.min(1, dt * 9); if (Math.abs(kk - HOLD[hold]) < .002) kk = HOLD[hold]; ph = { k: kk, n: hold, left: 0 };
+    } else { held = null; if (!still && ph.n >= 0) { kk = kk == null ? ph.k : kk + (ph.k - kk) * Math.min(1, dt * 22); if (Math.abs(kk - ph.k) < .03) kk = ph.k; ph = { ...ph, k: kk }; } else kk = null; }
+    { const c = rgb(TINT[ph.n < 0 ? 2 : ph.n]); tint = !tint || calm() ? c : tint.map((v, i) => v + (c[i] - v) * Math.min(1, dt * 16)); }
+    if (host.forgeBad && !calm() && hold == null) { const f = A3().flaw(names[cur]); if (f && f.quick) { const p = phaseAt([.3, 0, .28, .12], Q ? Q.clk : t); ph = { ...ph, k: p.k }; } if (f) ph = { ...ph, k: f.part[0] + (f.part[1] - f.part[0]) * ph.k }; } if (!grab) { yaw += vel; vel *= .94; }
+    const work = calm() ? 1 : [.62, .8, 1, .95][ph.n] || .8; x.clearRect(0, 0, W, H); x.globalAlpha = calm() ? 1 : Math.min(1, shown);
     const m = host.forgeMap, goal = host.forgeFat; if (goal != null) fat = fat == null || calm() ? goal : fat + (goal - fat) * Math.min(1, dt * 7);
     if (turn != null && !grab) { const go = turn - yaw; yaw += go * Math.min(1, dt * 5); vel = 0; if (Math.abs(go) < .01) turn = null; }
-    now = { k: ph.k, bad: !!host.forgeBad, cmp: !!Q, breath: swap && !calm() ? breath() : null, spin: yaw + (calm() || m || Q ? 0 : Math.sin(t * .4) * .30), K, K2, work, lit: host.forgeLit, map: !!m, sel: m && m.sel, fat, pad: +host.dataset.pad || 1.1, dy: +host.dataset.dy || 0 };
+    now = { k: ph.k, bad: !!host.forgeBad, cmp: !!Q, breath: swap && !calm() ? breath() : null, spin: yaw + (calm() || m || Q ? 0 : Math.sin(t * .4) * .30), K, K2, work, n: ph.n, side, tint: still || host.forgeLit || m ? null : tint, path: !still && !m && (!quiet || !!Q), load: swap ? null : host.forgeLoad, lit: host.forgeLit, map: !!m, sel: m && m.sel, fat, pad: +host.dataset.pad || 1.1, dy: +host.dataset.dy || 0 };
     const ok = A3().draw(x, W, H, ex, now);
     x.globalAlpha = 1; if (!ok) return false; shown += dt * 3.5; host.classList.add('is-on');
-    const lab = ph.n < 0 || walk || swap || quiet && !root ? '' : ph.n + '|' + Math.ceil(ph.left - .02);
-    if (lab !== label) { label = lab; if (tag) tag.innerHTML = lab ? `<b>${BEAT[ph.n]}</b>${B[ph.n] >= 1 ? Math.ceil(ph.left - .02) : ''}` : ''; if (root) $$('[data-step]', root).forEach(l => l.classList.toggle('now', !!lab && +l.dataset.step === ph.n)); }
+    const lab = ph.n < 0 || walk || swap || quiet && !root ? '' : ph.n + '|' + Math.ceil(ph.left - .02) + (hold != null ? 'h' : '');
+    if (lab !== label) { label = lab; if (tag) tag.innerHTML = lab ? `<b style="--p:${TINT[ph.n]}">${BEAT[ph.n]}</b>${hold == null && B[ph.n] >= 1 ? Math.ceil(ph.left - .02) : ''}` : ''; if (root) $$('[data-step]', root).forEach(l => l.classList.toggle('now', !!lab && +l.dataset.step === ph.n)); }
   } });
   /* drag sideways to look around the lift */
   host.addEventListener('pointerdown', e => { grab = { x: e.clientX, y: yaw, x0: e.clientX, y0: e.clientY, t: e.timeStamp }; vel = 0; turn = null; });
@@ -158,6 +168,7 @@ function athlete(host) {
   host.addEventListener('pointerup', e => { const g = grab; grab = null; if (!g || !host.forgeMap || !now || e.timeStamp - g.t > 500 || Math.hypot(e.clientX - g.x0, e.clientY - g.y0) > 9) return; const r = c.getBoundingClientRect(), hit = A3().draw(x, c.width, c.height, ex, { ...now, pick: [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height] }); if (hit) host.forgeMap.tap(hit); });
   ['pointercancel', 'pointerleave'].forEach(n => host.addEventListener(n, () => { grab = null; }));
   /* redraw a still frame, or turn him to show his front or back */
+  host.forgeNow = () => now;
   host.forgeRedo = side => { if (side != null) { if (calm()) yaw = side; else turn = side; } part.still = false; wake(); };
 }
 
@@ -258,7 +269,7 @@ function best(o, p) {
 /* ───────── workout moments ───────── */
 let hero = null, done = null;
 const kOf = el => css(el, '--k') || '#1dacd6';
-window.forgeMotion = {
+window.forgeMotion = { BEAT, TINT, holdAt,
   inhale, beats, phaseAt,
   scan, claws, burst, knows: n => !!A3() && A3().knows(n), pulse,
   start(go) { if (calm()) return go(); if (hero) hero.roar(); claws(kOf($('#hero')), go); },

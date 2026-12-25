@@ -647,7 +647,7 @@ function howList(e) {
 function openLift(name, id) {
   const e = EX[key(name)]; if (!e) return; const p = plan(e, !eases(id)), hist = history(e.name).slice(0, 4), b = best(history(e.name)), P = PROGRAM[id], i = P && P.ex.length ? sess(id).L.findIndex(x => key(x.e.name) === key(name)) : -1, vid = API().EXERCISE_VIDEOS[e.name];
   const el = openSheet(`<div data-steps>
-    <div class="fx-stage sh-stage" data-demo="${esc(e.name)}"></div><p class="sh-hint">Drag to turn</p>
+    <div class="fx-stage sh-stage" data-demo="${esc(e.name)}"></div><p class="sh-hint">Drag to turn</p>${HOW(e.name) ? phaseBar(e.name) : ''}
     <h1>${esc(e.name)}</h1><p class="sh-sub">${esc(e.equip.replace(/ · STRENGTH/, ''))}</p>${HOW(e.name) ? `<button class="fx-quiet wide fc-open" data-form-check="${esc(e.name)}">Check my form</button>` : ''}
     <dl class="fx-big"><div><dd>${p.sets} × ${esc(p.range)}</dd><dt>sets × reps</dt></div><div><dd>${p.w ? kg(p.w) + ' kg' : '–'}</dd><dt>${p.w ? 'lift today' : 'no weight yet'}</dt></div><div><dd>${clock(e.rest)}</dd><dt>rest</dt></div></dl>
     <p class="fx-note">${esc(p.why)}</p>
@@ -656,6 +656,7 @@ function openLift(name, id) {
     <details class="fx-more"><summary>Coaching notes</summary><p>${e.cue}</p></details>
     ${hist.length ? `<h2>Last times</h2><ul class="fx-recs">${hist.map(h => `<li><span>${shortDate(h.date)}</span><b>${[...new Set(h.sets.map(s => s.w))].map(w => (w ? kg(w) + ' × ' : '') + h.sets.filter(s => s.w === w).map(s => s.r).join(', ')).join(' / ')}</b></li>`).join('')}</ul>${b.e ? `<p class="fx-note">Best ever: ${kg(b.w)} kg × ${b.r[b.w]}</p>` : ''}` : ''}
     <div class="sh-foot">${i >= 0 ? `<button class="fx-go" data-startat="${id}" data-name="${esc(e.name)}">Start here</button>` : ''}${vid ? `<button class="fx-quiet" data-video="${esc(e.name)}">Watch a video</button>` : ''}</div><button class="fx-text" data-pain="${esc(e.name)}">Something hurts on this lift</button>`, { title: '', kind: e.kind, lift: name });
+  const st = $('.sh-stage', el); if (st) st.forgeLoad = loadFor(e, p.w);
   const lit = {}; e.groups.forEach((g, j) => { lit[g] = j ? .35 : 1; }); paint($('.fx-bodies', el), lit);
 }
 
@@ -673,12 +674,24 @@ function renderLevels() {
     return `<li><button data-lift="${esc(name || '')}" data-level="${e ? n + 1 : 0}" aria-label="${title}: ${e ? `level ${n + 1}, ${LEVELS[n]}` : 'not started'}"><span class="lv-cat" style="--p:${e ? p.toFixed(3) : 0}" aria-hidden="true"></span><span class="lv-txt"><span>${title}</span><b>${e ? LEVELS[n] : 'Not started'}</b><i>${e ? `Level ${n + 1} of 6. Est. max ${kg(Math.round(e))} kg` : 'Log it once to get a level'}</i><u aria-hidden="true">${steps.map((_, k) => `<s class="${k < n ? 'on' : ''}" style="--p:${k === n && e ? p.toFixed(3) : 0}"></s>`).join('')}</u><em>${!e ? '' : hi ? `${kg(Math.ceil(hi - e))} kg more for ${LEVELS[n + 1]}` : 'Top level'}</em></span></button></li>`; }).join('')}</ul><p class="fx-note">FORGE’s own ladder, based on your estimated one-rep max and body weight. It is not an official standard.</p>`}`;
 }
 
+/* four buttons that hold him in one part of the rep */
+const HINT = 'Tap a part to hold him there.', still4 = n => /farmer/i.test(n);
+const phaseBar = n => still4(n) || !FM() ? '' : `<div class="rep-parts"><div role="group" aria-label="Hold one part of the rep">${FM().BEAT.map((t, i) => `<button data-phase="${i}" aria-pressed="false" style="--p:${FM().TINT[i]}">${t}</button>`).join('')}</div><p aria-live="polite">${HINT}</p></div>`;
+function holdPhase(b) {
+  const box = b.closest('.rep-parts'), on = b.getAttribute('aria-pressed') !== 'true', n = +b.dataset.phase, form = $('#fcGood'), host = form || $('.fx-stage', b.closest('[data-steps]')), lift = host.dataset.demo;
+  $$('button', box).forEach(q => q.setAttribute('aria-pressed', on && q === b)); $('p', box).textContent = on ? HOW(lift).steps[n] : HINT;
+  if (form) { link.hold = on ? n : null; link.clk = FM().holdAt(FM().beats(EX[key(lift)].tempo), n); formRedo(); } else { host.forgeHold = on ? n : null; if (host.forgeRedo) host.forgeRedo(); }
+}
+/* the weight on his bar is the weight you typed */
+const loadFor = (e, w) => !w ? null : e.bar ? { w, bar: e.barKg, out: plates(w, e.barKg).out } : { w };
+
 /* ───────────── form check: right and wrong, side by side ───────────── */
 let link = null;
 function openForm(name) {
   const e = EX[key(name)], h = e && HOW(e.name); if (!h) return; const base = window.forgeAthlete.yaw(e.name), stage = (id, t, s) => `<figure class="fc" data-side="${id}"><div class="fx-stage" id="fc${id}" data-demo="${esc(e.name)}" data-quiet></div><figcaption><b>${t}</b><span>${esc(s)}</span></figcaption></figure>`;
-  link = { clk: 0, yaw: 0, speed: 1, t: null, turn: null, still: /raise|crunch|thrust|fly|incline|shoulder|overhead press|curl/i.test(e.name) ? .04 : .96, base };
+  link = { clk: 0, yaw: 0, speed: 1, t: null, turn: null, hold: null, still: /raise|crunch|thrust|fly|incline|shoulder|overhead press|curl/i.test(e.name) ? .04 : .96, base };
   const el = openSheet(`<h1 class="fc-h">${esc(e.name)}</h1><div class="fc-pair ${window.forgeAthlete.lying(e.name) ? 'wide' : ''}">${stage('Good', 'Right', h.steps[2])}${stage('Bad', 'Mistake', h.avoid)}</div>
+    ${phaseBar(e.name)}
     <div class="fx-seg" role="group" aria-label="Speed">${[[1, 'Normal'], [.3, 'Slow'], [0, 'Pause']].map(([v, t]) => `<button data-fc="${v}" aria-pressed="${v === 1}">${t}</button>`).join('')}</div>
     <div class="fx-seg" role="group" aria-label="View">${[[0, 'Front'], [90, 'Side'], [180, 'Back']].map(([v, t]) => `<button data-fcturn="${v}" aria-pressed="false">${t}</button>`).join('')}</div>
     <p class="fx-note">Drag either one and both turn. The circle marks where it goes wrong.</p><h2>How to do it</h2>${howList(e)}<button class="fx-go wide" data-sheet="close">Got it</button>`, { title: 'Form check', kind: e.kind });
@@ -1003,11 +1016,11 @@ function drawPlayer() {
     </section>
   </div>
   <footer class="px-foot" id="pxFoot"></footer>`;
-  const lit = {}; e.groups.forEach((g, i) => { lit[g] = i ? .35 : 1; }); paint($('#pxBody'), lit); drawWarm(); drawRest();
+  $('.px-stage').forgeLoad = loadFor(e, s.w); const lit = {}; e.groups.forEach((g, i) => { lit[g] = i ? .35 : 1; }); paint($('#pxBody'), lit); drawWarm(); drawRest();
   foot(); if (FM()) FM().player();
 }
 /* update the plate text and the button in place, so a tap that closes the keyboard still lands */
-function drawLoad() { const e = curEx(), s = A.ex[A.idx].sets[nextSet()]; $('.px-plates').textContent = plateText(e, s); $('.px-load').classList.remove('need'); drawGo(); }
+function drawLoad() { const e = curEx(), s = A.ex[A.idx].sets[nextSet()]; $('.px-plates').textContent = plateText(e, s); { const st = $('.px-stage'); st.forgeLoad = loadFor(e, s.w); if (st.forgeRedo) st.forgeRedo(); } $('.px-load').classList.remove('need'); drawGo(); }
 function drawGo() { const b = $('[data-px="log"]'); if (!b) return; const e = curEx(), si = nextSet(), s = A.ex[A.idx].sets[si], t = s.w == null && !e.body && !e.meters || !s.r ? `Done, set ${si + 1}` : 'Done, ' + amount(e, s); if (b.textContent !== t) b.textContent = t; }
 function plateText(e, s) {
   if (!e.bar) return e.equip.split(' · ').slice(0, 2).join(', ');
@@ -1160,6 +1173,7 @@ async function click(e) {
   if (d.formCheck) return openForm(d.formCheck);
   if (d.sharelift) return window.forgeShare.lift(d.sharelift);
   if ('sharewk' in d) return window.forgeShare.week();
+  if (d.phase) return holdPhase(b);
   if (d.fc && link) { link.speed = +d.fc; link.go = 1; $$('[data-fc]').forEach(q => q.setAttribute('aria-pressed', q === b)); return formRedo(); }
   if (d.fcturn && link) { link.turn = +d.fcturn * Math.PI / 180 - link.base; $$('[data-fcturn]').forEach(q => q.setAttribute('aria-pressed', q === b)); return formRedo(); }
   if (d.lift) return vt('open', () => openLift(d.lift, d.in), () => $('.fx-n', b), () => $('#fxSheet h1'));
@@ -1219,7 +1233,7 @@ const forAct = {
   allowed: n => { const S = forAct.sessions().filter(s => s.ex.some(x => key(x.own.name) === key(n))); return altsFor(n, S.flatMap(s => s.ex.flatMap(x => [x.own.name, x.now.name])), 40); },
   refresh() { called = null; if (A) return; pick = null; render(); }
 };
-window.forgeUI = { plan: program, show, weekOf, PHASES, expect, altsFor, best, mood, muscles: (from, to) => { const got = {}; logs().forEach(l => { const e = EX[key(l.exercise)]; if (e && l.date >= from && l.date <= to) e.groups.forEach((g, i) => { got[g] = (got[g] || 0) + (repList(l).length || +l.sets || 0) * (i ? .35 : 1); }); }); return got; }, gname: g => GNAME[g], history, e1rm, eatenToday, bodyLog, phaseOn, metres: n => !!(EX[key(n)] || {}).meters, act: forAct, liftPlan: e => plan(e, true), eatenNow: () => { const f = fuelDay(); return eatenToday(window.forgeTune.target(program().phase), { ...f, meals: f.meals || [] }); }, coachData, coachProgram,  $, $$, esc, ICON, toast, openSheet, closeSheet, hideSheet, lineChart, hero, today, iso, parse, daysAgo, shortDate, ago, kg, field, card, show, dirty: v => { if (S) S.dirty = v; }, view: () => view };
+window.forgeUI = { openLift, plan: program, show, weekOf, PHASES, expect, altsFor, best, mood, muscles: (from, to) => { const got = {}; logs().forEach(l => { const e = EX[key(l.exercise)]; if (e && l.date >= from && l.date <= to) e.groups.forEach((g, i) => { got[g] = (got[g] || 0) + (repList(l).length || +l.sets || 0) * (i ? .35 : 1); }); }); return got; }, gname: g => GNAME[g], history, e1rm, eatenToday, bodyLog, phaseOn, metres: n => !!(EX[key(n)] || {}).meters, act: forAct, liftPlan: e => plan(e, true), eatenNow: () => { const f = fuelDay(); return eatenToday(window.forgeTune.target(program().phase), { ...f, meals: f.meals || [] }); }, coachData, coachProgram,  $, $$, esc, ICON, toast, openSheet, closeSheet, hideSheet, lineChart, hero, today, iso, parse, daysAgo, shortDate, ago, kg, field, card, show, dirty: v => { if (S) S.dirty = v; }, view: () => view };
 
 document.addEventListener('DOMContentLoaded', () => {
   if (!API()) return;
