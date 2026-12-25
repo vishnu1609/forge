@@ -46,5 +46,5 @@ function month(r) {
   open({ kind: 'upper', lift: 'idle', k: 0, lit: Object.fromEntries(top.map(g => [g, Math.min(1, .25 + .75 * m[g] / m[top[0]])])), top: r.title.split(' ')[0] + (r.part ? ' so far' : ''), big: String(r.on.length), unit: r.on.length === 1 ? 'day' : 'days', lines: ['trained', u ? `${u.name.replace(/\s*\(.*/, '')} up ${U().kg(Math.round(u.d * 10) / 10)} kg` : '', r.volume ? `${Math.round(r.volume).toLocaleString('en-US')} kg lifted` : ''], date: r.title });
 }
 document.addEventListener('click', e => { const s = e.target.closest('[data-shsize]'); if (s) { tall = s.dataset.shsize === '1'; document.querySelectorAll('[data-shsize]').forEach(b => b.setAttribute('aria-pressed', b === s)); document.getElementById('shPic').classList.toggle('tall', tall); draw(); } if (e.target.closest('[data-shgo]')) send(); });
-window.forgeShare = { lift, week, month };
+window.forgeShare = { open, lift, week, month };
 })();

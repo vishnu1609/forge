@@ -1,4 +1,4 @@
-const CACHE_NAME = 'forge-v30';
+const CACHE_NAME = 'forge-v31';
 const ASSETS = [
   './',
   './index.html',
@@ -19,7 +19,7 @@ const ASSETS = [
   './forge-health.js',
   './forge-coach.js',
   './forge-food.js', './forge-tune.js',
-  './forge-whoop.js', './forge-week.js', './forge-photos.js', './forge-share.js', './forge-voice.js', './forge-scan.js', './forge-remind.js',
+  './forge-whoop.js', './forge-week.js', './forge-photos.js', './forge-share.js', './forge-voice.js', './forge-scan.js', './forge-return.js', './forge-remind.js',
   './icons/panther-face.png'
 ];
 
@@ -52,4 +52,15 @@ self.addEventListener('fetch', e => {
     try { const r = await fetch(e.request); if (r.ok && r.status === 200) c.put(e.request, r.clone()); return r; }
     catch (err) { if (e.request.mode === 'navigate') { const home = await c.match('./index.html'); if (home) return home; } throw err; }
   }));
+});
+
+/* a nudge carries no text. The words were saved by the app on this phone, so take the one that is due now */
+self.addEventListener('push', e => {
+  e.waitUntil((async () => {
+    let n = null; try { const c = await caches.open('notes'), r = await c.match('./notes.json'), now = Date.now(); if (r) n = (await r.json()).filter(x => x.at <= now + 6e5 && x.at > now - 216e5).pop(); } catch { /* the plain message below still works */ }
+    await self.registration.showNotification(n ? n.t : 'FORGE', { body: n ? n.s : 'Open FORGE for today’s call.', icon: './icons/icon-192.png', tag: 'forge' });
+  })());
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => { const w = l.find(c => c.url.startsWith(self.registration.scope)); return w ? w.focus() : self.clients.openWindow('./'); }));
 });

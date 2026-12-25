@@ -271,6 +271,11 @@ window.forgeMotion = {
     $$('.px-sets .done:not(:has(~ .done)) button', p).forEach(e => e.animate([{ transform: 'scale(1.35)' }, { transform: 'none' }], { duration: 420, easing: EASE }));
     if (pr) best(pr, p);
   },
+  /* a milestone: the panther comes forward and roars once */
+  milestone(h) {
+    const cat = h && panther(h, $('.fx-cat', h), false); if (!h) return; claws(kOf(h)); if (calm()) return; if (cat) setTimeout(() => cat.roar(), 1100);
+    grow('h1, p, button', $('.rt-mb', h), [{ transform: 'translateY(30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 90); setTimeout(() => burst(innerWidth * .5, innerHeight * .4, kOf(h), 70, 1.5), 1100);
+  },
   done() {
     const h = $('.px-done'); if (!h) return; done = panther(h, $('.fx-cat', h), false); claws(kOf(h)); if (calm()) return;
     const t = $('.px-donebody h1'); $$('br', t).forEach(b => b.replaceWith(' ')); letters(t, 34); $$('.px-donebody dd', h).forEach(e => { if (!/:/.test(e.textContent)) count(e); }); grow('dl > div, h2, li, p, .fx-go', $('.px-donebody', h), [{ transform: 'translateY(30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 80);

@@ -121,6 +121,11 @@ function program() {
   week = Math.min(32, Math.max(1, week || 1));
   return { set: true, auto: !(p.week || p.start), began: W.length > 0, week, phase: PHASES.findIndex(x => week >= x[0] && week <= x[1]), deload: DELOAD.includes(week) };
 }
+/* how far into the plan a day was, in weeks. A week without a workout stands still, as it does in the plan */
+function weekOf(ds) {
+  const p = read('program', null) || {}, cur = iso(monday(new Date())), m = iso(monday(parse(ds))), W = trainedWeeks(), part = ((parse(ds).getDay() + 6) % 7) / 7, held = !p.start && m < cur && !W.includes(m);
+  const back = p.start ? Math.round((parse(cur) - parse(m)) / (7 * DAY)) : W.filter(w => w >= m && w < cur).length; return Math.min(32, Math.max(0, program().week - 1 - back + (held ? 0 : part)));
+}
 function setWeek(w) {
   const { start, week, from, ...p } = read('program', null) || {};
   write('program', w ? { ...p, week: w, from: iso(monday(new Date())) } : p); window.dispatchEvent(new Event('forge:dirty'));
@@ -550,6 +555,7 @@ function lineChart(host, pts, o) {
   s.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') at(Math.max(0, cur - 1)); else if (e.key === 'ArrowRight') at(Math.min(n, cur + 1)); else return; e.preventDefault(); });
 }
 let lift = null;
+const rt = (at, t, n, s) => `<button class="rt-row" ${at}><span>${t}<i>${s}</i></span>${n == null ? '' : `<b>${n}</b>`}</button>`;
 function renderProgress() {
   /* lifts, most logged first */
   const count = {}; logs().forEach(l => { if (+l.weight > 0) count[l.exercise] = (count[l.exercise] || 0) + 1; });
@@ -570,7 +576,8 @@ function renderProgress() {
   /* 12 week calendar */
   const s0 = monday(new Date()); s0.setDate(s0.getDate() - 77); let cal = '', total = 0;
   for (let w = 0; w < 12; w++) { cal += '<div>'; for (let d = 0; d < 7; d++) { const x = new Date(s0); x.setDate(s0.getDate() + w * 7 + d); const ds = iso(x), did = doneOn(ds); if (did) total++; cal += `<i data-kind="${did ? (did === 'other' ? 'home' : META[did].kind) : ''}" class="${ds === today() ? 'now' : ''} ${ds > today() ? 'future' : ''}" title="${shortDate(ds)}: ${did ? (did === 'other' ? 'workout' : META[did].name) : 'no workout'}"></i>`; } cal += '</div>'; }
-  $('#fxCal').innerHTML = `<div class="fx-cardhead"><h2>Last 12 weeks</h2><span>${total} workout${total === 1 ? '' : 's'}</span></div><div class="fx-cal">${cal}</div><div class="fx-key"><i data-kind="upper"></i>Upper<i data-kind="lower"></i>Lower<i data-kind="box"></i>Boxing<i data-kind="home"></i>Other</div>`;
+  $('#fxCal').innerHTML = `<div class="fx-cardhead"><h2>Last 12 weeks</h2><span>${total} workout${total === 1 ? '' : 's'}</span></div><div class="fx-cal">${cal}</div><div class="fx-key"><i data-kind="upper"></i>Upper<i data-kind="lower"></i>Lower<i data-kind="box"></i>Boxing<i data-kind="home"></i>Other</div>${rt('data-consist', 'Consistency', window.forgeReturn.consist().score, 'Last 4 weeks, rest days included')}`;
+  $('#fxHead').innerHTML = rt('data-forecast', 'Where this is heading', null, 'Weight, waist and lifts at week 32');
   /* records */
   const recs = names.map(n => { const hh = history(n), bb = best(hh), r = bb.r[bb.w]; const d = hh.filter(x => x.sets.some(s => s.w === bb.w && s.r === r)).pop(); return { n, w: bb.w, r, d: d && d.date }; }).filter(r => r.d).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 6);
   $('#fxRecs').innerHTML = `<div class="fx-cardhead"><h2>Personal records</h2></div>${recs.length ? `<ul class="fx-recs">${recs.map(r => `<li><span>${esc(r.n)}<i>${ago(r.d)}</i></span><b>${kg(r.w)} kg × ${r.r}</b><button class="px-ic" data-sharelift="${esc(r.n)}" aria-label="Share ${esc(r.n)}">${ICON.share}</button></li>`).join('')}</ul>` : '<div class="fx-empty"><b>No records yet</b><p>Your first workout sets them. Every one after tries to beat them.</p></div>'}`;
@@ -793,7 +800,7 @@ function renderSmall(v) {
   if (v === 'more') {
     const tile = (at, icon, t, s) => `<${at[0] === '<' ? 'a href="diet.html"' : `button ${at}`} class="fx-tile">${icon}<b>${t}</b><span>${s}</span></${at[0] === '<' ? 'a' : 'button'}>`, b = read('backed', null);
     $('#fxMenu').innerHTML = card('fx-span', 'Your plan', `<div class="fx-tiles">${tile('data-go="plan"', ICON.plan, '32-week plan', 'Phases and targets')}${tile('<', ICON.fuel, 'Recipes', 'Telangana diet chart')}${tile('data-go="waist"', ICON.waist, 'Waist', 'Goal 30 inches')}${tile('data-go="kegel"', ICON.calm, 'Pelvic floor', '3 short sets a day')}</div>`)
-      + card('fx-span', 'Tools', `<div class="fx-tiles">${tile('data-coach', ICON.coach, 'Coach', 'Answers from your logs')}${tile('data-tool="tools"', ICON.train, 'Calculators', '1-rep max, plates')}${tile('data-remind', ICON.bell, 'Reminders', 'In your phone’s calendar')}${tile('data-warmcalc', ICON.calm, 'Warm-up sets', 'From your working weight')}${tile('data-go="glossary"', ICON.book, 'Terms', 'Drop sets, RPE, deloads')}${tile('data-go="log"', ICON.more, 'Logs', 'Edit or add by hand')}</div>`)
+      + card('fx-span', 'Tools', `<div class="fx-tiles">${tile('data-coach', ICON.coach, 'Coach', 'Answers from your logs')}${tile('data-tool="tools"', ICON.train, 'Calculators', '1-rep max, plates')}${tile('data-notify', ICON.bell, 'Notifications', 'Workouts, review, weigh-in')}${tile('data-warmcalc', ICON.calm, 'Warm-up sets', 'From your working weight')}${tile('data-go="glossary"', ICON.book, 'Terms', 'Drop sets, RPE, deloads')}${tile('data-go="log"', ICON.more, 'Logs', 'Edit or add by hand')}</div>`)
       + card('fx-span', 'Your data', `<div class="fx-tiles">${tile('data-go="sync"', ICON.cloud, 'Backup and sync', b ? 'Last backup ' + ago(iso(new Date(b))) : 'Not backed up yet')}${tile('data-go="whoop"', ICON.health, 'WHOOP', 'Recovery, strain, sleep')}</div>`);
   }
   if (v === 'waist') {
@@ -1212,7 +1219,7 @@ const forAct = {
   allowed: n => { const S = forAct.sessions().filter(s => s.ex.some(x => key(x.own.name) === key(n))); return altsFor(n, S.flatMap(s => s.ex.flatMap(x => [x.own.name, x.now.name])), 40); },
   refresh() { called = null; if (A) return; pick = null; render(); }
 };
-window.forgeUI = { plan: program, PHASES, expect, altsFor, best, mood, muscles: (from, to) => { const got = {}; logs().forEach(l => { const e = EX[key(l.exercise)]; if (e && l.date >= from && l.date <= to) e.groups.forEach((g, i) => { got[g] = (got[g] || 0) + (repList(l).length || +l.sets || 0) * (i ? .35 : 1); }); }); return got; }, gname: g => GNAME[g], history, e1rm, eatenToday, bodyLog, phaseOn, metres: n => !!(EX[key(n)] || {}).meters, act: forAct, liftPlan: e => plan(e, true), eatenNow: () => { const f = fuelDay(); return eatenToday(window.forgeTune.target(program().phase), { ...f, meals: f.meals || [] }); }, coachData, coachProgram,  $, $$, esc, ICON, toast, openSheet, closeSheet, hideSheet, lineChart, hero, today, iso, parse, daysAgo, shortDate, ago, kg, field, card, show, dirty: v => { if (S) S.dirty = v; }, view: () => view };
+window.forgeUI = { plan: program, weekOf, PHASES, expect, altsFor, best, mood, muscles: (from, to) => { const got = {}; logs().forEach(l => { const e = EX[key(l.exercise)]; if (e && l.date >= from && l.date <= to) e.groups.forEach((g, i) => { got[g] = (got[g] || 0) + (repList(l).length || +l.sets || 0) * (i ? .35 : 1); }); }); return got; }, gname: g => GNAME[g], history, e1rm, eatenToday, bodyLog, phaseOn, metres: n => !!(EX[key(n)] || {}).meters, act: forAct, liftPlan: e => plan(e, true), eatenNow: () => { const f = fuelDay(); return eatenToday(window.forgeTune.target(program().phase), { ...f, meals: f.meals || [] }); }, coachData, coachProgram,  $, $$, esc, ICON, toast, openSheet, closeSheet, hideSheet, lineChart, hero, today, iso, parse, daysAgo, shortDate, ago, kg, field, card, show, dirty: v => { if (S) S.dirty = v; }, view: () => view };
 
 document.addEventListener('DOMContentLoaded', () => {
   if (!API()) return;
