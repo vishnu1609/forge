@@ -468,15 +468,18 @@ function renderWeek() {
   }).join('');
   $('#fxWeek').innerHTML = `<div class="fx-cardhead"><h2>This week</h2><span>${Math.min(n, 5)} of 5 done</span></div>${missTip()}<div class="fx-days">${cells}</div>${program().set ? `<button class="fx-text wk-at" data-go="plan">Week ${program().week} of 32, ${PHASES[program().phase][2].toLowerCase()}${program().deload ? ', deload' : ''}</button>` : ''}${lastMove() ? '<button class="fx-text" data-dc="undo">Undo the moved days</button>' : ''}`;
 }
+/* reference cards stay one line tall on a phone until they are opened */
+const folded = id => innerWidth < 1000 && !$('#' + id).classList.contains('is-open');
+const fold = (id, t) => { $('#' + id).classList.add('fold'); return `<h2><button data-fold="${id}" aria-expanded="${!folded(id)}">${t}</button></h2>`; };
 function planRow({ e, n, p }, id) {
   return `<li><button data-lift="${esc(e.name)}" data-in="${id}"><span class="fx-n">${esc(e.name)}</span><span class="fx-t">${p.w ? `<b>${kg(p.w)} kg</b>${p.up ? '<u>up</u>' : ''}` : ''}<i>${n} × ${esc(p.range)}</i></span></button></li>`;
 }
 function renderPlan() {
   const el = $('#fxPlan'); let id = idOn(today()), title = 'Today’s lifts';
-  if (!id || !PROGRAM[id].ex.length) { const at = n => idOn(dayAt(today(), n)); let n = 1; while (n < 14 && !(at(n) && PROGRAM[at(n)].ex.length)) n++; id = at(n) || byDay(1); title = `Next up: ${META[id].name}, ${n === 1 ? 'tomorrow' : DAYNAME[parse(dayAt(today(), n)).getDay()]}`; }
-  const P = PROGRAM[id], Q = sess(id), open = el.dataset.open === '1', list = open ? Q.L : Q.L.slice(0, innerWidth >= 1000 ? 8 : 5);
+  if (!id || !PROGRAM[id].ex.length) { const at = n => idOn(dayAt(today(), n)); let n = 1; while (n < 14 && !(at(n) && PROGRAM[at(n)].ex.length)) n++; id = at(n) || byDay(1); title = `${META[id].name}, ${n === 1 ? 'tomorrow' : DAYNAME[parse(dayAt(today(), n)).getDay()]}`.replace(/(Upper|Lower) /, '$1\u00a0'); }
+  const P = PROGRAM[id], Q = sess(id), open = el.dataset.open === '1', few = innerWidth >= 1000 ? 8 : title === 'Today’s lifts' ? 5 : 3, list = open ? Q.L : Q.L.slice(0, few);
   el.dataset.kind = P.kind; el.dataset.id = id;
-  el.innerHTML = `<div class="fx-cardhead"><h2>${title}</h2><span>${Q.L.reduce((s, x) => s + x.n, 0)} sets</span></div>${readyNote(id)}${sessNote(Q)}<div class="fx-stage" data-cap data-demo="${esc(list.map(x => x.e.name).join('|'))}"></div><ol class="fx-lifts">${list.map(x => planRow(x, id)).join('')}</ol>${Q.L.length > (innerWidth < 1000 ? 5 : 8) ? `<button class="fx-text" data-more>${open ? 'Show fewer' : `Show all ${Q.L.length}`}</button>` : ''}`;
+  el.innerHTML = `<div class="fx-cardhead"><h2>${title}</h2><span>${Q.L.reduce((s, x) => s + x.n, 0)} sets</span></div>${readyNote(id)}${sessNote(Q)}<div class="fx-stage" data-cap data-demo="${esc(list.map(x => x.e.name).join('|'))}"></div><ol class="fx-lifts">${list.map(x => planRow(x, id)).join('')}</ol>${Q.L.length > few ? `<button class="fx-text" data-more>${open ? 'Show fewer' : `Show all ${Q.L.length}`}</button>` : ''}`;
   if (FM()) FM().scan();
 }
 /* fuel */
@@ -487,7 +490,7 @@ const macro = (m, re) => +((m.macros.match(re) || [0, 0])[1]);
 function eatenToday(N, d) { const m = N.meals.filter((_, i) => d.meals.includes(i)), x = window.forgeFood.total(d), s = re => m.reduce((t, q) => t + macro(q, re), 0); return { meals: m, cal: s(/(\d+)\s*kcal/) + x.kcal, pro: s(/P:\s*(\d+)/) + x.p, carb: s(/C:\s*(\d+)/) + x.c, fat: s(/F:\s*(\d+)/) + x.f, over: x.kcal > 0 && s(/(\d+)\s*kcal/) + x.kcal > N.cal }; }
 const leftText = (N, e) => e.over ? (e.cal - N.cal).toLocaleString('en-US') + ' kcal over' : (N.cal - e.cal).toLocaleString('en-US') + ' kcal left';
 const extraRows = d => window.forgeFood.list(d).map(x => `<li><button data-food="edit" data-id="${esc(x.id)}"><span class="fd-dot" aria-hidden="true">${ICON.plus}</span><span class="fx-n">${esc(x.n)}<i>${esc(x.q || 'Extra')}</i></span><span class="fx-t"><b>${x.p} g</b><i>${x.kcal} kcal</i></span></button></li>`).join('');
-const addFood = '<div class="fx-row fd-two"><button class="fx-quiet wide fd-add" data-food="add">Add food</button><button class="fx-quiet wide fd-add" data-scan="open">Scan barcode</button></div>';
+const addFood = '<div class="fx-row fd-two"><button class="fx-quiet wide fd-add" data-food="add">Add food</button><button class="fx-quiet wide fd-add" data-scan="open" aria-label="Scan barcode">Scan</button></div>';
 let lastWater = 0;
 function renderFuel() {
   const N = window.forgeTune.target(program().phase), d = fuelDay();
@@ -608,7 +611,7 @@ function renderProgress() {
   $('#fxHead').innerHTML = rt('data-forecast', 'Where this is heading', null, 'Weight, waist and lifts at week 32') + rt('data-twin', 'Then, now and week 32', null, 'Your body from your own weight and waist') + rt('data-patterns', 'What helps you train better', null, 'Sleep and protein, next to your reps');
   /* records */
   const recs = names.map(n => { const hh = history(n), bb = best(hh), r = bb.r[bb.w]; const d = hh.filter(x => x.sets.some(s => s.w === bb.w && s.r === r)).pop(); return { n, w: bb.w, r, d: d && d.date }; }).filter(r => r.d).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 6);
-  $('#fxRecs').innerHTML = `<div class="fx-cardhead"><h2>Personal records</h2></div>${recs.length ? `<ul class="fx-recs">${recs.map(r => `<li><span>${esc(r.n)}<i>${ago(r.d)}</i></span><b>${kg(r.w)} kg × ${r.r}</b><button class="px-ic" data-sharelift="${esc(r.n)}" aria-label="Share ${esc(r.n)}">${ICON.share}</button></li>`).join('')}</ul>` : '<div class="fx-empty"><b>No records yet</b><p>Your first workout sets them. Every one after tries to beat them.</p></div>'}`;
+  $('#fxRecs').innerHTML = `<div class="fx-cardhead">${fold('fxRecs', 'Personal records')}<span>${recs.length ? `${recs.length} lift${recs.length > 1 ? 's' : ''}` : ''}</span></div>${recs.length ? `<ul class="fx-recs">${recs.map(r => `<li><span>${esc(r.n)}<i>${ago(r.d)}</i></span><b>${kg(r.w)} kg × ${r.r}</b><button class="px-ic" data-sharelift="${esc(r.n)}" aria-label="Share ${esc(r.n)}">${ICON.share}</button></li>`).join('')}</ul>` : '<div class="fx-empty"><b>No records yet</b><p>Your first workout sets them. Every one after tries to beat them.</p></div>'}`;
 }
 /* the 3D body glows by sets done this week. Tapping a muscle, on him or in the list, shows its lifts. */
 let muscle = null, mapNow = null, mapMode = 'week'; const BACKSIDE = new Set(['back', 'traps', 'triceps', 'glutes', 'hams', 'calves']);
@@ -641,7 +644,7 @@ function renderSum() {
   const change = f => { const p = bodyLog(f).filter(x => x.date >= from), d = p.length > 1 ? p[p.length - 1].y - p[0].y : null; return d == null ? '–' : (d > 0 ? '+' : d < 0 ? '−' : '') + kg(Math.round(Math.abs(d) * 10) / 10); };
   const lifted = L.reduce((s, l) => { const e = EX[key(l.exercise)]; return s + (e && e.meters ? 0 : (+l.weight || 0) * repList(l).reduce((a, b) => a + b, 0)); }, 0);
   const cells = [[new Set(L.map(l => l.date)).size, 'workouts'], [L.reduce((s, l) => s + (repList(l).length || +l.sets || 0), 0), 'sets'], [Math.round(lifted).toLocaleString('en-US'), 'kg lifted'], [change('weight'), 'kg body weight'], [change('waist'), 'in waist']];
-  $('#fxSum').innerHTML = `<div class="fx-cardhead"><h2>Totals</h2></div><div class="fx-seg" role="group" aria-label="Period">${[[7, '7 days'], [30, '30 days'], [0, 'All time']].map(([n, t]) => `<button data-span="${n}" aria-pressed="${n === span}">${t}</button>`).join('')}</div><dl class="fx-sum">${cells.map(c => `<div><dd>${c[0]}</dd><dt>${c[1]}</dt></div>`).join('')}</dl>`;
+  $('#fxSum').innerHTML = `<div class="fx-cardhead">${fold('fxSum', 'Totals')}</div><div class="fx-seg" role="group" aria-label="Period">${[[7, '7 days'], [30, '30 days'], [0, 'All time']].map(([n, t]) => `<button data-span="${n}" aria-pressed="${n === span}">${t}</button>`).join('')}</div><dl class="fx-sum">${cells.map(c => `<div><dd>${c[0]}</dd><dt>${c[1]}</dt></div>`).join('')}</dl>`;
 }
 /* ───────────── shared: tab hero, art, sheet ───────────── */
 function hero(id, o) {
@@ -702,7 +705,7 @@ const rung = (steps, e, bw) => steps.filter(x => e >= x * bw - 1e-6).length;
 function levelUp(name, before, after) { const L = LADDER.find(l => l[1].test(name)), bw = bodyNow(); if (!L || !bw) return ''; const a = rung(L[2], before, bw), b = rung(L[2], after, bw); return b > a ? `Level ${b + 1}: ${LEVELS[b]}` : ''; }
 function renderLevels() {
   const el = $('#fxLevels'), bw = bodyNow(), all = [...new Set(Object.values(EX).map(e => e.name))];
-  el.innerHTML = `<div class="fx-cardhead"><h2>Strength levels</h2><span>${bw ? `At ${kg(bw)} kg body weight` : ''}</span></div>${!bw ? '<p class="fx-note">Levels compare your lifts with your body weight. Log your weight to see them.</p><button class="fx-go" data-weigh>Log today’s weight</button>' : `<ul class="lv-list">${LADDER.map(([title, re, steps]) => {
+  el.innerHTML = `<div class="fx-cardhead">${fold('fxLevels', 'Strength levels')}<span>${bw ? `At ${kg(bw)} kg` : ''}</span></div>${!bw ? '<p class="fx-note">Levels compare your lifts with your body weight. Log your weight to see them.</p><button class="fx-go" data-weigh>Log today’s weight</button>' : `<ul class="lv-list">${LADDER.map(([title, re, steps]) => {
     const name = all.find(n => re.test(n)), e = name ? best(history(name)).e : 0, n = rung(steps, e, bw), lo = n ? steps[n - 1] * bw : 0, hi = n < 5 ? steps[n] * bw : 0, p = hi ? Math.max(0, Math.min(1, (e - lo) / (hi - lo))) : 1;
     return `<li><button data-lift="${esc(name || '')}" data-level="${e ? n + 1 : 0}" aria-label="${title}: ${e ? `level ${n + 1}, ${LEVELS[n]}` : 'not started'}"><span class="lv-cat" style="--p:${e ? p.toFixed(3) : 0}" aria-hidden="true"></span><span class="lv-txt"><span>${title}</span><b>${e ? LEVELS[n] : 'Not started'}</b><i>${e ? `Level ${n + 1} of 6. Est. max ${kg(Math.round(e))} kg` : 'Log it once to get a level'}</i><u aria-hidden="true">${steps.map((_, k) => `<s class="${k < n ? 'on' : ''}" style="--p:${k === n && e ? p.toFixed(3) : 0}"></s>`).join('')}</u><em>${!e ? '' : hi ? `${kg(Math.ceil(hi - e))} kg more for ${LEVELS[n + 1]}` : 'Top level'}</em></span></button></li>`; }).join('')}</ul><p class="fx-note">FORGE’s own ladder, based on your estimated one-rep max and body weight. It is not an official standard.</p>`}`;
 }
@@ -800,7 +803,7 @@ function renderFuelTab() {
   $('#fxWater').innerHTML = `<div class="fx-cardhead"><h2>Water</h2><span>Goal 3.5 L</span></div><div class="fx-pool"><canvas class="fm-water" data-level="${Math.min(1, d.water / 7)}" data-from="${lastWater}" aria-hidden="true"></canvas><b>${(d.water * .5).toFixed(1)}<i> L</i></b></div><div class="fx-row"><button class="fx-quiet" data-water="-1" ${d.water ? '' : 'disabled'} aria-label="Remove half a litre">Undo</button><button class="fx-go" data-water="1">Drank half a litre</button></div>`; lastWater = Math.min(1, d.water / 7);
   const sp = d.supps || [], SL = SUPPS(), got = SL.filter(x => sp.includes(x.n)).length; $('#fxSupps').innerHTML = `<div class="fx-cardhead"><h2>Supplements</h2><span>${got ? `${got} of ${SL.length} taken` : SL.length ? 'Tap when taken' : ''}</span></div>${SL.length ? `<ul class="fx-meals split">${SL.map(x => suppRow(x, sp.includes(x.n))).join('')}</ul>` : '<p class="fx-note">Nothing on your list yet.</p>'}<button class="fx-quiet wide fd-add" data-suppedit="">Add supplement</button>`;
   const v = seePhase || phaseNow(), V = window.forgeTune.target(v - 1), ph = PHASES[v - 1];
-  $('#fxTargets').innerHTML = `<div class="fx-cardhead"><h2>Targets by phase</h2><span>Weeks ${ph[0]}–${ph[1]}</span></div><div class="fx-seg nums" role="group" aria-label="Phase">${PHASES.map((p, i) => `<button data-phase="${i + 1}" aria-pressed="${v === i + 1}" aria-label="Phase ${i + 1}, ${p[2]}">${i + 1}</button>`).join('')}</div><h3 id="fxPhaseName">${esc(ph[2])}${v === phaseNow() ? '<em>Now</em>' : ''}</h3><dl class="fx-big four"><div><dd id="fxKcal">${V.cal.toLocaleString('en-US')}</dd><dt>kcal</dt></div><div><dd>${V.protein}</dd><dt>g protein</dt></div><div><dd>${V.carbs}</dd><dt>g carbs</dt></div><div><dd>${V.fat}</dd><dt>g fat</dt></div></dl><ul class="fx-recs" id="fxPhaseMeals">${V.meals.map(m => `<li><span>${esc(mealName(m))}<i>${esc(m.time)}</i></span><b>${macro(m, /(\d+)\s*kcal/)} kcal</b></li>`).join('')}</ul><p class="fx-note">${esc(V.note.replace(/ Full recipes.*$/, ''))}</p>`;
+  $('#fxTargets').innerHTML = `<div class="fx-cardhead">${fold('fxTargets', 'Targets by phase')}<span>Weeks ${ph[0]}–${ph[1]}</span></div><div class="fx-seg nums" role="group" aria-label="Phase">${PHASES.map((p, i) => `<button data-phase="${i + 1}" aria-pressed="${v === i + 1}" aria-label="Phase ${i + 1}, ${p[2]}">${i + 1}</button>`).join('')}</div><h3 id="fxPhaseName">${esc(ph[2])}${v === phaseNow() ? '<em>Now</em>' : ''}</h3><dl class="fx-big four"><div><dd id="fxKcal">${V.cal.toLocaleString('en-US')}</dd><dt>kcal</dt></div><div><dd>${V.protein}</dd><dt>g protein</dt></div><div><dd>${V.carbs}</dd><dt>g carbs</dt></div><div><dd>${V.fat}</dd><dt>g fat</dt></div></dl><ul class="fx-recs" id="fxPhaseMeals">${V.meals.map(m => `<li><span>${esc(mealName(m))}<i>${esc(m.time)}</i></span><b>${macro(m, /(\d+)\s*kcal/)} kcal</b></li>`).join('')}</ul><p class="fx-note">${esc(V.note.replace(/ Full recipes.*$/, ''))}</p>`;
   window.forgeTune.render();
   if (!$('#fxRules').innerHTML) { const li = k => DATA.RULES[k].map(t => [t, '']); $('#fxRules').innerHTML = `<div class="fx-cardhead"><h2>Food rules</h2></div><details class="fx-more"><summary>Do</summary>${list2(li('do'))}</details><details class="fx-more"><summary>Don’t</summary>${list2(li('dont'))}</details>`; }
   if (FM()) FM().scan();
@@ -1305,6 +1308,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!API()) return;
   readProgram();
   $('#fxNav').innerHTML = `<button class="fx-brand" data-go="today" aria-label="FORGE, go to Today">FORGE</button>` + TABS.map(([v, n]) => `<button data-go="${v}">${ICON[v]}<span>${n}</span></button>`).join('');
+  document.addEventListener('click', e => { const h = e.target.closest('.fold > .fx-cardhead'); if (!h || innerWidth >= 1000) return; const c = h.parentElement, on = c.classList.toggle('is-open'); h.querySelector('[data-fold]').setAttribute('aria-expanded', on); if (on && FM()) FM().scan(); });
   document.addEventListener('click', click, true); document.addEventListener('pointerdown', () => SND().wake(), true);
   document.addEventListener('input', e => { if (e.target.id === 'fxW') { const v = parseFloat(e.target.value.replace(',', '.')); if (v > 0) { touched = true; draftW = v; } } if (e.target.id === 'fxRoad') { cancelAnimationFrame(roadRun); road(+e.target.value); } });
   $('#fxLift').addEventListener('change', e => { lift = e.target.value; renderProgress(); });

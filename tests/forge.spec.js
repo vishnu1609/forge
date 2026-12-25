@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test'), { until } = require('./time');
+const { test, expect } = require('@playwright/test'), { until, unfold } = require('./time');
 
 const PHASES = [
   ['p1', 'Aggressive Cut', 2380],
@@ -61,7 +61,7 @@ test.describe('App', () => {
     await page.addInitScript(() => localStorage.setItem('forge_welcomed', '1'));
     await page.goto('./#nutrition');
     await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 6000 });
-    await expect(page.locator('#fxTargets [data-phase]')).toHaveCount(7);
+    await expect(page.locator('#fxTargets [data-phase]')).toHaveCount(7); await unfold(page, 'fxTargets');
     for (const [i, [, name, kcal]] of PHASES.entries()) {
       await page.locator(`#fxTargets [data-phase="${i + 1}"]`).click();
       await expect(page.locator('#fxPhaseName')).toContainText(new RegExp(name.split(' ')[0], 'i'));
@@ -178,7 +178,7 @@ test.describe('Phone feel (mobile-native + calm motion)', () => {
     test.skip(!isMobile, 'phone layout');
     await page.goto('./#fuel');
     await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 6000 });
-    await page.locator('#fxTargets [data-phase="7"]').click();
+    await unfold(page, 'fxTargets'); await page.locator('#fxTargets [data-phase="7"]').click();
     await noHorizontalScroll(page);
     await page.locator('#fxNav [data-go="train"]').click();
     await page.locator('[data-pick="upper-b"]').first().click();
@@ -753,7 +753,7 @@ test.describe('Motion graphics', () => {
       S.put('health', [{ id: S.uid(), type: 'photo', date: '2026-01-05', pose: 'front', files: [f] }]); const b = await S.backup(); S.put('health', []); await S.dropFile(f.id); const gone = !(await S.file(f.id).catch(() => null));
       await S.restore(new File([typeof b === 'string' ? b : JSON.stringify(b)], 'b.json')); const h = S.get('health', []); return [gone, h.length, h[0] && h[0].type, h[0] && !!(await S.file(h[0].files[0].id))];
     }); expect(n).toEqual([true, 1, 'photo', true]); await page.locator('[data-ph="show"]').click(); await expect(page.locator('#fxPhotos img')).toBeVisible();
-    for (const s of ['#fxLevels', '#fxPhotos', '#fxRecs']) expect(await page.locator(s).evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true); await noHorizontalScroll(page);
+    for (const f of ['fxLevels', 'fxRecs']) await unfold(page, f); for (const s of ['#fxLevels', '#fxPhotos', '#fxRecs']) expect(await page.locator(s).evaluate(e => e.scrollWidth <= e.clientWidth + 1)).toBe(true); await noHorizontalScroll(page);
   });
 
   const listen = page => page.addInitScript(() => { window.heard = []; Object.defineProperty(window, 'speechSynthesis', { configurable: true, value: { speak: u => window.heard.push(u.text), cancel() {}, getVoices: () => [] } }); });
@@ -813,7 +813,7 @@ test.describe('Motion graphics', () => {
 
   const stale = [[-42, 60], [-35, 62.5], [-28, 65], [-21, 65], [-14, 65], [-7, 65]].map(([d, w], i) => ({ date: day(d), session: 'Upper A (Push)', exercise: 'Barbell Flat Bench Press', weight: w, sets: 3, reps: d < -28 ? '6,6,6' : d === -28 ? '5,5,5' : '4,4,4', id: 900 + i }));
   test('stuck lift: spotted after three weeks, reset lowers the next weight, a new best frees it', async ({ page }) => {
-    const errors = trackErrors(page); await openWith(page, '#progress', { workout: stale }); const c = page.locator('#fxStuck'); await expect(c).toContainText('Barbell Flat Bench Press'); await expect(c).toContainText('3 weeks at the same best'); await noHorizontalScroll(page); await c.getByRole('button', { name: 'Use 57.5 kg next' }).click(); await expect(c).toBeHidden();
+    const errors = trackErrors(page); await openWith(page, '#progress', { workout: stale }); const c = page.locator('#fxStuck'); await expect(c).toContainText('Barbell Flat Bench Press'); await expect(c).toContainText('3 weeks at the same best'); await noHorizontalScroll(page); await c.locator('[data-stuck]').click(); await expect(page.locator('#fxSheet [data-sk="yes"]')).toContainText('57.5 kg'); await page.locator('[data-sk="yes"]').click(); await expect(page.locator('#fxSheet')).toContainText('Set for next time'); await page.locator('[data-sheet="close"]').click(); await expect(c).toBeHidden();
     await page.evaluate(() => { location.hash = 'train'; }); await startUpperA(page); await expect(page.locator('#pxW')).toHaveValue('57.5'); await expect(page.locator('#pxR')).toHaveValue('6'); await expect(page.locator('.px-why')).toContainText('Reset'); expect(errors).toEqual([]);
   });
   test('stuck lift: not shown while a lift is still improving', async ({ page }) => { await openWith(page, '#progress', { workout: stale.map((l, i) => ({ ...l, weight: 60 + i * 2.5, reps: '5,5,5' })) }); await expect(page.locator('#fxLevels')).toBeVisible(); await expect(page.locator('#fxStuck')).toBeHidden(); });
@@ -835,7 +835,7 @@ test.describe('Motion graphics', () => {
 
   test('share card: draws a real picture on the phone and sends nothing', async ({ page }) => {
     const errors = trackErrors(page), sent = []; await openWith(page, '#progress', { ...week, body: [{ date: day(0), weight: 104.3 }] }); page.on('request', q => { if (q.method() !== 'GET') sent.push(q.url()); });
-    await page.locator('[data-sharelift]').first().click(); const go = page.locator('#shGo'); await expect(go).toBeEnabled({ timeout: 20000 }); const c = page.locator('#shPic canvas'); expect(await c.evaluate(e => [e.width, e.height])).toEqual([1080, 1920]); await expect(c).toHaveAttribute('aria-label', /Personal best: \d/); expect(await c.getAttribute('aria-label')).not.toContain('104.3');
+    await unfold(page, 'fxRecs'); await page.locator('[data-sharelift]').first().click(); const go = page.locator('#shGo'); await expect(go).toBeEnabled({ timeout: 20000 }); const c = page.locator('#shPic canvas'); expect(await c.evaluate(e => [e.width, e.height])).toEqual([1080, 1920]); await expect(c).toHaveAttribute('aria-label', /Personal best: \d/); expect(await c.getAttribute('aria-label')).not.toContain('104.3');
     await page.locator('[data-shsize="0"]').click(); await expect.poll(() => c.evaluate(e => e.height), { timeout: 20000 }).toBe(1350); await expect(go).toBeEnabled(); await page.evaluate(() => { Object.defineProperty(navigator, 'canShare', { value: () => false, configurable: true }); }); const [d] = await Promise.all([page.waitForEvent('download'), go.click()]); expect(d.suggestedFilename()).toBe('forge.png'); await noHorizontalScroll(page); expect(sent).toEqual([]); expect(errors).toEqual([]);
   });
 
