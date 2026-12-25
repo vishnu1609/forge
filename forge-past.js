@@ -18,7 +18,7 @@ function ghost(st, name, i, s, m) {
   let c = st.querySelector('.px-past'); if (!c) { c = document.createElement('p'); c.className = 'px-past'; st.append(c); }
   const L = last(name, i), q = L && L.set; st.forgeGhost = q ? { reps: q.r, w: q.w, load: window.forgeUI.loadFor(name, q.w) } : null;
   const ready = s && s.r && (s.w != null || !q || !q.w), d = q && ready ? diff(s, q, m) : null; c.hidden = !L; if (!L) { c.textContent = ''; return; }
-  c.dataset.up = d ? d.up == null ? 'mix' : d.up : ''; c.innerHTML = q ? `<b>${d ? d.up === 0 ? 'Same' : d.text : 'Last time'}</b><span>${says(q, m)}, ${nice(L.date)}</span>` : `<b>Extra set</b><span>You did ${L.n} on ${nice(L.date)}</span>`;
+  c.dataset.up = d ? d.up == null ? 'mix' : d.up : ''; c.innerHTML = q ? `<b>${d ? d.up === 0 ? 'Same' : d.text : 'Last time'}</b><span>Last time ${says(q, m)}</span>` : `<b>Extra set</b><span>You did ${L.n} on ${nice(L.date)}</span>`;
 }
 /* after a set: today against last time, gone again in under two seconds. It never takes a tap */
 let raceId;
@@ -47,7 +47,7 @@ function start() {
 }
 function today() {
   const W = list('weight'), S = list('waist'), t = U().today(), w = on(W, t); if (!w) { const e = U().expect(U().plan().week); return make('Today', e, null, 'Plan', 'No weigh-ins yet, so this is only what the plan expects'); }
-  const l = W[W.length - 1], old = gap(l.date, t), s = S[S.length - 1], fresh = s && gap(s.date, t) <= 28 ? s : null; return make('Today', w.y, fresh ? fresh.y : null, 'Measured', `${old > 7 ? `Last weighed ${plural(old, 'day')} ago` : nice(l.date)}, ${fresh ? waistPart(fresh.y) : s ? `waist last measured ${nice(s.date)}` : 'no waist logged'}`);
+  const l = W[W.length - 1], old = gap(l.date, t), s = S[S.length - 1], fresh = s && gap(s.date, t) <= 28 ? s : null; return make('Today', w.y, fresh ? fresh.y : null, 'Measured', `${old > 0 ? `last weighed ${old === 1 ? 'yesterday' : plural(old, 'day') + ' ago'}` : 'weighed today'}, ${fresh ? waistPart(fresh.y) : s ? `waist last measured ${nice(s.date)}` : 'no waist logged'}`);
 }
 /* ahead: your own forecast when the logs support one, or the plan carried on from today */
 function ahead(wk) {
@@ -71,7 +71,7 @@ function openTwin() {
   U().openSheet(`<div class="tw">${any ? '' : '<p class="rt-ld">Nothing here is measured yet. Save a weigh-in and your own body replaces the plan’s.</p>'}<div class="tw-3">${fig('twA', A)}${fig('twB', T)}${fig('twC', G)}</div><p class="tw-say" id="twSay" aria-live="polite"></p>
     <label class="tw-sl"><span>Slide the middle one through time</span><input type="range" id="twAt" min="0" max="1" step="0.005" value="${nowAt()}" style="--now:${nowAt() * 100}%"><i aria-hidden="true"><u>Day one</u><u style="left:${nowAt() * 100}%">Now</u><u>Week 32</u></i></label>
     <details class="fx-more"><summary>How the body is worked out</summary><p>His overall size follows your weight. His belly follows your waist${tape ? '' : ', but none is logged yet, so it is a guess from your weight. A tape check fixes that'}. Chest is between the two, arms follow weight. It shows size only, it cannot see muscle. Drag any of them and all three turn together.</p></details></div>`, { title: 'Then, now and week 32', kind: 'upper' });
-  const put = (id, b) => { const st = $(`#${id} .fx-stage`); st.forgeFat = b.shape; st.forgeTurn = turn; if (st.forgeRedo) st.forgeRedo(); };
+  const put = (id, b) => { const st = $(`#${id} .fx-stage`); st.forgeFat = b.shape; st.forgeTurn = turn; st.forgePad = .84; if (st.forgeRedo) st.forgeRedo(); };
   const at = u => { const b = moment(u); put('twB', b); $('#twB figcaption').innerHTML = cap(b); $('#twSay').textContent = `${b.name}: ${b.from}.`; $('#twAt').setAttribute('aria-valuetext', `${b.name}, ${b.how === 'Measured' ? '' : 'about '}${one(b.w)} kilos, ${b.how.toLowerCase()}`); };
   put('twA', A); put('twC', G); at(nowAt()); $('#twAt').addEventListener('input', e => at(+e.target.value)); if (window.forgeMotion) window.forgeMotion.scan();
 }
@@ -91,7 +91,7 @@ function growth(want) {
 /* colour is the strength trend, brightness is the weekly sets. No trend, no colour */
 function light(by) { const lit = {}, tone = {}; Object.keys(by).forEach(g => { const b = by[g]; if (b.state === 'none') return; lit[g] = .55 + .45 * clamp(b.week / (b.want || 1), 0, 1); tone[g] = { up: 1, flat: .5, down: 0 }[b.state]; }); return { lit, tone }; }
 const setsLine = b => `${one(b.week)} sets a week, plan is ${b.want}`;
-function rows(by, names, pick, esc, name) { return names.map(g => { const b = by[g]; return `<button class="fx-vol gr" data-muscle="${g}" data-state="${b.state}" aria-pressed="${g === pick}"><span>${name(g)}</span><span class="gs"><i aria-hidden="true">${STATE[b.state][1]}</i>${{ up: 'Stronger', flat: 'Steady', down: 'Slipping', none: 'Too early' }[b.state]}</span><b>${one(b.week)}<em> of ${b.want}</em></b></button>`; }).join(''); }
+function rows(by, names, pick, esc, name) { return names.slice().sort((a, b) => (by[a].state === 'none') - (by[b].state === 'none')).map(g => { const b = by[g]; return `<button class="fx-vol gr" data-muscle="${g}" data-state="${b.state}" aria-pressed="${g === pick}"><span>${name(g)}</span><span class="gs"><i aria-hidden="true">${STATE[b.state][1]}</i>${{ up: 'Stronger', flat: 'Steady', down: 'Slipping', none: 'Too early' }[b.state]}</span><b>${one(b.week)}<em> of ${b.want}</em></b></button>`; }).join(''); }
 function info(b, name) {
   const esc = U().esc, L = b.lifts.slice().sort((x, y) => y.n - x.n), pc = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}% a week`;
   const next = b.state === 'none' ? 'Needs one lift with 3 sessions over at least 2 weeks. Nothing is guessed until then.' : b.state === 'up' ? b.enough ? 'Stronger, with enough sets. Keep going.' : 'Stronger even on fewer sets than planned.' : b.enough ? b.state === 'down' ? 'Sets are there, strength is not. Check sleep, food and rest.' : 'Sets are there. Try for one more rep.' : 'Below the planned sets. Finish those first.';

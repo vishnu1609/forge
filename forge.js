@@ -1005,7 +1005,7 @@ function drawPlayer() {
         <div class="px-name"><h1>${esc(short(e.name))}</h1><span>${all ? 'All done' : `Set ${si + 1} of ${x.sets.length}`}</span></div>
         <p class="px-why">${whyLine(e, x)}</p>
         <div class="px-ctl">
-          <div class="px-load" role="group" aria-label="Weight"><input id="pxW" type="text" inputmode="decimal" value="${s.w == null ? '' : kg(s.w)}" placeholder="${e.body ? '0' : '–'}" aria-label="Weight in kg"><small>${e.body ? 'kg added' : e.db ? 'kg each' : 'kg'}, <span class="px-plates">${esc(plateText(e, s))}</span></small><p><button data-dw="-1" aria-label="Lower weight by ${kg(e.step)} kg">${ICON.minus}</button><button data-dw="1" aria-label="Raise weight by ${kg(e.step)} kg">${ICON.plus}</button></p></div>
+          <div class="px-load" role="group" aria-label="Weight"><input id="pxW" type="text" inputmode="decimal" value="${s.w == null ? '' : kg(s.w)}" placeholder="${e.body ? '0' : '–'}" aria-label="Weight in kg"><small>${e.body ? 'kg added' : e.db ? 'kg each' : 'kg'}<span class="px-plates">${esc(plateText(e, s))}</span></small><p><button data-dw="-1" aria-label="Lower weight by ${kg(e.step)} kg">${ICON.minus}</button><button data-dw="1" aria-label="Raise weight by ${kg(e.step)} kg">${ICON.plus}</button></p></div>
           <div role="group" aria-label="${e.meters ? 'Metres' : 'Reps'}"><input id="pxR" type="text" inputmode="numeric" value="${s.r}" aria-label="${e.meters ? 'Metres' : 'Reps'}"><small>${e.meters ? 'metres' : 'reps'}, aim ${esc(x.range.replace(/ m$/, ''))}</small><p><button data-dr="-1" aria-label="Fewer">${ICON.minus}</button><button data-dr="1" aria-label="More">${ICON.plus}</button></p></div>
         </div>
         <ol class="px-sets">${x.sets.map((q, i) => `<li class="${q.done ? 'done' : ''} ${i === si && !all ? 'now' : ''}"><button data-set="${i}" ${q.done ? '' : 'disabled'} aria-label="Set ${i + 1}${q.done ? `, ${kg(q.w)} kg for ${q.r}, tap to redo` : ''}">${q.done ? (q.w ? kg(q.w) + '<i>×</i>' : '') + q.r + (e.meters ? ' m' : '') : 'Set ' + (i + 1)}${q.pr ? '<em>Best</em>' : ''}</button></li>`).join('')}</ol>
@@ -1029,7 +1029,7 @@ function drawLoad() { const e = curEx(), s = A.ex[A.idx].sets[nextSet()]; $('.px
 function drawPast() { const e = curEx(), x = A.ex[A.idx], i = nextSet(), st = $('.px-stage'); if (st && window.forgePast) window.forgePast.ghost(st, x.as || x.name, i, x.sets[i], e.meters); }
 function drawGo() { const b = $('[data-px="log"]'); if (!b) return; const e = curEx(), si = nextSet(), s = A.ex[A.idx].sets[si], t = s.w == null && !e.body && !e.meters || !s.r ? `Done, set ${si + 1}` : 'Done, ' + amount(e, s); if (b.textContent !== t) b.textContent = t; }
 function plateText(e, s) {
-  if (!e.bar) return e.equip.split(' · ').slice(0, 2).join(', ');
+  if (!e.bar) return e.db ? '' : e.equip.split(' · ').slice(0, 2).join(', ');
   if (!s.w) return `the bar is ${e.barKg}`;
   const pl = plates(s.w, e.barKg);
   if (s.w < e.barKg) return `lighter than the ${e.barKg} kg bar`;

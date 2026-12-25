@@ -319,8 +319,8 @@ test.describe('App shell and workout mode', () => {
     await expect(page.locator('#fxFuelToday')).toContainText('0.5 of 3.5 L');
   });
 
-  test('claws cover the screen, open the workout, then clear away', async ({ page }) => {
-    await open(page, '#train'); await startUpperA(page);
+  test('the workout opens on the tap itself, claws only pass over it, then clear away', async ({ page }) => {
+    await open(page, '#train'); await page.evaluate(() => { document.addEventListener('click', e => { if (e.target.closest('[data-start]')) window.OPEN = !document.querySelector('#fxPlayer').hidden && !!document.querySelector('#pxW'); }); }); await startUpperA(page); expect(await page.evaluate(() => window.OPEN)).toBe(true);
     await expect(page.locator('#fxPlayer')).toBeVisible(); await expect(page.locator('.fm-claws')).toHaveCount(0);
   });
 

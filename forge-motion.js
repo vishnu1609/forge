@@ -187,7 +187,7 @@ function athlete(host) {
     const TW = host.forgeTurn; if (TW) { if (grab) TW.yaw = yaw; else yaw = TW.yaw; vel = 0; }
     if (turn != null && !grab) { const go = turn - yaw; yaw += go * Math.min(1, dt * 5); vel = 0; if (Math.abs(go) < .01) turn = null; }
     now = { k: ph.k, bad: !!host.forgeBad, cmp: !!Q, breath: calm() ? 0 : r ? r.air != null ? r.air * (1 + r.tire * .5) : breath() * 1.3 : swap ? breath() : null, dt, ...(r ? { sk: pose, gx, cam: S.cam, held: r.mode === 'reps' ? 1 : r.held, bottle: r.bottle, drink: r.bottle && r.bottle.up[1] !== 1, shake: r.tire, push: r.last, lift: eq, bend: r.h * (r.mode === 'reps' ? 1 + (ph.n === 2 ? .7 * Math.sin(Math.min(1, ph.left / B[2]) * Math.PI) : 0) : r.held ? .8 : 0), wide: r.mode === 'reps' || r.mode === 'setup' && S.t > S.s.T * .45 || r.mode === 'finish' && S.t < S.s.T * .4 ? null : r.mode === 'setup' || r.mode === 'finish' ? S.s.wide : S.s.stroll } : null), spin: yaw + (calm() || m || Q ? 0 : Math.sin(t * .4) * .30), K, K2, work, n: ph.n, side, tint: still || host.forgeLit || m ? null : tint, path: !still && !m && (!quiet || !!Q) && (!r || r.mode === 'reps' && S.su >= 1), load: swap ? null : host.forgeLoad, lit: host.forgeLit, map: !!m, room: !m && (!quiet || !!Q), sweat: host.forgeSweat || 0, taps: step.taps, mirror: Q3.mir, mood: MOOD[(host.closest('[data-kind]') || {}).dataset?.kind], sel: m && m.sel, fat, pad: +host.dataset.pad || 1.1, dy: +host.dataset.dy || 0 };
-    if (m && host.forgeTone) now.tone = host.forgeTone;
+    if (m && host.forgeTone) now.tone = host.forgeTone; if (host.forgePad) now.pad = host.forgePad;
     /* last session's man: the same tempo, his own reps, then he stands and watches */
     const GH = host.forgeGhost; if (r && GH && step.mir && GH.reps) { const doing = r.mode === 'reps' && S.rep < GH.reps, to = r.mode !== 'reps' || hold != null ? 0 : doing ? .42 : .16; ghostA += (to - ghostA) * Math.min(1, dt * 4); if (ghostA > .01) { ghostK = doing ? ph.k : ghostK + ((S.s.top ? 0 : 1) - ghostK) * Math.min(1, dt * 4); now.ghost = { a: ghostA, load: GH.load, sk: A3().kit.skeleton(S.s.mv, ghostK, side) }; } }
     const ok = A3().draw(x, W, H, ex, now);
@@ -238,18 +238,13 @@ function overlay() {
     if (sparks.length) requestAnimationFrame(step); else { overOn = false; over.style.display = 'none'; } };
   requestAnimationFrame(step);
 }
-/* five blades: they rip down, open until they cover the screen, the page changes behind them, then they close.
-   Only transforms move, so the phone keeps them smooth even while the workout is being built. */
-function claws(color, mid) {
-  if (calm()) return mid && mid();
-  const box = document.createElement('div'), full = !!mid, n = 5; box.className = 'fm-claws'; box.setAttribute('aria-hidden', 'true'); box.style.setProperty('--c', color); box.innerHTML = '<i><b></b></i>'.repeat(n); document.body.append(box);
-  const cut = $$('i', box), open = $$('b', box), thin = full ? .07 : .10, IN = 'cubic-bezier(.3,0,.1,1)', SOFT = 'cubic-bezier(.65,0,.35,1)';
+/* five thin blades rip down over the new screen, then close. The screen is already there and takes taps: nothing ever waits for this */
+function claws(color) {
+  if (calm()) return;
+  const box = document.createElement('div'), n = 5, thin = .10, SOFT = 'cubic-bezier(.65,0,.35,1)'; box.className = 'fm-claws'; box.setAttribute('aria-hidden', 'true'); box.style.setProperty('--c', color); box.innerHTML = '<i><b></b></i>'.repeat(n); document.body.append(box);
   const run = (e, from, to, ms, delay, easing) => e.animate([{ transform: from }, { transform: to }], { duration: ms, delay, easing, fill: 'both' });
-  cut.forEach((e, i) => run(e, 'translateY(-104%)', 'none', 260, i * 32, IN));
-  if (!full) { const end = open.map((e, i) => { run(e, `scaleX(${thin})`, `scaleX(${thin})`, 1, 0, 'linear'); return run(e, `scaleX(${thin})`, 'scaleX(0)', 420, 230 + i * 45, SOFT); }); end[n - 1].finished.then(() => box.remove(), () => box.remove()); return; }
-  const wide = open.map((e, i) => run(e, `scaleX(${thin})`, 'none', 280, 140 + i * 22, SOFT)); let went = false;
-  const go = () => { if (went) return; went = true; try { mid(); } finally { requestAnimationFrame(() => requestAnimationFrame(() => { const end = open.map((e, i) => run(e, 'none', 'scaleX(0)', 460, i * 32, SOFT)); end[n - 1].finished.then(() => box.remove(), () => box.remove()); })); } };
-  wide[n - 1].finished.then(go, go); setTimeout(go, 1200);
+  $$('i', box).forEach((e, i) => run(e, 'translateY(-104%)', 'none', 260, i * 32, 'cubic-bezier(.3,0,.1,1)'));
+  const end = $$('b', box).map((e, i) => { run(e, `scaleX(${thin})`, `scaleX(${thin})`, 1, 0, 'linear'); return run(e, `scaleX(${thin})`, 'scaleX(0)', 420, 230 + i * 45, SOFT); }); end[n - 1].finished.then(() => box.remove(), () => box.remove());
 }
 function burst(x, y, color, n, power) { if (calm()) return; for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + (Math.random() - .5) * 2.5, v = (300 + Math.random() * 620) * (power || 1); sparks.push({ p: [x, y], v: [Math.cos(a) * v, Math.sin(a) * v], l: .35 + Math.random() * .6, w: 1.5 + Math.random() * 3, c: Math.random() < .35 ? '#fff' : color }); } overlay(); }
 
@@ -306,7 +301,7 @@ const kOf = el => css(el, '--k') || '#1dacd6';
 window.forgeMotion = { quality: Q3, judge, BEAT, TINT, holdAt,
   inhale, beats, phaseAt,
   scan, claws, burst, knows: n => !!A3() && A3().knows(n), pulse,
-  start(go) { if (calm()) return go(); if (hero) hero.roar(); claws(kOf($('#hero')), go); },
+  start(go) { go(); claws(kOf($('#fxPlayer'))); },
   player() {
     scan();
   },
