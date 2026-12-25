@@ -139,6 +139,25 @@ async function run() {
   const trash = meta().trash; if (trash.length) { const { error } = await c.sb.storage.from('forge-health').remove(trash.map(i => c.user.id + '/' + i)); m.trash = error ? trash : meta().trash.filter(i => !trash.includes(i)); } else m.trash = [];
   put('sync', m); if (failed) say('error', failed + (failed === 1 ? ' file has' : ' files have') + ' not uploaded yet. FORGE will try again.'); else say('synced');
 }
+/* every record here and there, side by side. Reads only. 'up' still has to be copied, 'down' was changed on another device. */
+async function check() {
+  if (busy) await busy; const c = await signedIn(); if (!c) return { state: 'out' }; const there = new Map(), gone = new Set(), m = meta(), seen = m.user === c.user.id ? m.seen : {};
+  for (let i = 0; ; i += 1000) { const { data, error } = await c.sb.from('forge_records').select('id,kind,data,deleted,updated_at').gte('updated_at', '1970-01-01T00:00:00Z').order('updated_at').order('id').range(i, i + 999); if (error) throw error; data.forEach(r => { if (r.deleted) gone.add(r.id); else there.set(r.id, r); }); if (data.length < 1000) break; }
+  const here = snapshot(), rows = []; new Set([...here.keys(), ...there.keys()]).forEach(id => {
+    const L = here.get(id), R = there.get(id); if (!L && R.kind === 'active') return; /* a workout open on another phone stays there */ const l = L && hash(L.data), r = R && hash(R.data), was = seen[id]; let to = '';
+    if (l !== r) to = !L ? was === r ? 'up' : 'down' : was === l && (R || gone.has(id) && !KEPT.includes(L.kind)) ? 'down' : 'up'; rows.push({ id, kind: (L || R).kind, here: L && L.data, there: R && R.data, to });
+  });
+  const want = new Set([...here.values()].filter(v => v.kind === 'health').flatMap(v => (v.data.files || []).map(f => f.id)));
+  if (want.size) {
+    const up = new Set(); for (let i = 0; ; i += 1000) { const { data, error } = await c.sb.storage.from('forge-health').list(c.user.id, { limit: 1000, offset: i }); if (error) throw error; data.forEach(f => up.add(f.name)); if (data.length < 1000) break; }
+    want.forEach(id => rows.push({ id, kind: 'file', here: 1, there: up.has(id) ? 1 : 0, to: up.has(id) ? '' : 'up' }));
+  }
+  return { state: 'ok', rows };
+}
+/* put right what the check found: forget that the missing ones were ever copied, read the whole database again, then sync as usual */
+async function mend(rows) {
+  if (busy) await busy; const m = meta(); rows.forEach(r => { if (r.to !== 'up') return; if (r.kind === 'file') delete m.files[r.id]; else if (r.here && !r.there) delete m.seen[r.id]; }); m.since = ''; put('sync', m); await sync(); return sync();
+}
 let timer = 0, quiet = false;
 const soon = () => { if (quiet) return; clearTimeout(timer); timer = setTimeout(() => { timer = 0; sync(); }, 2500); };
 ['forge:data', 'forge:dirty', 'online'].forEach(n => window.addEventListener(n, soon));
@@ -175,7 +194,7 @@ async function restore(f) {
 const note = t => window.forgeUI && window.forgeUI.toast(t);
 
 window.forgeStore = {
-  get, put(k, v) { put(k, v); window.dispatchEvent(new Event('forge:dirty')); }, uid, addFile, file, dropFile, backup, restore, sync, connect, config, signedIn, status: () => status,
+  get, put(k, v) { put(k, v); window.dispatchEvent(new Event('forge:dirty')); }, uid, addFile, file, dropFile, backup, restore, sync, check, mend, why, connect, config, signedIn, status: () => status,
   cleared: k => put('cleared_' + k, 1), disconnect() { const { supabaseUrl, supabaseKey, ...c } = config(); put('cloud_config', { ...c, noHome: true }); sb = null; say('local'); },
   async signIn(email, pw, fresh) { if (!window.supabase) await lib; const s = client(); if (!s) return 'Could not reach the database. Check your connection.'; const { data, error } = fresh ? await s.auth.signUp({ email, password: pw, options: { emailRedirectTo: location.origin + location.pathname } }) : await s.auth.signInWithPassword({ email, password: pw }); if (error) return why(error); if (!data.session) return 'mail'; sync(); return ''; },
   async signOut() { const s = client(); if (s) await s.auth.signOut({ scope: 'local' }); say('signedout'); }
