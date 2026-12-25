@@ -909,7 +909,7 @@ test.describe('WHOOP', () => {
 
   test('Today shows the ring with fresh numbers, and tapping it opens everything', async ({ page }) => {
     const errors = trackErrors(page); await fake(page, cfg); await page.addInitScript(() => localStorage.setItem('wh', 'on')); await go(page, './'); const c = page.locator('#fxWhoop'); await expect(c).toContainText('71%'); await expect(c).toContainText('12.3 of 21'); await expect(c).toContainText('7h 30m'); await expect(c).toContainText('Updated now'); await expect(c.locator('.wh-ring .ar')).toHaveCount(3);
-    await page.evaluate(() => { location.hash = 'train'; }); await page.locator('[data-pick="upper-a"]').first().click(); await expect(page.locator('#fxLifts .fx-ready')).toContainText('Recovery 71%'); await page.evaluate(() => { location.hash = 'today'; }); await expect(c.locator('.wh-card')).toBeVisible();
+    await page.evaluate(() => { location.hash = 'train'; }); await page.locator('[data-pick="upper-a"]').first().click(); await expect(page.locator('#fxLifts .fx-ready')).toContainText('Push, recovery 71%'); await page.evaluate(() => { location.hash = 'today'; }); await expect(c.locator('.wh-card')).toBeVisible();
     await c.locator('.wh-card').click(); const g = page.locator('#fxWhoopGrid'); await expect(g).toBeVisible(); await expect(g).toContainText('Blood oxygen'); await page.locator('[data-whmetric="hrv"]').click(); await expect(page.locator('[data-whmetric="hrv"]')).toHaveAttribute('aria-pressed', 'true'); await noHorizontalScroll(page); expect(errors).toEqual([]);
   });
 
