@@ -79,7 +79,7 @@ async function loadTrend() {
       if (kind === 'sleep' && !x.nap && s.stage_summary) { put('slept', day(x.end), n(asleep(s.stage_summary), 1)); put('need', day(x.end), needed(s.sleep_needed)); }
       /* the day still running would always look low */
       if (kind === 'cycle' && x.end) { put('strain', day(x.start), n(s.strain, 1)); put('steps', day(x.start), n(x.step_count)); } });
-    trend = {}; for (const k in t) trend[k] = Object.keys(t[k]).sort().map(date => ({ date, y: t[k][date] })); write('whoop_days', { rec: t.rec, slept: t.slept, need: t.need }); render(); window.dispatchEvent(new Event('forge:history'));
+    trend = {}; for (const k in t) trend[k] = Object.keys(t[k]).sort().map(date => ({ date, y: t[k][date] })); { const was = read('whoop_days', {}), old = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10), keep = k => Object.fromEntries(Object.entries({ ...was[k], ...t[k] }).filter(([d]) => d >= old)); write('whoop_days', { rec: keep('rec'), slept: keep('slept'), need: keep('need') }); } render(); window.dispatchEvent(new Event('forge:history'));
   } catch { /* the page works without trends */ }
 }
 const usual = k => { const l = trend && trend[k]; return l && l.length > 6 ? Math.round(l.reduce((s, p) => s + p.y, 0) / l.length) : null; };
@@ -182,5 +182,7 @@ document.addEventListener('visibilitychange', refresh); setInterval(refresh, 3e5
 window.addEventListener('forge:sync', e => { if (e.detail && e.detail.state === 'synced' && at !== 'on') { if (at === 'signin') last = 0; refresh(); } });
 /* the weekly report needs the daily numbers: get them once when a tab that shows it opens */
 let asked = 0; const daily = () => { if (!trend && Date.now() - asked > 6e4) { asked = Date.now(); loadTrend(); } };
-window.forgeWhoop = { open, render, today, history: daily };
+/* hours slept by the morning they ended, from saved WHOOP records */
+const nights = L => { const o = {}; L.forEach(x => { if (x && ok(x) && !x.nap && x.score && x.score.stage_summary) o[day(x.end)] = n(asleep(x.score.stage_summary), 1); }); return o; };
+window.forgeWhoop = { nights, open, render, today, history: daily };
 })();
