@@ -1,7 +1,8 @@
 const { defineConfig, devices } = require('@playwright/test');
 
 const live = !!process.env.BASE_URL;
-const baseURL = process.env.BASE_URL || 'http://localhost:8790/';
+const port = process.env.PORT || 8791;
+const baseURL = process.env.BASE_URL || `http://localhost:${port}/`;
 
 module.exports = defineConfig({
   testDir: './tests',
@@ -11,11 +12,11 @@ module.exports = defineConfig({
   use: { baseURL, trace: 'retain-on-failure' },
   projects: [
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] } }
+    { name: 'desktop', testIgnore: /trust/, use: { ...devices['Desktop Chrome'] } }
   ],
   webServer: live ? undefined : {
-    command: 'python3 -m http.server 8790',
-    url: 'http://localhost:8790/',
-    reuseExistingServer: true
+    command: `python3 -m http.server ${port} --bind 127.0.0.1`,
+    url: baseURL,
+    reuseExistingServer: true, stderr: 'ignore'
   }
 });

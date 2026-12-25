@@ -5,7 +5,10 @@
     // Where the "confirm your email" link brings you back to.
     "site_url": "https://vishnu1609.github.io/forge/",
     "additional_redirect_urls": ["https://vishnu1609.github.io/forge/", "http://localhost:8766/"],
-    "minimum_password_length": 8
+    "minimum_password_length": 8,
+    // One owner, one account. Nobody new can join, with or without an email.
+    "enable_signup": false,
+    "enable_anonymous_sign_ins": false
   },
   "functions": {
     // The function checks the signed-in user itself, so it also works with the new signing keys.

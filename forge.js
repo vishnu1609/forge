@@ -69,37 +69,21 @@ const LOWER = new Set(['quads', 'hams', 'glutes', 'adductors', 'calves']);
 function groupsOf(text) {
   return GROUPS.map(([g, re]) => [g, text.search(re)]).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1]).map(x => x[0]);
 }
-const PROGRAM = {}, EX = {};
+const PROGRAM = {}, EX = {}, DATA = window.forgeData;
 function readProgram() {
   for (const id in META) {
-    const el = document.getElementById(id); if (!el) continue;
-    const ex = $$('.ex-table tbody tr', el).map(tr => {
-      const nameEl = $('.ex-name', tr); if (!nameEl) return null;
-      const setsCell = $('.sets-cell', tr);
-      const text = (setsCell.childNodes[0].textContent || '').trim();
-      const m = text.match(/(\d+)\s*×\s*(\d+)(?:-(\d+))?\s*(.*)/) || [0, 3, 10, 10, ''];
-      const rests = $$('.rest-cell', tr).map(r => r.textContent.trim());
-      const restText = rests[1] || '60 sec', n = parseInt(restText) || 60;
-      const equip = ($('.ex-equip', tr) || {}).textContent || '', name = nameEl.textContent.trim();
-      const cue = ($('.note-cell', tr) || {}).textContent || '';
-      const muscles = ($('.sets-ph', setsCell) || {}).textContent || '';
-      const bar = /\bbarbell\b|EZ (curl )?bar/i.test(name + ' ' + equip);
-      const add = cue.match(/add\s+([\d.]+)\s*kg/i);
+    const D = DATA.PROGRAM[id]; if (!D) continue;
+    const ex = D.ex.map(({ reps, ...d }) => {
+      const m = reps.match(/^(\d+)(?:-(\d+))?\s*(.*)$/), at = d.name + ' ' + d.equip, bar = /\bbarbell\b|EZ (curl )?bar/i.test(at), add = d.cue.replace(/<[^>]+>/g, '').match(/add\s+([\d.]+)\s*kg/i);
       return {
-        name, equip, muscles, tempo: rests[0] || '', rest: /min/.test(restText) ? n * 60 : n,
-        sets: +m[1], lo: +m[2], hi: +(m[3] || m[2]), unit: (m[4] || '').trim(),
-        meters: /^m\b/.test((m[4] || '').trim()),
-        cue: ($('.note-cell', tr) || {}).innerHTML || '',
-        bar, barKg: /EZ/i.test(name + equip) ? 10 : 20,
-        db: !bar && /dumbbell|\bDBs?\b/i.test(name + ' ' + equip),
-        body: /bodyweight|dip belt|\bmat\b/i.test(equip),
-        step: add ? +add[1] : 2.5, groups: groupsOf(muscles.replace(/RIR [\d-]+ · /, ''))
+        ...d, lo: +m[1], hi: +(m[2] || m[1]), unit: m[3], meters: /^m\b/.test(m[3]), bar, barKg: /EZ/i.test(at) ? 10 : 20, db: !bar && /dumbbell|\bDBs?\b/i.test(at),
+        body: /bodyweight|dip belt|\bmat\b/i.test(d.equip), step: add ? +add[1] : 2.5, groups: groupsOf(d.muscles.replace(/RIR [\d-]+ · /, '')), kind: META[id].kind
       };
-    }).filter(Boolean);
-    PROGRAM[id] = { id, ...META[id], dur: ($('.sb-dur', el) || {}).textContent || '', ex };
-    ex.forEach(e => { e.kind = META[id].kind; if (!EX[key(e.name)]) EX[key(e.name)] = e; });
-    window.forgeEx = EX;
+    });
+    PROGRAM[id] = { id, ...META[id], dur: D.dur, ex };
+    ex.forEach(e => { if (!EX[key(e.name)]) EX[key(e.name)] = e; });
   }
+  window.forgeEx = EX;
   /* lifts he used to do: old logs still count, and they are offered when the new machine is busy */
   for (const [old, now, equip] of [['Cable Fly (mid-height)', 'Pec Deck Fly', 'Cable · D-Handles · Mid Pulleys'], ['Standing Cable Reverse Fly', 'Reverse Pec Deck Fly', 'Cable · D-Handles · Mid Pulleys · Standing']]) {
     const e = EX[key(now)]; if (e && !EX[key(old)]) EX[key(old)] = { ...e, name: old, twin: now, equip, cue: 'Same muscles as the ' + now.toLowerCase() + '. Go lighter and keep it slow.' };
@@ -233,12 +217,7 @@ function barbell(total, bar) {
 const bells = () => { const head = x => `<path d="M${x + 12} 34h26l12 20v32l-12 20h-26l-12-20V54Z" fill="#2b2d34"/><path d="M${x + 12} 34h26l12 20h-50Z" fill="#41444e"/>`; return `<svg class="fx-bar" viewBox="0 0 400 140" aria-hidden="true"><g fill="#8b909b"><rect x="80" y="64" width="46" height="12"/><rect x="274" y="64" width="46" height="12"/></g>${head(34)}${head(316)}</svg>`; };
 
 function body(which) {
-  const src = document.getElementById(which === 'back' ? 'muscleMapBack' : 'muscleMapFront');
-  if (!src) return document.createElement('span');
-  const c = src.cloneNode(true);
-  c.removeAttribute('id'); c.removeAttribute('style'); c.setAttribute('class', 'fx-body'); c.setAttribute('aria-hidden', 'true');
-  $$('text', c).forEach(t => t.remove());
-  return c;
+  const c = document.createElement('div'); c.innerHTML = DATA.BODY[which === 'back' ? 'back' : 'front']; return c.firstElementChild;
 }
 /* lit = { group: 0..1 } */
 function paint(host, lit) {
@@ -574,19 +553,8 @@ function openForm(name) {
 const formRedo = () => ['#fcGood', '#fcBad'].forEach(s => { const x = $(s); if (x && x.forgeRedo) x.forgeRedo(); });
 
 /* ───────────── Train ───────────── */
-/* the notes around each session table, as sections with a list */
-const NOTES = {};
-function notesOf(id) {
-  if (NOTES[id]) return NOTES[id]; const src = $(`#${id} .sb-inner`) || $(`#${id} .sb-body`), out = { sections: [] }; if (!src) return out;
-  const c = src.cloneNode(true); $$('.ex-table-wrap, table, button, .sb-progress, script', c).forEach(e => e.remove()); $$('br', c).forEach(b => b.replaceWith('\n')); $$('div, p, li', c).forEach(d => d.append('\n'));
-  let cur = null; c.textContent.split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).forEach(l => {
-    let m; if ((m = l.match(/^VOLUME:\s*(.*)/))) out.volume = m[1]; else if ((m = l.match(/^FINISH:\s*(.*)/))) out.finish = m[1]; else if ((m = l.match(/^COOL-DOWN · (.*?):\s*(.*)/))) out.cool = m[2].split(' · ');
-    else if ((m = l.match(/^(?:\d+\.|•)\s*(.*)/)) && cur) { const x = m[1].match(/^(.*?)(?: — (.*?))?(?:\s*\((.*)\))?$/); cur.items.push([x[1], [x[2], x[3]].filter(Boolean).join(', ')]); if (/ · \d+\. /.test(l)) { cur.items.pop(); l.split(/ · (?=\d+\.)/).forEach(t => cur.items.push([t.replace(/^\d+\.\s*/, ''), ''])); } }
-    else if (/^[A-Z' -]{6,}(·|:|$)/.test(l) && l.length < 60) { cur = { h: l.replace(/:$/, ''), items: [] }; out.sections.push(cur); }
-    else (out.text = out.text || []).push(l);
-  });
-  out.sections = out.sections.filter(s => s.items.length); return (NOTES[id] = out);
-}
+/* warm-up, finish and cool-down for each day */
+const notesOf = id => DATA.NOTES[id] || { sections: [] };
 const nice = t => { t = t.toLowerCase().replace(/ · /g, ', '); return t[0].toUpperCase() + t.slice(1); };
 const list2 = items => `<ul class="fx-list">${items.map(([a, b]) => `<li><span>${esc(a)}</span>${b ? `<i>${esc(b[0].toUpperCase() + b.slice(1))}</i>` : ''}</li>`).join('')}</ul>`;
 let pick = null;
@@ -615,7 +583,7 @@ function renderTrain() {
 const mealName = m => m.name.replace(/^Meal \d+:\s*/, '');
 const phaseNow = () => program().phase + 1;
 /* his own supplement list. It starts as the plan's four and lives next to the program, so it syncs and is backed up with it. */
-const suppStart = () => $$('#nutrition .supp-card').map((c, i) => { const d = $('.supp-dose', c).textContent.trim(); return { id: 'd' + i, n: $('.supp-name', c).textContent.trim(), d, w: /week/i.test(d) ? 1 : 0, at: 0 }; });
+const suppStart = () => DATA.SUPPS.map(x => ({ ...x }));
 const suppAll = () => { const l = (read('program', null) || {}).supps; return Array.isArray(l) ? l.filter(x => x && /^[\w-]{1,64}$/.test(x.id)) : suppStart(); };
 const SUPPS = () => suppAll().filter(x => !x.x && x.n).map(x => ({ id: x.id, n: String(x.n).slice(0, 60), d: String(x.d || '').slice(0, 80), w: x.w ? 1 : 0 }));
 function putSupp(x) {
@@ -652,7 +620,7 @@ function renderFuelTab() {
   const v = seePhase || phaseNow(), V = window.forgeTune.target(v - 1), ph = PHASES[v - 1];
   $('#fxTargets').innerHTML = `<div class="fx-cardhead"><h2>Targets by phase</h2><span>Weeks ${ph[0]}–${ph[1]}</span></div><div class="fx-seg nums" role="group" aria-label="Phase">${PHASES.map((p, i) => `<button data-phase="${i + 1}" aria-pressed="${v === i + 1}" aria-label="Phase ${i + 1}, ${p[2]}">${i + 1}</button>`).join('')}</div><h3 id="fxPhaseName">${esc(ph[2])}${v === phaseNow() ? '<em>Now</em>' : ''}</h3><dl class="fx-big four"><div><dd id="fxKcal">${V.cal.toLocaleString('en-US')}</dd><dt>kcal</dt></div><div><dd>${V.protein}</dd><dt>g protein</dt></div><div><dd>${V.carbs}</dd><dt>g carbs</dt></div><div><dd>${V.fat}</dd><dt>g fat</dt></div></dl><ul class="fx-recs" id="fxPhaseMeals">${V.meals.map(m => `<li><span>${esc(mealName(m))}<i>${esc(m.time)}</i></span><b>${macro(m, /(\d+)\s*kcal/)} kcal</b></li>`).join('')}</ul><p class="fx-note">${esc(V.note.replace(/ Full recipes.*$/, ''))}</p>`;
   window.forgeTune.render();
-  if (!$('#fxRules').innerHTML) { const li = c => $$(`#nutrition .${c} li`).map(l => [l.textContent.trim(), '']); $('#fxRules').innerHTML = `<div class="fx-cardhead"><h2>Food rules</h2></div><details class="fx-more"><summary>Do</summary>${list2(li('rules-do'))}</details><details class="fx-more"><summary>Don’t</summary>${list2(li('rules-dont'))}</details>`; }
+  if (!$('#fxRules').innerHTML) { const li = k => DATA.RULES[k].map(t => [t, '']); $('#fxRules').innerHTML = `<div class="fx-cardhead"><h2>Food rules</h2></div><details class="fx-more"><summary>Do</summary>${list2(li('do'))}</details><details class="fx-more"><summary>Don’t</summary>${list2(li('dont'))}</details>`; }
   if (FM()) FM().scan();
 }
 
@@ -833,7 +801,7 @@ function drawPlayer() {
   P().dataset.kind = PROGRAM[A.id].kind;
   if (sheet) { P().innerHTML = sheet === 'list' ? listSheet() : finishSheet(); return; }
   const vis = e.bar ? barbell(s.w || e.barKg, e.barKg) : e.db ? bells() : '';
-  const db = API().EX_DB[e.name], vid = API().EXERCISE_VIDEOS[e.name];
+  const vid = API().EXERCISE_VIDEOS[e.name];
   P().innerHTML = `
   <header class="px-top"><button class="px-ic" data-px="min" aria-label="Minimise workout">${ICON.close}</button><button class="px-clock" data-px="list" aria-label="All exercises"><b id="pxClock">${clock((Date.now() - A.start) / 1000)}</b><span>${A.idx + 1} of ${n}</span></button><button class="px-fin" data-px="finish">Finish</button></header>
   <div class="px-segs" aria-hidden="true">${A.ex.map((q, i) => `<i class="${i === A.idx ? 'now' : ''}"><u style="width:${q.sets.filter(z => z.done).length / q.sets.length * 100}%"></u></i>`).join('')}</div>
@@ -1017,8 +985,8 @@ async function click(e) {
   if (d.water) { const f = fuelDay(); f.water = Math.max(0, f.water + +d.water); saveFuel(f); return view === 'fuel' ? renderFuelTab() : renderFuel(); }
   if (d.w) { draftW = Math.round(((parseFloat($('#fxW').value) || draftW) + +d.w) * 10) / 10; $('#fxW').value = draftW.toFixed(1); return; }
   if ('savew' in d) return saveWeight();
-  if ('autoweek' in d) { setWeek(0); syncWeek(); render(); return toast('Week ' + program().week + ', from your logs'); }
-  if ('setweek' in d) { setWeek(+$('#fxWk').value); syncWeek(); return render(); }
+  if ('autoweek' in d) { setWeek(0); render(); return toast('Week ' + program().week + ', from your logs'); }
+  if ('setweek' in d) { setWeek(+$('#fxWk').value); return render(); }
   if ('coach' in d) return window.forgeCoach.open();
   if (d.tool) { show('log', { to: 'tracker' }); API().activateTrackerTab(d.tool); return; }
   if ('boxing' in d) {
@@ -1027,12 +995,6 @@ async function click(e) {
     API().renderWorkoutLogs(); render(); toast('Boxing marked done');
   }
 }
-function syncWeek() {
-  const p = program(), s = $('#weekSlider'); if (!p.set) return;
-  if (s) { s.value = p.week; s.dispatchEvent(new Event('input')); }
-  const t = $(`.mtab[data-macro="p${p.phase + 1}"]`); if (t && !t.classList.contains('active')) t.click();
-}
-
 /* what Coach may read: compact, built fresh for each question */
 const setsOf = h => h.sets.map(s => (s.w ? kg(s.w) + 'x' : '') + s.r).join(' ');
 function coachProgram() { return WEEK.map(d => { const id = byDay(d), P = id && PROGRAM[id]; return DAYNAME[d] + ': ' + (P ? P.name + ' (' + P.sub + ')' + (P.ex.length ? ': ' + P.ex.map(e => `${e.name} ${e.sets}x${e.lo === e.hi ? e.lo : e.lo + '-' + e.hi}`).join('; ') : '') : 'Rest and mobility'); }).join('\n') + '\nPhases: ' + PHASES.map((p, i) => { const n = API().NUTRITION['p' + (i + 1)]; return `weeks ${p[0]}-${p[1]} ${p[2]} ${n.cal} kcal, ${n.protein} g protein`; }).join('; ') + '\nExpected weight: ' + MILES.map(m => `week ${m[0]} ${m[1]} kg`).join(', '); }
@@ -1060,14 +1022,11 @@ document.addEventListener('DOMContentLoaded', () => {
   readProgram();
   $('#fxNav').innerHTML = `<button class="fx-brand" data-go="today" aria-label="FORGE, go to Today">FORGE</button>` + TABS.map(([v, n]) => `<button data-go="${v}">${ICON[v]}<span>${n}</span></button>`).join('');
   document.addEventListener('click', click, true);
-  /* older buttons that jump to a section: open its tab first */
-  document.addEventListener('click', e => { const b = e.target.closest('[data-target]'); if (b) show(ALIAS[b.dataset.target] || b.dataset.target, { to: b.dataset.target }); }, true);
   document.addEventListener('input', e => { if (e.target.id === 'fxRoad') { cancelAnimationFrame(roadRun); road(+e.target.value); } });
   $('#fxLift').addEventListener('change', e => { lift = e.target.value; renderProgress(); });
   P().addEventListener('change', e => { if (e.target.id === 'pxW' || e.target.id === 'pxR') { readInputs(); save(); drawLoad(); } });
   P().addEventListener('focusin', e => { if (e.target.matches('input')) e.target.select(); });
   P().addEventListener('keydown', e => { if (e.key === 'Escape' && A) { if (sheet) { sheet = null; drawPlayer(); } else if ($('#pxFoot')) playerClick($('[data-px="min"]', P())); } });
-  const sl = $('#weekSlider'); if (sl) sl.addEventListener('change', () => { setWeek(+sl.value); syncWeek(); toast('Week ' + sl.value + ' set'); });
   window.addEventListener('forge:data', () => { if (!A && !S) render(); });
   const redo = () => { if (A || S) return; if (view === 'today') renderPlan(); else if (view === 'train') renderTrain(); if (FM()) FM().scan(); };
   window.addEventListener('forge:ready', redo);
@@ -1083,6 +1042,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let day = today();
   document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (A) { tick(); if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { wake = w; }).catch(() => {}); } else if (day !== today()) { day = today(); draftW = null; render(); } });
   setInterval(() => { const c = $('#fxResClock'), a = !A && c && read('active', null); if (a) c.textContent = clock((Date.now() - a.start) / 1000); }, 1000);
-  syncWeek(); route(true);
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) $('#hero').addEventListener('pointermove', e => { const c = $('#heroCat'), r = c.getBoundingClientRect(); c.style.setProperty('--px', (e.clientX - r.left) / r.width * 100 + '%'); c.style.setProperty('--py', (e.clientY - r.top) / r.height * 100 + '%'); }, { passive: true });
+  route(true);
 });
 })();

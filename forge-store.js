@@ -126,8 +126,6 @@ async function run() {
   });
   if (change.length) apply(change); put('sync', m);
   if (change.length) { quiet = true; window.dispatchEvent(new Event('forge:data')); quiet = false; }
-  /* logs from the first version's open tables, once */
-  if (!m.old) { try { const add = []; for (const [t, k] of [['body_logs', 'body'], ['workout_logs', 'workout']]) { const { data, error } = await c.sb.from(t).select('*'); if (error) continue; const sig = e => k === 'body' ? [e.date, +e.weight || 0, +e.waist || 0].join() : [e.date, String(e.exercise).toLowerCase(), +e.weight || 0, e.reps].join(), have = new Set(get(k, []).map(sig)); data.forEach(r => { const { id, created_at, user_id, log_id, ...e } = r; if (e.date && !have.has(sig(e))) add.push([idOf(k, e, 0), k, e]); }); } if (add.length) apply(add); m.old = true; } catch { /* old tables are optional */ } }
   /* push */
   const now = snapshot(), out = []; now.forEach((v, id) => { const h = hash(v.data); if (m.seen[id] !== h) out.push([{ user_id: c.user.id, id, kind: v.kind, data: v.data, deleted: false }, h]); });
   Object.keys(m.seen).forEach(id => { if (!now.has(id)) out.push([{ user_id: c.user.id, id, kind: id.split(':')[0], data: null, deleted: true }, null]); });
@@ -149,12 +147,14 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) soon
 const b64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = () => no(r.error); r.readAsDataURL(b); });
 async function backup() {
   const files = []; for (const f of get('health', []).flatMap(h => h.files || [])) { const b = await file(f.id).catch(() => null); if (b) files.push({ ...f, data: await b64(b) }); }
-  const out = { v: 2, exported: new Date().toISOString(), body: get('body', []), workout: get('workout', []), app: { program: get('program', null), fuel: get('fuel', {}), sessions: get('sessions', []), foods: get('foods', {}), reminders: get('reminders', null) }, health: get('health', []), taken: get('taken', {}), files };
+  const out = { v: 2, exported: new Date().toISOString(), body: get('body', []), workout: get('workout', []), app: { program: get('program', null), fuel: get('fuel', {}), sessions: get('sessions', []), foods: get('foods', {}), reminders: get('reminders', null), active: get('active', null) }, health: get('health', []), taken: get('taken', {}), files };
   const a = document.createElement('a'), u = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' })); a.href = u; a.download = `forge-backup-${out.exported.slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); put('backed', out.exported); window.dispatchEvent(new Event('forge:data')); return out;
 }
 /* ids and dates end up in markup, so a backup may only carry plain ones */
 const ID = /^[\w-]{1,64}$/, DATE = /^\d{4}-\d\d-\d\d$/;
 const safe = h => ID.test(h.id) && ['rx', 'report', 'photo'].includes(h.type) && (h.type !== 'photo' || ['front', 'side', 'back'].includes(h.pose) && (h.files || []).length === 1) && DATE.test(h.date) && (!h.follow || DATE.test(h.follow)) && (h.files || []).every(f => f && ID.test(f.id)) && (h.meds || []).every(m => m && ID.test(m.id) && (!m.until || DATE.test(m.until))) && (h.values || []).every(v => v && ['v', 'lo', 'hi'].every(k => v[k] == null || typeof v[k] === 'number'));
+/* an unfinished workout comes back only if none is open here and it was not saved since */
+const okActive = a => a && typeof a === 'object' && ['upper-a', 'lower-a', 'upper-b', 'lower-b', 'db-home'].includes(a.id) && DATE.test(a.date) && a.start > 0 && Array.isArray(a.ex) && a.ex.length > 0 && a.idx >= 0 && a.idx < a.ex.length && a.ex.every(x => x && typeof x.name === 'string' && Array.isArray(x.sets) && x.sets.every(q => q && [q.w, q.r].every(n => n == null || typeof n === 'number')));
 /* restoring adds what is missing and never removes what is here */
 async function restore(f) {
   let d; try { d = JSON.parse(await f.text()); } catch { d = null; } if (!d || typeof d !== 'object' || !(d.body || d.workout || d.health)) { note('That is not a FORGE backup'); return false; }
@@ -164,6 +164,7 @@ async function restore(f) {
   if (app.program && typeof app.program === 'object') rows.push(['program:1', 'program', union('program', app.program, get('program', null) || {})]);
   const F = app.foods, mine = get('foods', {}); if (F && typeof F === 'object') for (const c in F) if (!mine[c] && okFood(c, F[c])) rows.push(['foods:' + c, 'foods', F[c]]);
   if (!get('reminders', null) && okRemind(app.reminders)) rows.push(['reminders:1', 'reminders', app.reminders]);
+  if (!get('active', null) && okActive(app.active) && !list(app.sessions).concat(get('sessions', [])).some(x => x && x.date === app.active.date && x.id === app.active.id)) rows.push(['active:' + app.active.start, 'active', app.active]);
   const here = new Set(get('health', []).map(h => h.id)); list(d.health).forEach(h => { if (h && safe(h) && !here.has(h.id)) rows.push(['health:' + h.id, 'health', h]); });
   try { for (const x of list(d.files)) if (x && x.id && OKTYPE(x.type)) { const bin = atob(x.data), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); await op('readwrite', s => s.put(new Blob([u], { type: x.type }), x.id)); } } catch { note('Not enough space for the files in this backup'); }
   apply(rows); window.dispatchEvent(new Event('forge:data')); note('Backup restored'); return true;

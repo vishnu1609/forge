@@ -2,3 +2,7 @@ node_modules/
 test-results/
 playwright-report/
 .claude/
+.env*
+forge-backup*.json
+cloud-*.json
+.DS_Store

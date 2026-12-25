@@ -45,7 +45,7 @@ test.describe('App', () => {
 
   test('Pull day has Chest-Supported Row (machine or DB)', async ({ page }) => {
     await page.goto('./');
-    await expect(page.locator('.ex-name', { hasText: 'Chest-Supported Row (machine or DB)' }).first()).toBeAttached();
+    expect(await page.evaluate(() => window.forgeData.PROGRAM['upper-b'].ex.map(e => e.name))).toContain('Chest-Supported Row (machine or DB)');
   });
 
   test('first visit shows welcome, closes on backdrop tap', async ({ page }) => {
@@ -72,13 +72,13 @@ test.describe('App', () => {
   });
 
   test('Fuel tab links to diet chart', async ({ page }) => {
-    await page.goto('./');
-    const href = await page.locator('a[href="diet.html"]').first().getAttribute('href');
-    expect(href).toBe('diet.html');
+    await page.addInitScript(() => localStorage.setItem('forge_welcomed', '1')); await page.goto('./#fuel'); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 8000 });
+    await page.locator('[data-view="fuel"] a[href^="diet.html"]').first().click();
+    await expect(page).toHaveURL(/diet\.html/); await expect(page.locator('body')).toContainText(/kcal/);
   });
 
   test('PWA files are served', async ({ request }) => {
-    for (const p of ['manifest.json', 'sw.js', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'athlete.bin', 'athlete-skin.webp', 'athlete-norm.webp', 'athlete-kit.webp', 'forge-athlete.js', 'forge-whoop.js', 'forge-health.js', 'forge-store.js', 'schema.sql']) {
+    for (const p of ['manifest.json', 'sw.js', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'athlete.bin', 'athlete-skin.webp', 'athlete-norm.webp', 'athlete-kit.webp', 'forge-athlete.js', 'forge-whoop.js', 'forge-health.js', 'forge-store.js', 'forge-data.js', 'forge-log.js', 'schema.sql']) {
       const r = await request.get(p);
       expect(r.status(), p).toBe(200);
     }
@@ -130,7 +130,7 @@ test.describe('Diet chart', () => {
     await page.goto('diet.html');
     await page.locator('.topbar a').click();
     await expect(page).toHaveTitle(/FORGE/);
-    await expect(page.locator('#nutrition')).toBeAttached();
+    await expect(page.locator('#fxNav')).toBeVisible();
   });
 });
 
@@ -168,12 +168,10 @@ test.describe('Phone feel (mobile-native + calm motion)', () => {
     expect(loops).toEqual([]);
   });
 
-  test('snow + particles stop once you scroll past the hero', async ({ page }) => {
-    await page.goto('./');
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    await expect(page.locator('html')).toHaveClass(/forge-still/);
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await expect(page.locator('html')).not.toHaveClass(/forge-still/);
+  test('the panther stops drawing once you scroll past it, and starts again', async ({ page }) => {
+    await page.addInitScript(() => { window.drawn = 0; const f = WebGLRenderingContext.prototype.drawArrays; WebGLRenderingContext.prototype.drawArrays = function (...a) { if (this.canvas.classList && this.canvas.classList.contains('fm-cat')) window.drawn++; return f.apply(this, a); }; localStorage.setItem('forge_welcomed', '1'); });
+    await page.goto('./'); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 6000 }); const frames = () => page.evaluate(async () => { const a = window.drawn; await new Promise(r => setTimeout(r, 700)); return window.drawn - a; });
+    await expect.poll(frames).toBeGreaterThan(3); await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await expect.poll(frames).toBe(0); await page.evaluate(() => window.scrollTo(0, 0)); await expect.poll(frames).toBeGreaterThan(3);
   });
 
   test('lift sheet and Fuel phases fit the phone', async ({ page, isMobile }) => {
@@ -327,7 +325,7 @@ test.describe('App shell and workout mode', () => {
   });
 
   test('high-to-low fly is on Upper B, and an open workout survives a program change', async ({ page }) => {
-    await open(page, '#train'); const names = id => page.evaluate(i => [...document.querySelectorAll('#' + i + ' .ex-table .ex-name')].map(e => e.textContent), id);
+    await open(page, '#train'); const names = id => page.evaluate(i => window.forgeData.PROGRAM[i].ex.map(e => e.name), id);
     expect(await names('upper-b')).toContain('High-to-Low Cable Fly'); expect(await names('lower-b')).not.toContain('High-to-Low Cable Fly'); expect((await names('lower-b')).length).toBe(10);
     const set = (w, done) => ({ w, r: 10, done }), x = (name, done) => ({ name, why: '', range: '10-12', sets: [set(40, done)] });
     await page.evaluate(a => localStorage.setItem('forge_active', JSON.stringify(a)), { id: 'upper-b', date: day(0), start: Date.now() - 6e4, idx: 1, rest: null, ex: [x('EZ Bar Curl (wide grip)', true), x('Seated Cable Row', true)] });
@@ -821,7 +819,7 @@ test.describe('Motion graphics', () => {
 
   test('pec deck lifts replace the cable flies, old cable logs still count, cables are the swap', async ({ page }) => {
     const errors = trackErrors(page); await openWith(page, '#train', { workout: [{ date: day(0), session: 'Upper A (Push)', exercise: 'Cable Fly (mid-height)', weight: 20, sets: 3, reps: '10,10,10', id: 1 }] });
-    const r = await page.evaluate(() => { const n = id => [...document.querySelectorAll('#' + id + ' .ex-name')].map(e => e.textContent), v = window.forgeAthlete, U = window.forgeUI; return { a: n('upper-a'), b: n('upper-b'), swap: [U.altsFor('Pec Deck Fly', [])[0].name, U.altsFor('Reverse Pec Deck Fly', [])[0].name], groups: ['pec deck fly', 'reverse pec deck fly'].map(k => window.forgeEx[k].groups[0]), ok: ['Pec Deck Fly', 'Reverse Pec Deck Fly'].every(k => v.knows(k) && v.flaw(k) && window.forgeHow[k.toLowerCase()].steps) }; });
+    const r = await page.evaluate(() => { const n = id => window.forgeData.PROGRAM[id].ex.map(e => e.name), v = window.forgeAthlete, U = window.forgeUI; return { a: n('upper-a'), b: n('upper-b'), swap: [U.altsFor('Pec Deck Fly', [])[0].name, U.altsFor('Reverse Pec Deck Fly', [])[0].name], groups: ['pec deck fly', 'reverse pec deck fly'].map(k => window.forgeEx[k].groups[0]), ok: ['Pec Deck Fly', 'Reverse Pec Deck Fly'].every(k => v.knows(k) && v.flaw(k) && window.forgeHow[k.toLowerCase()].steps) }; });
     expect(r.a).toContain('Pec Deck Fly'); expect(r.a).not.toContain('Cable Fly (mid-height)'); expect(r.b).toContain('Reverse Pec Deck Fly'); expect(r.b).not.toContain('Standing Cable Reverse Fly'); expect(r.b).toContain('High-to-Low Cable Fly'); expect(r.swap).toEqual(['Cable Fly (mid-height)', 'Standing Cable Reverse Fly']); expect(r.groups).toEqual(['chest', 'delts']); expect(r.ok).toBe(true);
     await page.evaluate(() => { location.hash = 'progress'; }); await expect(page.locator('#fxLift')).toContainText('Cable Fly (mid-height)'); expect(errors).toEqual([]);
   });
