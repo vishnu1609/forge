@@ -9,7 +9,7 @@ const SORE = ['None', 'Some', 'Very'], ENERGY = ['Low', 'OK', 'High'];
 /* one record per day. A field that is not understood is dropped, so a damaged file or backup cannot reach the screen */
 function ok(x) {
   if (!x || typeof x !== 'object') return null; const o = {}, n = v => typeof v === 'number' && isFinite(v);
-  ['sore', 'energy'].forEach(k => { if ([0, 1, 2].includes(x[k])) o[k] = x[k]; }); if (TIMES.includes(x.time)) o.time = x.time; ['skip', 'home', 'keep'].forEach(k => { if (x[k] === true) o[k] = true; });
+  ['sore', 'energy'].forEach(k => { if ([0, 1, 2].includes(x[k])) o[k] = x[k]; }); if (x.time === 0 || Number.isInteger(x.time) && x.time >= 15 && x.time <= 120) o.time = x.time; ['skip', 'home', 'keep'].forEach(k => { if (x[k] === true) o[k] = true; });
   if (Array.isArray(x.out)) { const l = x.out.filter(t => typeof t === 'string' && t.length < 80).slice(0, 20); if (l.length) o.out = l; }
   if (CALLS.includes(x.pick)) o.pick = x.pick; if (x.id === '' || IDS.includes(x.id)) o.id = x.id; ['said', 'mv', 'at'].forEach(k => { if (n(x[k]) && x[k] > 0) o[k] = x[k]; });
   return Object.keys(o).length ? o : null;
@@ -43,13 +43,14 @@ function decide(c) {
 /* Put every workout still to do this week on the days that are left.
    Never two leg days or two upper days next to each other, one workout a day, as few changes as possible. */
 function shuffle(c) {
-  const open = c.days.filter(d => d >= c.from && !c.done[d]), did = Object.values(c.done).filter(Boolean), todo = c.days.filter(d => d >= (c.since || '') && c.plan[d] && !c.done[d] && !did.includes(c.plan[d])).map(d => ({ id: c.plan[d], d })), sun = c.days[6]; let best = null;
+  const open = c.days.filter(d => d >= c.from && !c.done[d] && d !== c.off), did = Object.values(c.done).filter(Boolean), todo = c.days.filter(d => d >= (c.since || '') && c.plan[d] && !c.done[d] && !did.includes(c.plan[d])).map(d => ({ id: c.plan[d], d })), sun = c.days[6]; let best = null;
   const near = (x, y) => x && y && x !== 'box' && x === y;
   const cost = put => {
+    if (c.pin && put[todo.findIndex(t => t.id === c.pin.id)] !== c.pin.d) return Infinity;
     const at = {}; c.days.forEach(d => { at[d] = c.done[d] && c.kind(c.done[d]); }); put.forEach((d, i) => { if (d) at[d] = c.kind(todo[i].id); });
     for (let i = 0; i < 7; i++) if (put.includes(c.days[i]) && near(at[c.days[i]], at[c.days[i - 1]]) || put.includes(c.days[i + 1]) && near(at[c.days[i]], at[c.days[i + 1]])) return Infinity;
     if (put.includes(sun) && near(at[sun], c.next)) return Infinity;
-    let s = 0, run = 0; put.forEach((d, i) => { s += !d ? (c.kind(todo[i].id) === 'box' ? 8 : 30) : d === todo[i].d ? 0 : 2 + (d === sun ? 3 : 0); put.forEach((e, j) => { if (j > i && d && e && e < d) s += 1; }); }); c.days.forEach(d => { run = at[d] ? run + 1 : 0; if (run > 4) s += 2; }); return s;
+    let s = 0, run = 0; put.forEach((d, i) => { s += !d ? (c.kind(todo[i].id) === 'box' ? 8 : 30) : d === todo[i].d ? 0 : 2 + (d === sun ? c.sunday || 3 : 0); put.forEach((e, j) => { if (j > i && d && e && e < d) s += c.order || 1; }); }); c.days.forEach(d => { run = at[d] ? run + 1 : 0; if (run > 4) s += 2; }); return s;
   };
   const go = (i, put) => { if (i === todo.length) { const s = cost(put); if (s < Infinity && (!best || s < best.s)) best = { s, put: put.slice() }; return; } open.forEach(d => { if (!put.includes(d)) go(i + 1, [...put, d]); }); go(i + 1, [...put, '']); };
   go(0, []); if (!best) return null; const plan = {}, moved = [], dropped = []; c.days.forEach(d => { if (!c.done[d]) plan[d] = d >= (c.since || '') ? '' : c.plan[d] || ''; });

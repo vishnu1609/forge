@@ -16,7 +16,7 @@ function build() {
   const first = L.reduce((m, l) => l.date < m ? l.date : m, '9'), phase = u.phaseOn(D), N = window.forgeTune.target(phase, D.to < now ? D.to : now), way = WAY[phase];
   const W = u.bodyLog('weight'), a = W.filter(p => inWeek(p.date)).map(p => p.y), b = W.filter(p => p.date >= D.before && p.date <= D.end).map(p => p.y), change = a.length && b.length ? avg(a) - avg(b) : null;
   /* best set of the week against the last time before it */
-  const lifts = [...new Set(L.filter(l => inWeek(l.date)).map(l => l.exercise))].map(name => { const h = u.history(name), top = x => Math.max(...x.sets.map(s => u.e1rm(s.w, s.r))), wk = h.filter(x => inWeek(x.date)), old = h.filter(x => x.date < D.from); if (!wk.length || !old.length || u.metres(name)) return null; const n = Math.max(...wk.map(top)), was = top(old[0]); return was > 0 ? { name, d: n - was, best: n > Math.max(...old.map(top)) + .05 } : null; }).filter(Boolean);
+  const lifts = [...new Set(L.filter(l => inWeek(l.date)).map(l => l.exercise))].map(name => { const h = u.history(name), top = x => Math.max(...x.sets.map(s => u.e1rm(s.w, s.r))), wk = h.filter(x => inWeek(x.date)), old = h.filter(x => x.date < D.from); if (!wk.length || !old.length || u.metres(name)) return null; const n = Math.max(...wk.map(top)), was = top(old[0]); const set = l => l.reduce((m, s) => !m || u.e1rm(s.w, s.r) > u.e1rm(m.w, m.r) ? s : m, null); return was > 0 ? { name, d: n - was, was: set(old[0].sets), now: set(wk.flatMap(x => x.sets)), best: n > Math.max(...old.map(top)) + .05 } : null; }).filter(Boolean);
   const up = lifts.filter(x => x.d > .05).sort((x, y) => y.d - x.d), down = lifts.filter(x => x.d < -.05).sort((x, y) => x.d - y.d);
   /* the day still running would always look low */
   const F = read('fuel', {}), food = Object.keys(F).filter(d => inWeek(d) && d < now).map(d => ({ day: d, water: 0, ...F[d], meals: (F[d] && F[d].meals) || [] })).filter(d => d.meals.length || window.forgeFood.list(d).length).map(d => u.eatenToday(window.forgeTune.target(phase, d.day), d));
@@ -37,11 +37,20 @@ function fix(r) {
   if (sure && r.way === 'down' && pc < -1.2) return { t: 'Slow the weight loss', s: `You lost ${Math.abs(r.change).toFixed(1)} kg in a week. That fast can cost muscle, so eat your full target every day.` };
   if (sure && r.way === 'down' && pc > .2) return { t: 'Get the weight moving down', s: 'Your average went up this week. One week can be water. Hit your calories every day and check again next Sunday.' };
   if (sure && r.way === 'up' && pc < -.2) return { t: 'Eat a little more', s: 'You are meant to be gaining now, and your average went down.' };
+  const act = change(r); if (act) return act;
   if (r.down.length >= 3 && r.down.length > r.up.length) return { t: 'Win your strength back', s: `${r.down.length} lifts went down. Rest fully between sets and match your last numbers before adding weight.` };
   if (r.food < 4) return { t: 'Log your food', s: `Food was logged on ${r.food} ${r.food === 1 ? 'day' : 'days'}. Four or more give you real averages.` };
   if (r.a.length < 2) return { t: 'Weigh in more often', s: 'Two or three mornings a week show the real trend.' };
   return { t: 'Nothing to fix', s: 'Good week. Do the same again.', ok: true };
 }
+/* a change FORGE can make itself: a calorie step the weight trend asks for, or a stuck lift 10% lighter once. What he chose for this week stays */
+function change(r) {
+  const A = window.forgeAct, L = A.log().filter(x => x.wk === r.D.to).pop(), T = m => { const c = m.c; return { t: c.k === 'reset' ? `Go lighter on ${A.lift(c.name)} once` : `Move calories to ${c.b[0]}`, s: c.sub || c.note, m }; };
+  if (L && L.c) return T({ q: L.q, c: L.c, id: L.id, wk: r.D.to }); if (read('review_skip', '') === r.D.to || r.D.to < U().act.dayAt(U().today(), -6)) return null;
+  const t = window.forgeTune.check(), make = q => { const c = A.make(q); return c.no ? null : T({ q, c, wk: r.D.to }); }; if (t.s === 'ask') { const m = make({ do: 'target', kcal: t.N.cal - t.d + t.next }); if (m) return m; }
+  const S = stalled()[0]; return S ? make({ do: 'reset', lift: S.name }) : null;
+}
+const stalled = since => [...new Set(read('workout', []).filter(l => l && l.date).map(l => l.exercise))].map(n => U().act.stuck(n, since)).filter(Boolean).sort((a, b) => b.weeks - a.weeks);
 const cell = (t, v, s) => `<div><dt>${t}</dt><dd>${v}</dd><p>${s}</p></div>`;
 function full(r) {
   const { esc, kg } = U(), { N } = r;
@@ -55,8 +64,25 @@ function full(r) {
 function render() {
   if (!U()) return; const { shortDate } = U(), day = new Date().getDay(), T = $('#fxReportToday'), G = $('#fxReport'), v = U().view(); if (v !== 'today' && v !== 'progress') return;
   renderMonth(); const r = build(), side = `${shortDate(r.D.from)} to ${shortDate(r.D.to)}`, top = `<div class="fx-cardhead"><h2>Week report</h2><span>${side}</span></div>`, tip = r.fix && `<div class="wk-fix ${r.fix.ok ? 'ok' : ''}"><span>${r.fix.ok ? 'This week' : 'Fix this next'}</span><b>${r.fix.t}</b><p>${r.fix.s}</p></div>`;
-  T.hidden = r.empty || day > 1; T.innerHTML = T.hidden ? '' : `${top}${tip}<div class="fx-row wk-row"><button class="fx-go" data-story>Play my week</button><button class="fx-quiet" data-go="progress">Full report</button></div>`;
-  G.innerHTML = r.empty ? `${top}<p class="fx-note">Nothing logged that week. Your next report is ready on Sunday.</p>` : top + tip + '<div class="fx-row wk-row"><button class="fx-go" data-story>Play my week</button><button class="fx-quiet" data-sharewk>Share</button></div>' + full(r);
+  T.hidden = r.empty || day > 1; T.innerHTML = T.hidden ? '' : `${top}${tip}<div class="fx-row wk-row"><button class="fx-go" data-review>Open review</button><button class="fx-quiet" data-go="progress">Full report</button></div>`;
+  G.innerHTML = r.empty ? `${top}<p class="fx-note">Nothing logged that week. Your next report is ready on Sunday.</p>` : top + tip + '<div class="fx-row wk-row"><button class="fx-go" data-story>Play my week</button><button class="fx-quiet" data-sharewk>Share</button></div><button class="fx-text" data-review>What worked and what stalled</button>' + full(r);
+}
+/* ───────── Sunday review: what worked, what stalled, one change ───────── */
+let mine = null;
+function review() {
+  const u = U(), r = build(), { esc, kg } = u, sp = n => u.act.named(n), set = s => `${s.w ? kg(s.w) + ' kg' : 'Bodyweight'} × ${s.r}`, li = (t, s, b) => `<li><span>${esc(t)}<small>${esc(s)}</small></span><b>${esc(b)}</b></li>`, good = [], bad = [], { N } = r, k = v => signed(v, ' kg'), wt = r.a.length > 1 && r.b.length > 1 && r.way !== 'hold', right = wt && (r.way === 'down' ? r.change < -.05 : r.change > .05), day = d => u.parse(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }), one = r.D.from.slice(0, 7) === r.D.to.slice(0, 7);
+  r.up.slice(0, 3).forEach(x => good.push(li(sp(x.name), `${set(x.was)} to ${set(x.now)}`, k(x.d) + ' max')));
+  const food = `${r.food} of ${r.D.sunday && u.today() === r.D.to ? 6 : 7} days logged, target ${N.protein} g`, pro = r.food >= 4 && li('Protein', food, num(r.pro) + ' g a day'); if (pro) (r.pro >= N.protein * .9 ? good : bad).push(pro);
+  if (wt) (right ? good : bad).push(li('Weight', `Average ${kg(Math.round(avg(r.b) * 10) / 10)} kg to ${kg(Math.round(avg(r.a) * 10) / 10)} kg`, k(r.change)));
+  const slow = stalled(r.D.to); slow.slice(0, 2).forEach(x => { const h = u.history(x.name), top = y => Math.max(...y.sets.map(s => s.w)); let n = 0; while (n < h.length && top(h[n]) === x.from) n++; bad.push(li(sp(x.name), n > 1 ? `${kg(x.from)} kg on your last ${n} sessions` : `No new best in ${x.v.length - 1 - x.i} sessions`, x.weeks + ' weeks')); });
+  r.down.filter(x => !slow.some(s => s.name === x.name)).slice(0, 2).forEach(x => bad.push(li(sp(x.name), `${set(x.was)} to ${set(x.now)}`, k(x.d) + ' max')));
+  const none = t => `<p class="fx-note">${t}</p>`, thin = !r.lifts.length && r.food < 4; mine = r.fix && r.fix.m || null;
+  return `<div class="sr"><h1>Your week</h1><p>${one ? +r.D.from.slice(8) : day(r.D.from)} to ${day(r.D.to)}. ${r.days} of 5 days trained.</p>${r.empty ? none('Nothing was logged this week, so there is nothing to review. Log a workout and FORGE has something to go on.') : `<h2>What worked</h2>${good.length ? `<ul class="ac-ls">${good.slice(0, 4).join('')}</ul>` : none(thin ? 'Too little to compare yet. FORGE needs the same lift in two different weeks, or four days of food.' : 'No clear win this week.')}<h2>What stalled</h2>${bad.length ? `<ul class="ac-ls">${bad.slice(0, 3).join('')}</ul>` : none(thin ? 'Too early to tell.' : 'Nothing stalled.')}${mine ? window.forgeAct.card({ ...mine, c: { ...mine.c, title: 'One change for next week' } }, 0) : r.fix ? `<section class="ac"><h2>${r.fix.ok ? 'Nothing to change' : 'One change for next week'}</h2><p>${r.fix.ok ? esc(r.fix.s) : `<b>${r.fix.t}.</b> ${r.fix.s}`}</p></section>` : ''}`}<div class="fx-row wk-row">${r.empty ? '' : '<button class="fx-quiet" data-story>Play my week</button>'}</div></div>`;
+}
+const openReview = () => U().openSheet(review(), { title: 'Sunday review', kind: 'upper' });
+function answer(b) {
+  if (!mine) return; const A = window.forgeAct, k = b.dataset.ac, wk = mine.wk, redraw = () => { const s = $('#fxSheet .sr'), y = $('#fxSheet').scrollTop; if (!s) return; s.outerHTML = review(); $('#fxSheet').scrollTop = y; const e = $('.sr [data-ac]') || $('.sr .ac'); if (e) { if (!e.matches('button')) e.tabIndex = -1; e.focus({ preventScroll: true }); } };
+  if (k === 'yes') A.tap(mine, redraw, { wk, c: mine.c, q: mine.q }); if (k === 'undo') { if (A.undo(mine.id)) U().toast('Undone'); redraw(); } if (k === 'no') { window.forgeStore.put('review_skip', wk); redraw(); U().toast('Left as it was'); render(); }
 }
 /* ───────── the month ───────── */
 const monthName = m => new Date(+m.slice(0, 4), +m.slice(5) - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }), MO = /^\d{4}-\d\d-\d\d$/;
@@ -118,7 +144,7 @@ function play(mo) {
   const r = mo ? month(chosen) : build(); if (r.empty) return; deck = []; deck = Object.assign(mo ? monthSlides(r) : slides(r), { lit: deck.lit }); if (window.forgeMotion && window.forgeMotion.claws) window.forgeMotion.claws('#1dacd6');
   U().openSheet('<div class="st"><div class="st-seg" aria-hidden="true"></div><div class="st-card" aria-live="polite"></div><button class="st-go l" data-step-to="-1" aria-label="Back"></button><button class="st-go r" data-step-to="1" aria-label="Next"></button></div>', { title: '', kind: 'upper' }); showCard(0);
 }
-document.addEventListener('click', e => { if (e.target.closest('[data-story]')) return play(); if (e.target.closest('[data-storym]')) return play(true); if (e.target.closest('[data-sharemo]')) return window.forgeShare.month(month(chosen)); const b = e.target.closest('[data-step-to]'); if (b) showCard(at + +b.dataset.stepTo); });
+document.addEventListener('click', e => { if (e.target.closest('[data-review]')) return openReview(); const ac = e.target.closest('.sr [data-ac]'); if (ac) return answer(ac); if (e.target.closest('[data-story]')) return play(); if (e.target.closest('[data-storym]')) return play(true); if (e.target.closest('[data-sharemo]')) return window.forgeShare.month(month(chosen)); const b = e.target.closest('[data-step-to]'); if (b) showCard(at + +b.dataset.stepTo); });
 document.addEventListener('keydown', e => { if ($('.st') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) showCard(at + (e.key === 'ArrowRight' ? 1 : -1)); });
 document.addEventListener('change', e => { if (e.target.id === 'fxMonthPick') { chosen = e.target.value; renderMonth(); } });
 window.addEventListener('forge:history', render);

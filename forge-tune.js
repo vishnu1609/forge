@@ -6,7 +6,7 @@
 const U = () => window.forgeUI, D = () => window.forgeStore, DAY = 864e5, STEP = 150, MOST = 300, DATE = /^\d{4}-\d\d-\d\d$/;
 const n0 = v => Math.round(v).toLocaleString('en-US'), r1 = v => (Math.round(Math.abs(v) * 10) / 10).toFixed(1);
 const add = (d, n) => { const x = U().parse(d); x.setDate(x.getDate() + n); return U().iso(x); }, gap = (a, b) => Math.round((U().parse(b) - U().parse(a)) / DAY);
-const steps = () => { const p = D().get('program', null), l = p && Array.isArray(p.eat) ? p.eat : []; return l.filter(x => x && Number.isInteger(x.ph) && Math.abs(x.d) <= MOST && x.d % STEP === 0 && DATE.test(x.at)).sort((a, b) => a.at.localeCompare(b.at) || (a.t || 0) - (b.t || 0)); };
+const steps = () => { const p = D().get('program', null), l = p && Array.isArray(p.eat) ? p.eat : []; return l.filter(x => x && !x.off && Number.isInteger(x.ph) && Math.abs(x.d) <= MOST && x.d % STEP === 0 && DATE.test(x.at)).sort((a, b) => a.at.localeCompare(b.at) || (a.t || 0) - (b.t || 0)); };
 const active = (ph, date) => steps().filter(x => x.ph === ph && x.at <= date).pop() || null;
 
 /* the phase's numbers and meals on a day, with the approved step built in */
@@ -64,5 +64,14 @@ document.addEventListener('click', e => {
   if (k === 'yes' && r.s === 'ask') set(r.next); if (k === 'back') set(0); if (k === 'no') { D().put('eat_skip', U().today()); render(); }
   render(); const h = document.querySelector('#fxTune .tn-h'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
 });
-window.forgeTune = { target, check, render };
+/* for a change the coach proposes: one step towards what was asked, never past the limit. Away from the plan, a new step waits two weeks for the scale to show the last one */
+const phase = () => U().plan().phase, all = () => { const p = D().get('program', null); return p && Array.isArray(p.eat) ? p.eat : []; }, save = eat => { D().put('program', { ...(D().get('program', null) || {}), eat }); };
+function step(want) {
+  const ph = phase(), N = target(ph), now = active(ph, U().today()), d = now ? now.d : 0, next = d + (want < N.cal ? -STEP : STEP), ago = now ? gap(now.at, U().today()) : 99, far = Math.abs(next) > Math.abs(d);
+  return { N, d: next, cal: N.cal - d + next, swap: swap(next), ago, s: Math.abs(next) > MOST ? 'most' : now && d && far && ago < 14 ? 'wait' : '' };
+}
+/* a step taken back stays in the list, marked off, so an older copy from another phone cannot bring it back */
+const put = d => { const at = U().today(), ph = phase(), mine = x => x && x.at === at && x.ph === ph, was = all().find(mine) || null, now = { ph, d, at, t: Date.now() }; save([...all().filter(x => !mine(x)), now]); return [was, now]; };
+const undo = (now, was) => save([...all().filter(x => !(x && x.at === now.at && x.ph === now.ph)), was ? { ...was, t: Date.now() } : { ...now, d: 0, off: 1, t: Date.now() }]), is = now => { const a = active(phase(), U().today()); return !!a && a.t === now.t; };
+window.forgeTune = { target, check, render, step, put, undo, is, STEP, MOST };
 })();

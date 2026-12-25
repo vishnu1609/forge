@@ -169,10 +169,11 @@ function plan(ex, full, then) {
 /* ───────── stuck lifts ─────────
    Stuck = the best estimated max is three or more weeks old, with at least three sessions since that did not beat it. */
 const resets = () => { const p = read('program', null); return p && p.resets && typeof p.resets === 'object' ? p.resets : {}; };
-function stuck(name) {
+/* since: still count a lift that was only given a lighter weight on or after that date */
+function stuck(name, since) {
   const e = EX[key(name)] || {}, h = history(name).filter(x => x.sets.some(s => s.w > 0)).reverse(); if (h.length < 4 || e.meters) return null;
   const v = h.map(x => Math.max(...x.sets.map(s => e1rm(s.w, s.r)))), i = v.findIndex(y => y >= Math.max(...v) - .05), n = v.length - 1, weeks = Math.floor((parse(h[n].date) - parse(h[i].date)) / (7 * DAY));
-  const R = resets()[key(name)]; if (n - i < 3 || weeks < 3 || daysAgo(h[n].date) > 14 || R && daysAgo(R.date) < 28) return null;
+  const R = resets()[key(name)]; if (n - i < 3 || weeks < 3 || daysAgo(h[n].date) > 14 || R && daysAgo(R.date) < 28 && !(typeof since === 'string' && R.date >= since)) return null;
   const from = Math.max(...h[n].sets.map(s => s.w)), step = e.bar ? 2.5 : e.step || 2.5, w = Math.max(e.bar ? e.barKg : step, Math.round(from * .9 / step) * step); return { name, weeks, v, i, from, w, best: v[i], down: v[n] < v[i] * .95 };
 }
 function renderStuck() {
@@ -284,13 +285,20 @@ let asks = null, whyOpen = false;
 const dayWord = ds => ds === dayAt(today(), 1) ? 'tomorrow' : parse(ds).toLocaleDateString('en-GB', { weekday: 'long' });
 /* where today's workout goes if today is a rest day */
 function restPlan(from, since = today()) { const days = weekDays(), done = {}, plan = {}; days.forEach(d => { done[d] = doneOn(d); plan[d] = idOn(d); }); const nx = byDay(1); return DY().shuffle({ days, done, plan, from, since, kind: id => META[id] ? META[id].kind : '', next: nx && META[nx].kind }); }
+/* the week that day is in, with one day kept free, or one workout put on a chosen day. The rest moves as little as possible */
+function shift({ off, id, to }) {
+  const t = today(), m = iso(monday(parse(off || to))), days = WEEK.map((_, i) => dayAt(m, i)), from = m > t ? m : t, done = {}, plan = {}; days.forEach(d => { done[d] = doneOn(d); plan[d] = idOn(d); });
+  /* a workout missed earlier this week can still be given a new day */
+  const at = id && days.find(d => plan[d] === id && !done[d]); if (id && (!at || Object.values(done).includes(id))) return { gone: true }; const since = at && at < from ? at : from, nx = byDay(1);
+  const p = DY().shuffle({ days, done, plan, from, since, off, sunday: 9, order: 3 /* a free Sunday and the usual order are worth more than boxing */, pin: id && { id, d: to }, kind: i => META[i] ? META[i].kind : '', next: nx && META[nx].kind }); return p && { ...p, days };
+}
 function saveWeek(p) { const mv = Date.now(), out = {}; for (const ds in p.plan) if ((idOn(ds) || '') !== p.plan[ds]) out[ds] = { id: p.plan[ds], mv }; called = null; DY().set(out); }
 function askHtml(id) {
   const row = (k, n, L, V) => `<div class="dc-q" role="group" aria-label="${n}" style="--c:${L.length}"><span>${n}</span>${L.map((t, i) => `<button data-dc="ask" data-k="${k}" data-v="${V[i]}" aria-pressed="${asks[k] === V[i]}">${t}</button>`).join('')}</div>`;
   return `<h1><span>${esc(META[id].name)}</span></h1><h2 class="dc-h">How are you today?</h2>${row('sore', 'Soreness', DY().SORE, [0, 1, 2])}${row('energy', 'Energy', DY().ENERGY, [0, 1, 2])}${row('time', 'Minutes', DY().TIMES.map(t => t ? String(t) : 'Full'), DY().TIMES)}<button class="dc-skip" data-dc="skip">Skip, use my plan</button>`;
 }
 function cardHtml(id, r) {
-  const P = PROGRAM[id], full = P.ex.reduce((t, e) => t + e.sets, 0), Q = sess(id), n = Q.L.reduce((t, x) => t + x.n, 0), up = Q.L.filter(x => x.p.up && x.p.last).length, B = r.because ? r.because[0].toUpperCase() + r.because.slice(1) + '. ' : '', lead = r.own ? 'You chose this today. ' : B; let sub = Q.home ? `${P.name} at home, ${n} sets` : `${P.name}${Q.time ? ` in ${Q.mins} min` : ''}, ${n === full ? `all ${full} sets` : `${n} of ${full} sets`}`, act, go = `<button class="fx-go" data-start="${id}">Start workout</button>`, alt = ['change', 'Change'];
+  const P = PROGRAM[id], full = planned(id).reduce((t, e) => t + e.sets, 0), Q = sess(id), n = Q.L.reduce((t, x) => t + x.n, 0), up = Q.L.filter(x => x.p.up && x.p.last).length, B = r.because ? r.because[0].toUpperCase() + r.because.slice(1) + '. ' : '', lead = r.own ? 'You chose this today. ' : B; let sub = Q.home ? `${P.name} at home, ${n} sets` : `${P.name}${Q.time ? ` in ${Q.mins} min` : ''}, ${n === full ? `all ${full} sets` : `${n} of ${full} sets`}`, act, go = `<button class="fx-go" data-start="${id}">Start workout</button>`, alt = ['change', 'Change'];
   if (r.v === 'push') act = up ? `Add weight on ${up} ${up === 1 ? 'lift' : 'lifts'}.` : 'Beat last time’s reps.'; else if (r.v === 'normal') act = Q.time ? 'Keep the same weights as last time.' : 'Do every set, but keep the same weights as last time.'; else if (r.v === 'easy') act = Q.time ? 'Same weights, fewer sets.' : 'Same weights, half the sets.';
   else {
     const p = restPlan(dayAt(today(), 1)), to = p && p.moved.find(m => m.id === id), rest = p ? p.moved.filter(m => m.id !== id) : []; act = 'An easy walk is enough today.' + (to && rest.length ? ' ' + rest.map(m => `${META[m.id].name} moves to ${dayWord(m.to)}.`).join(' ') : ''); alt = ['anyway', 'Train anyway'];
@@ -343,15 +351,20 @@ function pace0() {
   const R = read('sessions', []).filter(s => s && s.secs > 600 && s.sets >= 6 && META[s.id]).slice(-10).map(s => { const by = {}; logs().forEach(l => { if (l.date === s.date && l.session === label(s.id)) by[key(l.exercise)] = (by[key(l.exercise)] || 0) + (repList(l).length || +l.sets || 0); }); const t = Object.keys(by).reduce((q, k) => q + (EX[k] ? DY().lift(EX[k], by[k]) : 0), 300); return t > 600 ? s.secs / t : 0; }).filter(Boolean).sort((x, y) => x - y);
   return R.length < 3 ? { f: 1, n: 0 } : { f: Math.min(1.5, Math.max(.6, R[R.length >> 1])), n: R.length };
 }
+/* a standing swap he agreed to: every week, in every session that has the lift, until he puts it back. Only between lifts that match */
+const swaps = () => { const p = read('program', null), o = {}, S = p && p.swap; if (S && typeof S === 'object') for (const k in S) { const q = S[k], alt = q && typeof q.as === 'string' && EX[key(q.as)]; if (EX[k] && alt && key(alt.name) !== k && alt.groups[0] === EX[k].groups[0] && alt.meters === EX[k].meters) o[k] = alt; } return o; };
+const slots = id => { const W = swaps(), used = new Set(PROGRAM[id].ex.map(e => key(e.name))); return PROGRAM[id].ex.map(own => { const alt = W[key(own.name)]; if (!alt || used.has(key(alt.name))) return { own, now: own }; used.add(key(alt.name)); return { own, now: alt }; }); };
+const planned = id => slots(id).map(x => x.now);
+function swapBack(name) { const p = read('program', null) || {}, W = { ...(p.swap || {}) }; delete W[key(name)]; write('program', { ...p, swap: W }); again(); toast(`${named(name)} is back`); }
 function sess(id, o) {
-  const P = PROGRAM[id], mine = id === idOn(today()), x = { ...(mine ? DY().get(today()) : {}), ...o }, full = !eases(id), T = pains(), sore = [...new Set(Object.values(T).map(q => q.part))].filter(q => DY().PART[q] && q !== 'o'), eased = [], hurt = [], out = x.out || []; let home = !!(x.home && DY().HOME[id]), L = P.ex;
-  if (home) { const all = DY().HOME[id].map(n => EX[key(n)]).filter(Boolean); L = all.filter(e => !T[key(e.name)] && !out.includes(key(e.name)) && sore.every(q => DY().eased(key(e.name), q))); hurt.push(...all.filter(e => !L.includes(e) && !out.includes(key(e.name)))); if (!L.length && !(o && o.home)) { home = false; L = P.ex; hurt.length = 0; } }
+  const P = PROGRAM[id], mine = id === idOn(today()), x = { ...(mine ? DY().get(today()) : {}), ...o }, full = !eases(id), T = pains(), sore = [...new Set(Object.values(T).map(q => q.part))].filter(q => DY().PART[q] && q !== 'o'), eased = [], hurt = [], out = x.out || [], base = planned(id); let home = !!(x.home && DY().HOME[id]), L = base;
+  if (home) { const all = DY().HOME[id].map(n => EX[key(n)]).filter(Boolean); L = all.filter(e => !T[key(e.name)] && !out.includes(key(e.name)) && sore.every(q => DY().eased(key(e.name), q))); hurt.push(...all.filter(e => !L.includes(e) && !out.includes(key(e.name)))); if (!L.length && !(o && o.home)) { home = false; L = base; hurt.length = 0; } }
   const names = new Set(L.map(e => key(e.name))); L = L.flatMap(e => { const q = home ? null : T[key(e.name)], alt = q && EX[key(q.as || '')]; if (out.includes(key(e.name)) || alt && out.includes(key(alt.name))) return []; if (!q) return [e]; if (!alt || names.has(key(alt.name))) return [e]; names.add(key(alt.name)); eased.push({ ...q, from: e.name, to: alt.name }); return [alt]; });
-  const all = L.map(e => { const p = plan(e, full); return { e, n: p.sets, p }; }), pc = pace0(), time = home ? 0 : x.time || 0, cut = DY().fit(all, time, pc.f); return { L: cut, left: all.filter(q => !cut.some(z => z.e === q.e)).map(q => q.e), mins: DY().mins(cut, pc.f), time: cut === all ? 0 : time, home, eased, hurt, sore, pace: pc.n };
+  const all = L.map(e => { const p = plan(e, full); return { e, n: p.sets, p }; }), pc = pace0(), time = home ? 0 : x.time || 0, cut = DY().fit(all, time, pc.f); return { L: cut, left: all.filter(q => !cut.some(z => z.e === q.e)).map(q => q.e), mins: DY().mins(cut, pc.f), time: cut === all ? 0 : time, home, eased, hurt, sore, pace: pc.n, mine: home ? [] : slots(id).filter(x => x.now !== x.own && L.includes(x.now)) };
 }
 const hurtText = Q => Q.hurt.length ? ` Left out because of your ${Q.sore.map(q => DY().PART[q].toLowerCase()).join(' and ') || 'pain'}: ${Q.hurt.map(e => esc(named(e.name))).join(', ')}.` : '';
 function sessNote(Q) {
-  return (Q.home ? `<p class="fx-note dc-n">Dumbbell version for home.${hurtText(Q)}</p>` : Q.time ? `<p class="fx-note dc-n">Cut to about ${Q.mins} min. Left out: ${Q.left.length ? Q.left.map(e => esc(spoken(e.name).toLowerCase())).join(', ') : 'only a few sets'}.</p>` : '') + Q.eased.map(q => `<div class="fx-ready mid dc-pain"><p><b>${esc(named(q.to))}</b>In for ${esc(spoken(q.from).toLowerCase())} because of your ${esc((DY().PART[q.part] || 'pain').toLowerCase())}.</p><button class="fx-quiet" data-painok="${esc(q.from)}">Feels fine now</button></div>`).join('');
+  return (Q.home ? `<p class="fx-note dc-n">Dumbbell version for home.${hurtText(Q)}</p>` : Q.time ? `<p class="fx-note dc-n">Cut to about ${Q.mins} min. Left out: ${Q.left.length ? Q.left.map(e => esc(spoken(e.name).toLowerCase())).join(', ') : 'only a few sets'}.</p>` : '') + Q.eased.map(q => `<div class="fx-ready mid dc-pain"><p><b>${esc(named(q.to))}</b>In for ${esc(spoken(q.from).toLowerCase())} because of your ${esc((DY().PART[q.part] || 'pain').toLowerCase())}.</p><button class="fx-quiet" data-painok="${esc(q.from)}">Feels fine now</button></div>`).join('') + Q.mine.map(x => `<div class="fx-ready mid dc-pain ac-mine"><p><b>${esc(named(x.now.name))}</b>You swapped this in for ${esc(spoken(x.own.name).toLowerCase())}.</p><button class="fx-quiet" data-swapback="${esc(x.own.name)}">Put it back</button></div>`).join('');
 }
 const seg = (o, on, dc) => `<div class="mk-seg" role="group" style="--c:${o.length > 4 ? 3 : o.length}">${o.map(([v, t]) => `<button data-dc="${dc}" data-v="${v}" aria-pressed="${String(on) === String(v)}">${t}</button>`).join('')}</div>`;
 const rowsOf = L => `<ul class="fx-lifts dc-list">${L.map(({ e, n, p }) => `<li><span>${esc(named(e.name))}</span><span>${n} × ${esc(p.range)}</span></li>`).join('')}</ul>`;
@@ -1127,6 +1140,7 @@ async function click(e) {
   if (d.dc) return dayClick(b);
   if (d.pain) return openPain(d.pain);
   if (d.painok) return painOk(d.painok);
+  if (d.swapback) return swapBack(d.swapback);
   if (d.span) { span = +d.span; return renderSum(); }
   if (d.muscle) return pickMuscle(d.muscle, true);
   if (d.side) return $('#fxMap').forgeRedo && $('#fxMap').forgeRedo(+d.side * Math.PI);
@@ -1172,13 +1186,13 @@ async function click(e) {
 }
 /* what Coach may read: compact, built fresh for each question */
 const setsOf = h => h.sets.map(s => (s.w ? kg(s.w) + 'x' : '') + s.r).join(' ');
-function coachProgram() { return WEEK.map(d => { const id = byDay(d), P = id && PROGRAM[id]; return DAYNAME[d] + ': ' + (P ? P.name + ' (' + P.sub + ')' + (P.ex.length ? ': ' + P.ex.map(e => `${e.name} ${e.sets}x${e.lo === e.hi ? e.lo : e.lo + '-' + e.hi}`).join('; ') : '') : 'Rest and mobility'); }).join('\n') + '\nPhases: ' + PHASES.map((p, i) => { const n = API().NUTRITION['p' + (i + 1)]; return `weeks ${p[0]}-${p[1]} ${p[2]} ${n.cal} kcal, ${n.protein} g protein`; }).join('; ') + '\nExpected weight: ' + MILES.map(m => `week ${m[0]} ${m[1]} kg`).join(', '); }
+function coachProgram() { return WEEK.map(d => { const id = byDay(d), P = id && PROGRAM[id]; return DAYNAME[d] + ': ' + (P ? P.name + ' (' + P.sub + ')' + (P.ex.length ? ': ' + planned(id).map(e => `${e.name} ${e.sets}x${e.lo === e.hi ? e.lo : e.lo + '-' + e.hi}`).join('; ') : '') : 'Rest and mobility'); }).join('\n') + '\nPhases: ' + PHASES.map((p, i) => { const n = API().NUTRITION['p' + (i + 1)]; return `weeks ${p[0]}-${p[1]} ${p[2]} ${n.cal} kcal, ${n.protein} g protein`; }).join('; ') + '\nExpected weight: ' + MILES.map(m => `week ${m[0]} ${m[1]} kg`).join(', '); }
 function coachData() {
   const p = program(), N = window.forgeTune.target(p.phase), f = fuelDay(), now = new Date(), id = idOn(today()), P = id && PROGRAM[id], meal = m => `${mealName(m)} (${m.time}, ${macro(m, /(\d+)\s*kcal/)} kcal, ${macro(m, /P:\s*(\d+)/)} g protein): ${m.desc}`, F = read('fuel', {}), w = worked();
   const names = [...new Set(logs().map(l => key(l.exercise)))].filter(k => EX[k]);
   return {
     now: DAYNAME[now.getDay()] + ' ' + today() + ', ' + ['night', 'morning', 'afternoon', 'evening'][Math.floor(now.getHours() / 6)], plan: p.set ? { week: p.week, phase: PHASES[p.phase][2], deload: p.deload } : 'week not set yet',
-    today: P ? { session: P.name, done: !!doneOn(today()), lifts: P.ex.length ? P.ex.map(e => { const x = plan(e, true); /* WHOOP data stays out of the coach */ return `${e.name}: ${x.sets}x${x.range}${x.w ? ' at ' + kg(x.w) + ' kg' : ''}. ${x.why}`; }) : null } : { session: 'Rest', lifts: null },
+    today: P ? { session: P.name, done: !!doneOn(today()), lifts: P.ex.length ? planned(id).map(e => { const x = plan(e, true); /* WHOOP data stays out of the coach */ return `${e.name}: ${x.sets}x${x.range}${x.w ? ' at ' + kg(x.w) + ' kg' : ''}. ${x.why}`; }) : null } : { session: 'Rest', lifts: null },
     recentWorkouts: names.map(k => ({ lift: EX[k].name, target: EX[k].lo + '-' + EX[k].hi, last: history(k).slice(0, 5).map(h => h.date + ' ' + setsOf(h)), best1RM: Math.round(best(history(k)).e) || undefined })),
     stillRecovering: Object.keys(w).filter(g => w[g] >= .7).map(g => GNAME[g]), weight: bodyLog('weight').slice(-14).map(b => b.date + ' ' + b.y + ' kg'), waist: bodyLog('waist').slice(-6).map(b => b.date + ' ' + b.y + ' in'),
     food: { target: `${N.cal} kcal, ${N.protein} g protein, ${N.carbs} g carbs, ${N.fat} g fat`, eatenSoFar: (e => `${e.cal} kcal, ${e.pro} g protein, ${e.carb} g carbs, ${e.fat} g fat`)(eatenToday(N, f)), eaten: N.meals.filter((_, i) => f.meals.includes(i)).map(meal), extraFood: window.forgeFood.list(f).map(x => `${x.n}${x.q ? ' (' + x.q + ')' : ''}: ${x.kcal} kcal, ${x.p} g protein`), notEaten: N.meals.filter((_, i) => !f.meals.includes(i)).map(meal), waterLitres: f.water * .5, supplements: SUPPS().map(x => `${x.n}${x.d ? ' (' + x.d + ')' : ''}, ${x.w ? 'once a week' : 'daily'}`), supplementsTaken: f.supps || [], last7days: Object.keys(F).filter(d => d < today()).sort().slice(-7).map(d => `${d}: ${(F[d].meals || []).length} meals ticked, ${window.forgeFood.total(F[d]).kcal} kcal extra, ${(F[d].water || 0) * .5} L water`) }
@@ -1190,7 +1204,15 @@ function phaseOn(D) { const p = program(), w = Math.max(1, p.week - (!D.sunday &
 /* the panther's mood follows today's recovery score: 1 recovered, 0 okay or unknown, -1 low */
 const mood = () => { const d = read('whoop', null), v = d && d.v === 2 && !d.old && d.rec && d.rec.day === today() ? d.rec.v : null; return typeof v !== 'number' ? 0 : v >= 67 ? 1 : v >= 34 ? 0 : -1; };
 document.addEventListener('input', e => { if (e.target.id === 'wuW' || e.target.id === 'wuBar') warmOut(); });
-window.forgeUI = { plan: program, PHASES, expect, altsFor, best, mood, muscles: (from, to) => { const got = {}; logs().forEach(l => { const e = EX[key(l.exercise)]; if (e && l.date >= from && l.date <= to) e.groups.forEach((g, i) => { got[g] = (got[g] || 0) + (repList(l).length || +l.sets || 0) * (i ? .35 : 1); }); }); return got; }, gname: g => GNAME[g], history, e1rm, eatenToday, bodyLog, phaseOn, metres: n => !!(EX[key(n)] || {}).meters, coachData, coachProgram,  $, $$, esc, ICON, toast, openSheet, closeSheet, hideSheet, lineChart, hero, today, iso, parse, daysAgo, shortDate, ago, kg, field, card, show, dirty: v => { if (S) S.dirty = v; }, view: () => view };
+/* what the coach's changes are checked against (forge-act.js) */
+const forAct = {
+  key, named, spoken, dayAt, dayTo, doneOn, idOn, sess, stuck, shift, META, monday: ds => iso(monday(parse(ds))), lifts: id => PROGRAM[id].ex.length, lift: n => EX[key(n)],
+  sessions: () => Object.keys(META).filter(i => META[i].day != null && PROGRAM[i].ex.length).map(i => ({ id: i, name: META[i].name, ex: slots(i) })),
+  hurts: n => { const T = pains(); return Object.keys(T).some(k => k === key(n) || key(T[k].as) === key(n)); }, easy: n => { const T = pains(); return !T[key(n)] && Object.values(T).every(q => q.part === 'o' || DY().eased(key(n), q.part)); },
+  allowed: n => { const S = forAct.sessions().filter(s => s.ex.some(x => key(x.own.name) === key(n))); return altsFor(n, S.flatMap(s => s.ex.flatMap(x => [x.own.name, x.now.name])), 40); },
+  refresh() { called = null; if (A) return; pick = null; render(); }
+};
+window.forgeUI = { plan: program, PHASES, expect, altsFor, best, mood, muscles: (from, to) => { const got = {}; logs().forEach(l => { const e = EX[key(l.exercise)]; if (e && l.date >= from && l.date <= to) e.groups.forEach((g, i) => { got[g] = (got[g] || 0) + (repList(l).length || +l.sets || 0) * (i ? .35 : 1); }); }); return got; }, gname: g => GNAME[g], history, e1rm, eatenToday, bodyLog, phaseOn, metres: n => !!(EX[key(n)] || {}).meters, act: forAct, liftPlan: e => plan(e, true), eatenNow: () => { const f = fuelDay(); return eatenToday(window.forgeTune.target(program().phase), { ...f, meals: f.meals || [] }); }, coachData, coachProgram,  $, $$, esc, ICON, toast, openSheet, closeSheet, hideSheet, lineChart, hero, today, iso, parse, daysAgo, shortDate, ago, kg, field, card, show, dirty: v => { if (S) S.dirty = v; }, view: () => view };
 
 document.addEventListener('DOMContentLoaded', () => {
   if (!API()) return;

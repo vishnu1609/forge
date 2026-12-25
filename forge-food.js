@@ -5,7 +5,7 @@
 const U = () => window.forgeUI, D = () => window.forgeStore, C = () => window.forgeCoach, esc = s => U().esc(s), $ = s => document.querySelector(s);
 const NUM = [['kcal', 'Calories', 9999], ['p', 'Protein, g', 999], ['c', 'Carbs, g', 999], ['f', 'Fat, g', 999]];
 const num = (v, max) => { const n = parseFloat(String(v).replace(',', '.')); return n > 0 ? Math.min(max, Math.round(n)) : 0; };
-let items = [], words = '', editing = null, job = null, changed = false;
+let items = [], words = '', editing = null, job = null, changed = false, saved = null;
 
 /* logs can come from a backup or another device, so every number is checked again when it is read */
 const list = d => (Array.isArray(d && d.extra) ? d.extra : []).filter(x => x && x.id).map(x => ({ id: String(x.id), n: String(x.n || 'Food').slice(0, 60), q: String(x.q || '').slice(0, 60), kcal: num(x.kcal, 9999), p: num(x.p, 999), c: num(x.c, 999), f: num(x.f, 999) }));
@@ -13,7 +13,7 @@ const total = d => list(d).reduce((s, x) => ({ kcal: s.kcal + x.kcal, p: s.p + x
 function store(fn) { const F = D().get('fuel', {}), t = U().today(), d = F[t] || { meals: [], water: 0 }; F[t] = { ...d, extra: fn(list(d)) }; D().put('fuel', F); changed = true; }
 const recent = () => { const F = D().get('fuel', {}), seen = new Map(); Object.keys(F).sort().reverse().slice(0, 60).forEach(d => list(F[d]).reverse().forEach(x => { const k = x.n.toLowerCase() + '|' + x.q.toLowerCase(); if (!seen.has(k)) seen.set(k, x); })); return [...seen.values()].slice(0, 6); };
 
-const sheet = (html, title) => U().openSheet(html, { title: title || '', kind: 'upper', form: true, end: () => { if (job) job.abort(); job = null; flush(); } });
+const sheet = (html, title) => U().openSheet(html, { title: title || '', kind: 'upper', form: true, end: () => { if (job) job.abort(); job = null; if (!$('[data-form="foodsave"]')) saved = null; flush(); } });
 /* the page redraws only once the sheet has closed */
 function flush() { if (changed) { changed = false; window.dispatchEvent(new Event('forge:data')); } }
 const fail = t => { const e = $('#fdErr'); if (e) { e.textContent = t; e.hidden = false; } };
@@ -66,7 +66,12 @@ document.addEventListener('submit', e => {
   if (f.dataset.form === 'food') { words = f.elements.what.value.trim(); if (C().ready()) ask(); else C().setup(() => open(true)); return; }
   pull(); if (items.some(x => !x.n)) return fail('Give each food a name.'); if (items.some(x => !(x.kcal || x.p || x.c || x.f))) return fail('Enter the calories.');
   const now = items.map(x => ({ ...x, kcal: +x.kcal || Math.round(4 * x.p + 4 * x.c + 9 * x.f), p: +x.p || 0, c: +x.c || 0, f: +x.f || 0 })), id = editing;
-  store(l => id ? l.map(x => x.id === id ? now[0] : x) : [...l, ...now]); done(id ? 'Saved' : `${now.reduce((s, x) => s + x.kcal, 0)} kcal added`);
+  store(l => id ? l.map(x => x.id === id ? now[0] : x) : [...l, ...now]); if (saved && !id) saved(now.map(x => x.id), now); saved = null; done(id ? 'Saved' : `${now.reduce((s, x) => s + x.kcal, 0)} kcal added`);
 });
-window.forgeFood = { list, total, add: x => { store(l => [...l, { ...x, id: D().uid() }]); }, flush };
+window.forgeFood = { list, total, add: x => { store(l => [...l, { ...x, id: D().uid() }]); }, flush,
+  /* for food the coach suggests: add it, look whether it is still there, take it back, or open it here to correct first */
+  put: L => { const N = L.map(x => ({ id: D().uid(), n: x.n, q: x.q, kcal: x.kcal, p: x.p, c: x.c, f: x.f })); store(l => [...l, ...N]); changed = false; return N.map(x => x.id); },
+  has: (day, ids) => { const l = list(D().get('fuel', {})[day]); return ids.every(i => l.some(x => x.id === i)); },
+  take: (day, ids) => { if (day !== U().today()) return; store(l => l.filter(x => !ids.includes(x.id))); changed = false; },
+  check: (L, then) => { editing = null; items = L.map(x => ({ ...x, id: D().uid() })); saved = then; review(true); } };
 })();

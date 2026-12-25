@@ -4,7 +4,7 @@
    The key stays in localStorage: it is never synced and never in a backup. */
 (function () {
 'use strict';
-const U = () => window.forgeUI, D = () => window.forgeStore, esc = s => U().esc(s);
+const U = () => window.forgeUI, D = () => window.forgeStore, ACT = () => window.forgeAct, esc = s => U().esc(s);
 const MODEL = 'claude-opus-5-6', GEMINI = 'gemini-3.8-flash', SPARE = 'gemini-3.5-flash-lite', GROQ = 'openai/gpt-oss-120b';
 /* talk: what the API gets, only ever appended to. shown: what is on screen. */
 let talk = [], shown = [], sent = '', busy = null, live = '';
@@ -14,7 +14,7 @@ const free = () => ready() && !/^sk-ant-/.test(key()), who = () => !free() ? 'Cl
 const backup = () => free() && !!key() && !!groq(), goesTo = () => backup() ? 'Gemini, or to Groq if Gemini is slow or cannot answer' : who(); let by = '';
 const shares = () => !free() && D().get('coach_health', false) === true;
 
-const rules = (name = who()) => (free() ? RULES.replace(', Vishnu.', '.') : RULES).replace('You are Claude', 'You are ' + (name === 'Groq' ? 'an open model running on Groq' : name)) + '\n\nHis weekly program:\n' + U().coachProgram();
+const rules = (name = who()) => (free() ? RULES.replace(', Vishnu.', '.') : RULES).replace('You are Claude', 'You are ' + (name === 'Groq' ? 'an open model running on Groq' : name)) + '\n\nHis weekly program:\n' + U().coachProgram() + '\n\nAllowed swaps: ' + ACT().swapList();
 const RULES = `You are the coach inside FORGE, a personal training app used by one person, Vishnu. You are Claude; say so if asked.
 
 A system message gives you the current logs, today's plan and food. Newer ones replace older ones. Base every answer on that data and quote the numbers that matter. If something was never logged, say so instead of guessing.
@@ -25,12 +25,20 @@ How to answer:
 - Format for a narrow phone: short paragraphs, "- " lists and **bold** only. No tables, no headings.
 - Use the lift names and meals from the data. FORGE picks the weights with its own rule; if you disagree, say what you would lift and why.
 - Food is Telangana home cooking and low purine. Never suggest organ meat, red meat, shellfish, sardines, soya chunks, alcohol, isabgol or dosakaya. Chicken is weighed raw.
-- You cannot change anything in the app. Tell him what to tap or log.
+- You can propose one change to the app at a time. He sees it as a card with before and after, and nothing happens until he taps Apply. Never say a change is done.
+
+Proposing a change: only when he asks for one, or reports something it would solve, such as a taken machine, a day he cannot train, too little time, or food he ate. Say in one or two sentences what and why, without listing the new days, totals or weights: FORGE works those out and shows them. Then end with exactly one line of JSON, with nothing after it. The five kinds:
+{"do":"swap","from":"...","to":"..."} changes a lift every week. Use the allowed swaps below.
+{"do":"move","off":"thursday"} frees a day he cannot train. {"do":"move","session":"Upper B","to":"friday"} puts a workout on a day. Days are names or YYYY-MM-DD, this week or next.
+{"do":"short","minutes":35} shortens today's workout.
+{"do":"food","items":[{"name":"Boiled eggs","amount":"2 eggs, 100 g","kcal":155,"protein":13,"carbs":1,"fat":11}]} logs food he says he ate today, one item per food.
+{"do":"target","kcal":1850} changes the daily calorie target.
+Send what he asked for even if it is too much: FORGE checks every limit itself. Never propose a change for pain; tell him to open the lift and tap "Something hurts". Anything else you cannot do: tell him what to tap.
 
 Health: you are not a doctor. Never tell him to start, stop or change the dose of a medicine; send that to the doctor who prescribed it. For sharp or lasting pain, chest pain, fainting, numbness or a swollen joint, tell him to stop training and get it checked.`;
 
 function data() {
-  const o = U().coachData(); if (!shares()) return o;
+  const ch = shown.filter(m => m.act).map(m => ACT().told(m.act)), o = { ...U().coachData(), ...(ch.length ? { proposedChanges: ch } : {}) }; if (!shares()) return o;
   const t = U().today(), H = D().get('health', []);
   return { ...o, health: { medicines: H.filter(h => h.type === 'rx').flatMap(h => (h.meds || []).filter(m => !m.until || m.until >= t).map(m => ({ name: m.name, dose: m.dose, when: m.when, food: m.food }))), results: H.filter(h => h.type === 'report').sort((a, b) => b.date.localeCompare(a.date)).flatMap(h => (h.values || []).map(v => ({ date: h.date, test: v.n, value: v.v, unit: v.u, labLow: v.lo, labHigh: v.hi }))).slice(0, 30) } };
 }
@@ -150,10 +158,10 @@ async function send(text) {
   const now = JSON.stringify(data()); if (now !== sent) talk.push({ role: 'system', content: 'Current FORGE data:\n' + now });
   const mine = busy = new AbortController(), t0 = performance.now(); let first = 0; live = ''; draw();
   try {
-    const r = await ask(talk, t => { if (busy === mine) { first = first || performance.now() - t0; live = t; paintLive(); } }, mine.signal); if (busy !== mine) return;
-    const words = r.content.filter(b => b.type === 'text').map(b => b.text).join('').trim();
-    if (r.stop === 'refusal' || !words) { talk.length = n; shown.push({ bad: 1, text: by + ' would not answer that one. Try asking it another way.' }); }
-    else { talk.push({ role: 'assistant', content: r.content }); sent = now; shown.push({ text: words, how: `${by}, ${((first || performance.now() - t0) / 1000).toFixed(1)} s` }); }
+    const r = await ask(talk, t => { if (busy === mine) { first = first || performance.now() - t0; live = ACT().words(t); paintLive(); } }, mine.signal); if (busy !== mine) return;
+    const all = r.content.filter(b => b.type === 'text').map(b => b.text).join('').trim(), q = ACT().read(all), words = ACT().words(all), act = q ? { q, c: ACT().propose(q) } : null;
+    if (r.stop === 'refusal' || !words && !act) { talk.length = n; shown.push({ bad: 1, text: by + ' would not answer that one. Try asking it another way.' }); }
+    else { talk.push({ role: 'assistant', content: r.content }); sent = now; shown.push({ /* words that promise a blocked change would only confuse */ text: act && act.c.no && !act.q.broken ? '' : words, act, how: `${by}, ${((first || performance.now() - t0) / 1000).toFixed(1)} s` }); }
   } catch (e) { if (busy !== mine) return; talk.length = n; shown.push({ bad: 1, text: why(e), again: text }); }
   busy = null; live = ''; draw();
 }
@@ -165,11 +173,18 @@ function rich(t) { let out = '', list = false; t.split('\n').forEach(l => { cons
 const $ = s => document.querySelector(s);
 function starters() { const d = U().coachData(), w = d.weight.length > 1; return [d.today.lifts ? 'How should I approach today’s workout?' : 'What should I do on a day like today?', d.food.notEaten.length ? 'What should I eat next, and why?' : 'How was my food today?', w ? 'Am I losing weight at the right speed?' : 'What should I track first?', d.recentWorkouts.length ? 'Which lift is stuck, and how do I fix it?' : 'How do I pick my starting weights?']; }
 const thinking = '<p class="co-wait"><i></i>Reading your logs</p>';
-function draw() {
+function draw(stay) {
   const box = $('#coLog'); if (!box) return;
-  box.innerHTML = (shown.length ? '' : `<div class="co-hi"><h1>Ask me anything</h1><p>I’m ${who()}. I can see your lifts, weight, food and plan${shares() ? ', plus your medicines and results' : ''}.</p></div><div class="co-ask">${starters().map(q => `<button data-co="q">${esc(q)}</button>`).join('')}</div>`)
-    + shown.map(m => `<div class="co-m ${m.me ? 'me' : m.bad ? 'bad' : ''}">${m.me || m.bad ? `<p>${esc(m.text)}</p>` : rich(m.text)}${m.again ? `<button class="fx-text" data-co="again" data-q="${esc(m.again)}">Try again</button>` : ''}</div>${m.how ? `<p class="co-t">${esc(m.how)}</p>` : ''}`).join('') + (busy ? `<div class="co-m" id="coLive">${live ? rich(live) : thinking}</div>` : '');
-  $('#coSend').disabled = !!busy; const l = box.lastElementChild; if (shown.length && l) l.scrollIntoView({ block: 'nearest' });
+  box.innerHTML = (shown.length ? '' : `<div class="co-hi"><h1>Ask me anything</h1><p>I’m ${who()}. I can see your lifts, weight, food and plan${shares() ? ', plus your medicines and results' : ''}.</p></div><div class="co-ask">${starters().map(q => `<button data-co="q">${esc(q)}</button>`).join('')}</div>${ACT().recentHtml()}`)
+    + shown.map((m, i) => `${m.text ? `<div class="co-m ${m.me ? 'me' : m.bad ? 'bad' : ''}">${m.me || m.bad ? `<p>${esc(m.text)}</p>` : rich(m.text)}${m.again ? `<button class="fx-text" data-co="again" data-q="${esc(m.again)}">Try again</button>` : ''}</div>` : ''}${m.act ? ACT().card(m.act, i) : ''}${m.how ? `<p class="co-t">${esc(m.how)}</p>` : ''}`).join('') + (busy ? `<div class="co-m" id="coLive">${live ? rich(live) : thinking}</div>` : '');
+  $('#coSend').disabled = !!busy; const l = box.lastElementChild; if (stay !== true && shown.length && l) l.scrollIntoView({ block: 'nearest' });
+}
+/* a card's buttons. Redrawing takes the focus away, so it goes to the button that replaced the one tapped */
+function change(b) {
+  const m = (shown[+b.dataset.i] || {}).act, k = b.dataset.ac, redraw = () => { draw(true); const e = $(`#coLog [data-ac][data-i="${b.dataset.i}"]`) || $('#coQ'); if (e && e.id !== 'coQ') e.focus({ preventScroll: true }); };
+  if (k === 'undolog') { if (ACT().undo(b.dataset.id)) U().toast('Undone'); return draw(true); } if (!m) return;
+  if (k === 'yes') ACT().tap(m, redraw); if (k === 'undo') { if (ACT().undo(m.id)) U().toast('Undone'); redraw(); }
+  if (k === 'no') { if (m.c.k !== 'food') { m.no = 1; return redraw(); } window.forgeFood.check(m.c.foods, (ids, items) => ACT().saved(m, ids, items)); }
 }
 function paintLive() { const e = $('#coLive'), s = $('#fxSheet'); if (!e) return; const low = s.scrollHeight - s.scrollTop - s.clientHeight < 140; e.innerHTML = rich(live); if (low) s.scrollTop = s.scrollHeight; }
 let after = null;
@@ -190,6 +205,7 @@ function open() {
   $('#fxSheet').insertAdjacentHTML('beforeend', `<form class="co-bar" data-form="ask"><input id="coQ" name="q" aria-label="Ask your coach" placeholder="Ask your coach" autocomplete="off" enterkeyhint="send" maxlength="2000"><button class="fx-go" id="coSend">Ask</button>${shown.length ? '<button type="button" class="fx-text" data-co="new">New chat</button>' : ''}</form>`); draw();
 }
 document.addEventListener('click', e => {
+  const a = e.target.closest('#coLog [data-ac]'); if (a) return change(a);
   const b = e.target.closest('[data-co]'); if (!b) return; const k = b.dataset.co;
   if (k === 'q') send(b.textContent); if (k === 'again') { shown.splice(-2); send(b.dataset.q); } if (k === 'set') setup(); if (k === 'new') { fresh(); open(); }
   if (k === 'forget') { const { aiKey, groqKey, ...c } = D().config(); D().put('cloud_config', c); fresh(); U().closeSheet(true); U().toast('Key removed'); }
