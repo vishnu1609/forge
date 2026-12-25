@@ -145,7 +145,7 @@ const eases = id => view === 'train' || id === idOn(today());
 const CALL = { push: 'Push', normal: 'Normal', easy: 'Easy', rest: 'Rest' }, DOES = { push: 'Every set. Add weight where you earned it.', normal: 'Every set, same weights as last time.', easy: 'Half the sets, same weights.', rest: 'No lifting. An easy walk is enough.' };
 function readyNote(id) {
   const r = eases(id) && decision(); if (!r || r.c.deload) return '';
-  return `<div class="fx-ready ${({ push: 'hi', normal: 'mid' })[r.v] || 'lo'}"><p><b>${CALL[r.v]}${r.c.rec == null ? '' : `, recovery ${r.c.rec}%`}</b>${r.own ? 'You chose this today. ' : ''}${r.v === 'rest' ? 'If you still train, half the sets at the same weights.' : DOES[r.v]}</p>${r.v === 'push' && !r.own || read('active', null) ? '' : `<button class="fx-quiet" data-ease>${r.own && r.v === 'push' ? 'Go lighter' : 'Do full plan'}</button>`}</div>`;
+  return `<div class="fx-ready ${({ push: 'hi', normal: 'mid' })[r.v] || 'lo'}"><p><b>${CALL[r.v]}${r.c.rec == null ? '' : `, recovery ${r.c.rec}%`}</b>${r.own ? 'You chose this today. ' : ''}${r.v === 'rest' ? 'If you still train, half the sets at the same weights.' : sess(id).time || sess(id).home ? ({ push: 'Add weight where you earned it.', normal: 'Same weights as last time.', easy: 'Same weights, fewer sets.' })[r.v] : DOES[r.v]}</p>${r.v === 'push' && !r.own || read('active', null) ? '' : `<button class="fx-quiet" data-ease>${r.own && r.v === 'push' ? 'Go lighter' : 'Do full plan'}</button>`}</div>`;
 }
 /* a lighter day (fewer sets, every one at the top) must not cancel a weight increase earned on the last full day */
 function earned(ex, h, w) {
@@ -184,24 +184,26 @@ function renderStuck() {
 function useReset(name) { const x = stuck(name); if (!x) return; const p = read('program', null) || {}; write('program', { ...p, resets: { ...resets(), [key(name)]: { w: x.w, from: x.from, date: today() } } }); window.dispatchEvent(new Event('forge:dirty')); renderStuck(); toast(`${spoken(name)}: ${kg(x.w)} kg next time`); }
 /* ───────── swap a lift: same main muscle, closest movement first, different equipment preferred ───────── */
 const MOVE = [['rear', /face pull|reverse (fly|pec)/i], ['side', /lateral raise/i], ['fly', /fly/i], ['hinge', /romanian|rdl|hyperext|hip thrust/i], ['curl', /leg curl/i], ['ext', /leg extension/i], ['squat', /squat|leg press|lunge/i], ['over', /overhead.*tricep/i], ['push', /press(?!.*pallof)|dips/i], ['down', /pushdown|pulldown|chin/i], ['row', /row/i], ['arm', /curl/i], ['shrug', /shrug/i]], moveOf = n => /pallof/i.test(n) ? 'core' : (MOVE.find(m => m[1].test(n)) || ['other'])[0], gearOf = e => e.bar ? 'Barbell' : e.db ? 'Dumbbells' : /cable|rope/i.test(e.name + e.equip) ? 'Cable' : e.body ? 'Body weight' : 'Machine';
-function altsFor(name, busy) {
+function altsFor(name, busy, most = 5) {
   const e = EX[key(name)]; if (!e || !e.groups.length) return []; const out = busy.map(key).concat(key(e.name)), seen = new Set(), base = n => key(n).replace(/\(.*?\)|\bdb\b|dumbbells?|barbell/g, '').trim();
-  return Object.values(EX).filter(x => !out.includes(key(x.name)) && x.meters === e.meters && x.groups[0] === e.groups[0] && (HOW(x.name) || {}).steps).map(x => ({ x, s: (moveOf(x.name) === moveOf(e.name) ? 4 : 0) + x.groups.slice(1).filter(g => e.groups.includes(g)).length + (gearOf(x) !== gearOf(e) ? 1.5 : 0) + (x.twin === e.name ? 1 : 0) })).sort((a, b) => b.s - a.s).map(q => q.x).filter(x => { const k = base(x.name) + gearOf(x); return !seen.has(k) && seen.add(k); }).slice(0, 5);
+  return Object.values(EX).filter(x => !out.includes(key(x.name)) && x.meters === e.meters && x.groups[0] === e.groups[0] && (HOW(x.name) || {}).steps).map(x => ({ x, s: (moveOf(x.name) === moveOf(e.name) ? 4 : 0) + x.groups.slice(1).filter(g => e.groups.includes(g)).length + (gearOf(x) !== gearOf(e) ? 1.5 : 0) + (x.twin === e.name ? 1 : 0) })).sort((a, b) => b.s - a.s).map(q => q.x).filter(x => { const k = base(x.name) + gearOf(x); return !seen.has(k) && seen.add(k); }).slice(0, most);
 }
 let swapTo = '';
 function openSwap() {
-  const x = A.ex[A.idx], orig = PROGRAM[A.id].ex[A.idx], e = curEx(), L = altsFor(orig.name, A.ex.map(q => q.as || q.name)); if (x.as) L.unshift(orig); if (!L.length) return toast('No close match in your lifts'); swapTo = L[0].name;
+  const x = A.ex[A.idx], orig = baseAt(A, A.idx), e = curEx(), L = altsFor(orig.name, A.ex.map(q => q.as || q.name)); if (x.as) L.unshift(orig); if (!L.length) return toast('No close match in your lifts'); swapTo = L[0].name;
   openSheet(`<div class="fx-stage sh-stage sw-stage" id="swStage" data-demo="${esc(swapTo)}"></div><h1 class="sw-h">Instead of ${esc(spoken(e.name))}</h1><ul class="sw-list">${L.map((q, i) => { const p = plan(q); return `<li><button data-swpick="${esc(q.name)}" aria-pressed="${!i}"><span><b>${esc(q.name)}</b>${x.as && q === orig ? 'Your planned lift' : moveOf(q.name) === moveOf(orig.name) ? 'Same movement' : 'Same muscle'}, ${gearOf(q).toLowerCase()}</span><em>${p.w ? kg(p.w) + ' kg' : 'New'}</em></button></li>`; }).join('')}</ul><button class="fx-go wide" data-swgo>Swap for today</button><p class="fx-note">Your plan stays the same. Sets you already logged are kept.</p>`, { title: 'Swap lift', kind: PROGRAM[A.id].kind }); if (FM()) FM().scan();
 }
 function swapPick(n) {
   swapTo = n; $$('[data-swpick]').forEach(q => q.setAttribute('aria-pressed', q.dataset.swpick === n)); const o = $('#swStage'), s = document.createElement('div'); s.className = o.className.replace(/is-on/g, ''); s.id = 'swStage'; s.dataset.demo = n; o.replaceWith(s); if (FM()) FM().scan();
 }
 function swapGo() {
-  const x = A.ex[A.idx], orig = PROGRAM[A.id].ex[A.idx], alt = EX[key(swapTo)], done = x.sets.filter(s => s.done); if (!alt) return; paceStop(true); if (done.length) A.gone = (A.gone || []).concat({ name: x.as || x.name, sets: done });
-  const back = key(alt.name) === key(orig.name), n = { ...x, as: back ? undefined : alt.name }; A.ex[A.idx] = n; const b = blank(curEx()), left = Math.max(1, b.sets.length - done.length); A.ex[A.idx] = { ...b, name: orig.name, as: n.as, sets: b.sets.slice(0, left) }; A.rest = null; save(); closeSheet(true); drawPlayer(); P().scrollTop = 0; if (FM() && FM().claws) FM().claws(); toast(`${spoken(alt.name)} is in`);
+  const x = A.ex[A.idx], orig = baseAt(A, A.idx), alt = EX[key(swapTo)], done = x.sets.filter(s => s.done); if (!alt) return; paceStop(true); if (done.length) A.gone = (A.gone || []).concat({ name: x.as || x.name, sets: done });
+  const back = key(alt.name) === key(orig.name), n = { ...x, as: back ? undefined : alt.name }; A.ex[A.idx] = n; const b = blank(curEx()), left = Math.max(1, b.sets.length - done.length); A.ex[A.idx] = { ...b, name: orig.name, as: n.as, sets: b.sets.slice(0, left) }; A.rest = null; save(); closeSheet(true); drawPlayer(); P().scrollTop = 0; if (FM() && FM().claws) FM().claws(); toast(`${named(alt.name)} is in`);
 }
 /* the swapped lift keeps today's sets, reps and rest from the plan */
-const exAt = (a, i) => { const p = PROGRAM[a.id].ex[i], x = a.ex[i], q = x && x.as && EX[key(x.as)]; return q ? { ...q, sets: p.sets, lo: q.unit === p.unit ? p.lo : q.lo, hi: q.unit === p.unit ? p.hi : q.hi, rest: p.rest } : p; };
+/* a shorter, home or eased session holds its own list of lifts, so look them up by name */
+const baseAt = (a, i) => { const k = key(a.ex[i].name); return PROGRAM[a.id].ex.find(e => key(e.name) === k) || EX[k]; };
+const exAt = (a, i) => { const p = baseAt(a, i), x = a.ex[i], q = x && x.as && EX[key(x.as)]; return q ? { ...q, sets: p.sets, lo: q.unit === p.unit ? p.lo : q.lo, hi: q.unit === p.unit ? p.hi : q.hi, rest: p.rest } : p; };
 const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
 function plates(total, bar) {
   let side = (total - bar) / 2; const out = [];
@@ -297,12 +299,12 @@ const dayWord = ds => ds === dayAt(today(), 1) ? 'tomorrow' : parse(ds).toLocale
 function restPlan(from, since = today()) { const days = weekDays(), done = {}, plan = {}; days.forEach(d => { done[d] = doneOn(d); plan[d] = idOn(d); }); const nx = byDay(1); return DY().shuffle({ days, done, plan, from, since, kind: id => META[id] ? META[id].kind : '', next: nx && META[nx].kind }); }
 function saveWeek(p) { const mv = Date.now(), out = {}; for (const ds in p.plan) if ((idOn(ds) || '') !== p.plan[ds]) out[ds] = { id: p.plan[ds], mv }; called = null; DY().set(out); }
 function askHtml(id) {
-  const row = (k, n, L, V) => `<div class="dc-q" role="group" aria-label="${n}"><span>${n}</span>${L.map((t, i) => `<button data-dc="ask" data-k="${k}" data-v="${V[i]}" aria-pressed="${asks[k] === V[i]}">${t}</button>`).join('')}</div>`;
-  return `<h1><span>${esc(META[id].name)}</span></h1><h2 class="dc-h">How are you today?</h2>${row('sore', 'Soreness', DY().SORE, [0, 1, 2])}${row('energy', 'Energy', DY().ENERGY, [0, 1, 2])}${row('time', 'Time', DY().TIMES.map(t => t + ' min'), DY().TIMES)}<button class="dc-skip" data-dc="skip">Skip, use my plan</button>`;
+  const row = (k, n, L, V) => `<div class="dc-q" role="group" aria-label="${n}" style="--c:${L.length}"><span>${n}</span>${L.map((t, i) => `<button data-dc="ask" data-k="${k}" data-v="${V[i]}" aria-pressed="${asks[k] === V[i]}">${t}</button>`).join('')}</div>`;
+  return `<h1><span>${esc(META[id].name)}</span></h1><h2 class="dc-h">How are you today?</h2>${row('sore', 'Soreness', DY().SORE, [0, 1, 2])}${row('energy', 'Energy', DY().ENERGY, [0, 1, 2])}${row('time', 'Minutes', DY().TIMES.map(t => t ? String(t) : 'Full'), DY().TIMES)}<button class="dc-skip" data-dc="skip">Skip, use my plan</button>`;
 }
 function cardHtml(id, r) {
-  const P = PROGRAM[id], full = P.ex.reduce((t, e) => t + e.sets, 0), L = P.ex.map(e => plan(e)), n = L.reduce((t, p) => t + p.sets, 0), up = L.filter(p => p.up && p.last).length, B = r.because ? r.because[0].toUpperCase() + r.because.slice(1) + '. ' : '', lead = r.own ? 'You chose this today. ' : B; let sub = `${P.name}, ${n === full ? `all ${full} sets` : `${n} of ${full} sets`}`, act, go = `<button class="fx-go" data-start="${id}">Start workout</button>`, alt = ['change', 'Change'];
-  if (r.v === 'push') act = up ? `Add weight on ${up} ${up === 1 ? 'lift' : 'lifts'}.` : 'Beat last time’s reps.'; else if (r.v === 'normal') act = 'Do every set, but keep the same weights as last time.'; else if (r.v === 'easy') act = 'Same weights, half the sets.';
+  const P = PROGRAM[id], full = P.ex.reduce((t, e) => t + e.sets, 0), Q = sess(id), n = Q.L.reduce((t, x) => t + x.n, 0), up = Q.L.filter(x => x.p.up && x.p.last).length, B = r.because ? r.because[0].toUpperCase() + r.because.slice(1) + '. ' : '', lead = r.own ? 'You chose this today. ' : B; let sub = Q.home ? `${P.name} at home, ${n} sets` : `${P.name}${Q.time ? ` in ${Q.mins} min` : ''}, ${n === full ? `all ${full} sets` : `${n} of ${full} sets`}`, act, go = `<button class="fx-go" data-start="${id}">Start workout</button>`, alt = ['change', 'Change'];
+  if (r.v === 'push') act = up ? `Add weight on ${up} ${up === 1 ? 'lift' : 'lifts'}.` : 'Beat last time’s reps.'; else if (r.v === 'normal') act = Q.time ? 'Keep the same weights as last time.' : 'Do every set, but keep the same weights as last time.'; else if (r.v === 'easy') act = Q.time ? 'Same weights, fewer sets.' : 'Same weights, half the sets.';
   else {
     const p = restPlan(dayAt(today(), 1)), to = p && p.moved.find(m => m.id === id), rest = p ? p.moved.filter(m => m.id !== id) : []; act = 'An easy walk is enough today.' + (to && rest.length ? ' ' + rest.map(m => `${META[m.id].name} moves to ${dayWord(m.to)}.`).join(' ') : ''); alt = ['anyway', 'Train anyway'];
     sub = to ? `${P.name} moves to ${dayWord(to.to)}` : `${P.name} can wait`; go = `<button class="fx-go" data-dc="move">${to ? `Move it to ${dayWord(to.to)}` : 'Rest today'}</button>`;
@@ -313,26 +315,102 @@ function cardHtml(id, r) {
 function renderWhy(r, id) {
   const el = $('#fxWhy'); el.hidden = !(r && whyOpen); if (el.hidden) { el.innerHTML = ''; return; } const { c, x } = r, said = x.said ? 'You said so at ' + new Date(x.said).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }) : 'You said so today', R = [], add = (a, b, t) => R.push(`<div><dt>${a}</dt><dd>${esc(b)}</dd><dd class="s">${esc(t)}</dd></div>`);
   add('WHOOP recovery', c.rec == null ? 'No score' : c.rec + '%', c.rec == null ? 'Nothing from today, so it was not used' : c.rec >= 67 ? 'Today’s score. 67 or more is a good sign' : c.rec >= 34 ? 'Today’s score. 34 to 66 is neutral' : 'Today’s score. Under 34 counts against training hard');
-  add('Soreness', x.sore == null ? 'Not asked' : DY().SORE[x.sore], x.sore == null ? 'You skipped the check-in' : said); add('Energy', x.energy == null ? 'Not asked' : DY().ENERGY[x.energy], x.energy == null ? 'You skipped the check-in' : said); if (x.time) add('Time', x.time + ' min', 'Saved. It does not change the sets yet');
+  add('Soreness', x.sore == null ? 'Not asked' : DY().SORE[x.sore], x.sore == null ? 'You skipped the check-in' : said); add('Energy', x.energy == null ? 'Not asked' : DY().ENERGY[x.energy], x.energy == null ? 'You skipped the check-in' : said); if (x.time != null) add('Time', x.time ? x.time + ' min' : 'Full session', x.time ? 'Main lifts stay, the rest is cut to fit' : 'Nothing is cut');
   const k = META[id].kind, ds = [...new Set(logs().map(l => l.date))].filter(d => d < today() && (doneOn(d) || '') in META && META[doneOn(d)].kind === k).sort().pop(); add(k === 'lower' ? 'Last leg day' : 'Last upper body day', ds ? ago(ds) : 'None yet', ds ? `${META[doneOn(ds)].name}, ${parse(ds).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}` : 'Nothing logged');
   if (c.streak > 1) add('Days in a row', String(c.streak), c.streak >= 4 ? 'Four or more counts against training hard' : 'Fine until four'); add('Protein yesterday', c.food && c.food.logged ? `${c.food.pro} of ${c.food.goal} g` : 'Not logged', c.food && c.food.logged ? 'From your Fuel log' : 'So it was not used'); if (c.deload) add('Deload week', 'Yes', `Week ${program().week} of your plan halves the sets`);
   el.innerHTML = `<div class="fx-cardhead"><h2>Why</h2>${r.own && r.was ? `<span>FORGE said ${CALL[r.was]}</span>` : ''}</div><dl class="dc-why">${R.join('')}</dl>`;
 }
 function openChange() {
-  const r = decision(), x = DY().get(today()); openSheet(`<h1>Change today</h1><ul class="dc-pick">${Object.keys(CALL).map(k => `<li><button data-dc="pick" data-v="${k}" aria-pressed="${!!r && r.v === k}"><b>${CALL[k]}</b><span>${DOES[k]}</span></button></li>`).join('')}</ul><button class="fx-quiet wide" data-dc="again">${x.sore == null ? 'Do the check-in' : 'Answer the check-in again'}</button>`, { title: 'Today', kind: kindOf(idOn(today())) });
+  const r = decision(), x = DY().get(today()); openSheet(`<h1>Change today</h1><ul class="dc-pick">${Object.keys(CALL).map(k => `<li><button data-dc="pick" data-v="${k}" aria-pressed="${!!r && r.v === k}"><b>${CALL[k]}</b><span>${DOES[k]}</span></button></li>`).join('')}</ul><button class="fx-quiet wide" data-dc="again">${x.sore == null ? 'Do the check-in' : 'Answer the check-in again'}</button><div class="dc-two"><button class="fx-quiet" data-dc="time">Short on time</button><button class="fx-quiet" data-dc="home">No gym today</button></div>`, { title: 'Today', kind: kindOf(idOn(today())) });
 }
+const again = () => { if (A) return; if (view === 'train') renderTrain(); else if (view === 'today') { renderHero(); renderWeek(); renderPlan(); } if (FM()) FM().scan(); };
 function dayClick(b) {
   const d = b.dataset, t = today(), put = o => { called = null; DY().set({ [t]: o }); called = null; }, redraw = f => { renderHero(); renderWeek(); renderPlan(); if (FM()) FM().scan(); const q = f && $(f); if (q) q.focus({ preventScroll: true }); };
   if (d.dc === 'ask') { asks[d.k] = +d.v; if (['sore', 'energy', 'time'].some(k => asks[k] == null)) { $$('[data-dc="ask"]').forEach(q => q.setAttribute('aria-pressed', asks[q.dataset.k] === +q.dataset.v)); return; } put({ ...asks, said: Date.now(), skip: null, pick: null }); asks = null; redraw('#hero .fx-go'); const r = decision(); if (r) toast(`${CALL[r.v]} day`); return; }
   if (d.dc === 'skip') { asks = null; put({ skip: true }); return redraw('#hero .fx-go'); }
   if (d.dc === 'why') { whyOpen = !whyOpen; redraw('[data-dc="why"]'); if (whyOpen) $('#fxWhy').scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'instant' : 'smooth' }); return; }
   if (d.dc === 'change') return openChange();
+  if (d.dc === 'time') return openTime();
+  if (d.dc === 'home') return openHome();
+  if (d.dc === 'settime') { put({ time: +d.v, home: null }); openTime(); const q = $('#fxSheet [data-dc="settime"][aria-pressed="true"]'); if (q) q.focus({ preventScroll: true }); return again(); }
+  if (d.dc === 'gym') { put({ home: null }); closeSheet(true); again(); return toast('Back to the gym version'); }
+  if (d.dc === 'startnow' || d.dc === 'starthome') { if (d.dc === 'starthome') put({ home: true, time: null }); hideSheet(); again(); return start(idOn(t)); }
+  if (d.dc === 'missed') return openMissed();
+  if (d.dc === 'useweek') { const m = missed(); if (m) saveWeek(m.p); pick = null; asks = null; closeSheet(true); again(); return toast('Your week is updated'); }
+  if (d.dc === 'keepweek') { const m = missed(), out = {}; if (m) m.days.forEach(ds => { out[ds] = { keep: true }; }); called = null; DY().set(out); closeSheet(true); return again(); }
+  if (d.dc === 'part') { painPart = d.v; return drawPain(); }
+  if (d.dc === 'painswap') return painSwap();
+  if (d.dc === 'painskip') return painSkip();
   if (d.dc === 'anyway') { put({ pick: 'easy' }); return redraw('#hero .fx-go'); }
   if (d.dc === 'pick') { put({ pick: d.v }); closeSheet(true); return redraw('#hero .fx-go'); }
   if (d.dc === 'again') { asks = {}; put({ sore: null, energy: null, time: null, said: null, skip: null, pick: null }); closeSheet(true); return redraw('[data-dc="ask"]'); }
   if (d.dc === 'move') { const p = restPlan(dayAt(t, 1)), id = idOn(t), to = p && p.moved.find(m => m.id === id); if (to) saveWeek(p); else { called = null; DY().set({ [t]: { id: '', mv: Date.now() } }); } called = null; pick = null; whyOpen = false; redraw('#hero .fx-go, #hero .fx-quiet'); return toast(to ? `${META[id].name} is on ${dayWord(to.to)}` : 'Rest day saved'); }
-  if (d.dc === 'undo') { const mv = DY().get(t).mv, out = {}; weekDays().forEach(ds => { if (DY().get(ds).mv === mv) out[ds] = { id: null, mv: null }; }); called = null; DY().set(out); called = null; pick = null; redraw('#hero .fx-go'); return toast('Back to your normal days'); }
+  if (d.dc === 'undo') { const mv = lastMove(), out = {}; weekDays().forEach(ds => { if (DY().get(ds).mv === mv) out[ds] = { id: null, mv: null }; }); called = null; DY().set(out); called = null; pick = null; redraw('#hero .fx-go'); return toast('Back to your normal days'); }
 }
+/* ───────── today's session: the plan, at home if asked, with sore spots eased, cut to the time he has ───────── */
+const named = n => { const s = spoken(n); return s[0].toUpperCase() + s.slice(1); };
+/* only swaps between lifts FORGE knows, for a part it knows */
+const pains = () => { const p = read('program', null), o = {}; if (p && p.pain && typeof p.pain === 'object') for (const k in p.pain) { const q = p.pain[k]; if (EX[k] && q && typeof q.as === 'string' && EX[key(q.as)] && typeof q.part === 'string' && Object.hasOwn(DY().PART, q.part)) o[k] = q; } return o; };
+/* his own pace: real workout time against the sum, once three workouts are saved */
+function pace0() {
+  const R = read('sessions', []).filter(s => s && s.secs > 600 && s.sets >= 6 && META[s.id]).slice(-10).map(s => { const by = {}; logs().forEach(l => { if (l.date === s.date && l.session === label(s.id)) by[key(l.exercise)] = (by[key(l.exercise)] || 0) + (repList(l).length || +l.sets || 0); }); const t = Object.keys(by).reduce((q, k) => q + (EX[k] ? DY().lift(EX[k], by[k]) : 0), 300); return t > 600 ? s.secs / t : 0; }).filter(Boolean).sort((x, y) => x - y);
+  return R.length < 3 ? { f: 1, n: 0 } : { f: Math.min(1.5, Math.max(.6, R[R.length >> 1])), n: R.length };
+}
+function sess(id, o) {
+  const P = PROGRAM[id], mine = id === idOn(today()), x = { ...(mine ? DY().get(today()) : {}), ...o }, full = !eases(id), T = pains(), sore = [...new Set(Object.values(T).map(q => q.part))].filter(q => DY().PART[q] && q !== 'o'), eased = [], hurt = [], out = x.out || []; let home = !!(x.home && DY().HOME[id]), L = P.ex;
+  if (home) { const all = DY().HOME[id].map(n => EX[key(n)]).filter(Boolean); L = all.filter(e => !T[key(e.name)] && !out.includes(key(e.name)) && sore.every(q => DY().eased(key(e.name), q))); hurt.push(...all.filter(e => !L.includes(e) && !out.includes(key(e.name)))); if (!L.length && !(o && o.home)) { home = false; L = P.ex; hurt.length = 0; } }
+  const names = new Set(L.map(e => key(e.name))); L = L.flatMap(e => { const q = home ? null : T[key(e.name)], alt = q && EX[key(q.as || '')]; if (out.includes(key(e.name)) || alt && out.includes(key(alt.name))) return []; if (!q) return [e]; if (!alt || names.has(key(alt.name))) return [e]; names.add(key(alt.name)); eased.push({ ...q, from: e.name, to: alt.name }); return [alt]; });
+  const all = L.map(e => { const p = plan(e, full); return { e, n: p.sets, p }; }), pc = pace0(), time = home ? 0 : x.time || 0, cut = DY().fit(all, time, pc.f); return { L: cut, left: all.filter(q => !cut.some(z => z.e === q.e)).map(q => q.e), mins: DY().mins(cut, pc.f), time: cut === all ? 0 : time, home, eased, hurt, sore, pace: pc.n };
+}
+const hurtText = Q => Q.hurt.length ? ` Left out because of your ${Q.sore.map(q => DY().PART[q].toLowerCase()).join(' and ') || 'pain'}: ${Q.hurt.map(e => esc(named(e.name))).join(', ')}.` : '';
+function sessNote(Q) {
+  return (Q.home ? `<p class="fx-note dc-n">Dumbbell version for home.${hurtText(Q)}</p>` : Q.time ? `<p class="fx-note dc-n">Cut to about ${Q.mins} min. Left out: ${Q.left.length ? Q.left.map(e => esc(spoken(e.name).toLowerCase())).join(', ') : 'only a few sets'}.</p>` : '') + Q.eased.map(q => `<div class="fx-ready mid dc-pain"><p><b>${esc(named(q.to))}</b>In for ${esc(spoken(q.from).toLowerCase())} because of your ${esc((DY().PART[q.part] || 'pain').toLowerCase())}.</p><button class="fx-quiet" data-painok="${esc(q.from)}">Feels fine now</button></div>`).join('');
+}
+const seg = (o, on, dc) => `<div class="mk-seg" role="group" style="--c:${o.length > 4 ? 3 : o.length}">${o.map(([v, t]) => `<button data-dc="${dc}" data-v="${v}" aria-pressed="${String(on) === String(v)}">${t}</button>`).join('')}</div>`;
+const rowsOf = L => `<ul class="fx-lifts dc-list">${L.map(({ e, n, p }) => `<li><span>${esc(named(e.name))}</span><span>${n} × ${esc(p.range)}</span></li>`).join('')}</ul>`;
+const paceText = Q => Q.pace ? `Time is based on your last ${Q.pace} workouts.` : 'Time is worked out from sets, tempo and rest. It gets more exact after three workouts.';
+function openTime() {
+  const id = idOn(today()), x = DY().get(today()), Q = sess(id, { home: false }), html = `<h1>${esc(META[id].name)} in ${Q.mins} min</h1>${seg(DY().TIMES.map(t => [t, t ? t + ' min' : 'Full']), x.time || 0, 'settime')}${rowsOf(Q.L)}${Q.left.length ? `<h2>Left out today</h2><p class="fx-note">${Q.left.map(e => esc(named(e.name))).join(', ')}</p>` : ''}<button class="fx-go wide" data-dc="startnow">Start, about ${Q.mins} min</button><p class="fx-note">${paceText(Q)}</p>`;
+  openSheet(html, { title: 'Short on time', kind: kindOf(id) });
+}
+function openHome() {
+  const id = idOn(today()), Q = sess(id, { home: true, time: 0 }), has = new Set(Q.L.flatMap(x => x.e.groups)), miss = [...new Set(PROGRAM[id].ex.map(e => e.groups[0]))].filter(g => g && !has.has(g)).map(g => GNAME[g].toLowerCase());
+  openSheet(`<h1>${esc(META[id].name)} at home</h1><p class="fx-lead">Dumbbells and floor space. ${Q.hurt.length ? hurtText(Q).trim() : 'Same main muscles as today’s gym session.'}</p>${Q.L.length ? rowsOf(Q.L) : '<p class="fx-note">Nothing here is easy on what hurts. Rest today, or move this workout.</p>'}${Q.L.length && miss.length ? `<h2>No match at home</h2><p class="fx-note">Nothing here trains ${miss.join(', ').replace(/, ([^,]*)$/, ' or $1')}. They come back on your next gym day.</p>` : ''}${Q.L.length ? `<button class="fx-go wide" data-dc="starthome">Start, about ${Q.mins} min</button>` : '<button class="fx-go wide" data-dc="change">Change today</button>'}${DY().get(today()).home ? '<button class="fx-quiet wide dc-g" data-dc="gym">Back to the gym version</button>' : ''}`, { title: 'No gym today', kind: kindOf(id) });
+}
+/* a lifting day that passed without a workout. Only asked once he is training, and only while it still fits this week */
+function missed() {
+  const t = today(), D = weekDays(), days = D.filter(d => d < t && idOn(d) && PROGRAM[idOn(d)].ex.length && !doneOn(d) && !DY().get(d).keep); if (!days.length || read('active', null) || !logs().some(l => l.date < t && daysAgo(l.date) <= 14)) return null;
+  const did = D.map(doneOn), open = days.filter(d => !did.includes(idOn(d))); if (!open.length) return null; const p = restPlan(t, open[0]); if (!p) return null; const back = p.moved.filter(m => open.includes(m.from)); return back.length ? { days, p, back } : null;
+}
+const lastMove = () => Math.max(0, ...weekDays().map(d => DY().get(d).mv || 0));
+const dayTo = ds => ds === today() ? 'today' : dayWord(ds);
+function missTip() { const m = missed(); return m ? `<button class="tn-tip" data-dc="missed">You missed ${esc(m.back.map(x => META[x.id].name).join(' and '))}<b>Fit it in</b></button>` : ''; }
+const DAYFULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+function openMissed() {
+  const m = missed(); if (!m) return; const f = m.back[0], gone = m.back.map(x => DAYFULL[parse(x.from).getDay()]).join(' and '), ahead = weekDays().filter(d => d >= today()), full = ahead.length > 3 && ahead.every(d => doneOn(d) || m.p.plan[d]), drop = m.p.dropped.map(i => META[i].name); openSheet(`<h1>${esc(META[f.id].name)} moves to ${dayTo(f.to)}</h1><p class="fx-lead">${gone} didn’t happen, and that’s fine. ${drop.length ? `${esc(drop.join(' and '))} is left out this week.` : 'Everything still fits this week.'}${full ? ' It leaves no rest day, so go Easy if you feel worn out.' : ''}</p><ul class="fx-lifts dc-list dc-wk">${weekDays().map(ds => { const was = idOn(ds), did = doneOn(ds), now = did || m.p.plan[ds], n = i => i && META[i] ? META[i].name : i === 'other' ? 'Workout' : 'Rest'; return `<li ${ds === today() ? 'class="now"' : ''}><b>${DAYNAME[parse(ds).getDay()]}</b><span>${!now && was ? `<s>${n(was)}</s>` : n(now)}</span><span>${did ? 'Done' : (now || null) === was ? 'Same' : !now ? (m.p.dropped.includes(was) ? 'Left out' : 'Moved') : 'New'}</span></li>`; }).join('')}</ul><button class="fx-go wide" data-dc="useweek">Use this week</button><button class="fx-quiet wide dc-g" data-dc="keepweek">Keep my normal days</button>`, { title: 'This week', kind: kindOf(f.id) });
+}
+/* ───────── something hurts ───────── */
+let painFor = '', painPart = '';
+function openPain(name) { painFor = name; painPart = ''; drawPain(); }
+function painAlt() { if (!painPart || painPart === 'o') return null; const id = A ? A.id : view === 'train' ? pick : idOn(today()), busy = A ? A.ex.map(x => x.as || x.name) : PROGRAM[id] && PROGRAM[id].ex.length ? sess(id).L.map(x => x.e.name) : []; const home = A ? A.home : view !== 'train' || id === idOn(today()) ? DY().get(today()).home : false, H = home && Object.values(DY().HOME).flat().map(key); return altsFor(painFor, busy, 40).find(e => DY().eased(key(e.name), painPart) && (!H || H.includes(key(e.name)))) || null; }
+function drawPain() {
+  const T = DY().PART, alt = painAlt(), p = alt && plan(alt), e = EX[key(painFor)], part = painPart && T[painPart].toLowerCase(), had = painPart; let mid = '';
+  if (alt) mid = `<h2>Do this instead</h2>${rowsOf([{ e: alt, n: p.sets, p }])}<p class="fx-note">Works the same main muscle, ${esc(GNAME[e.groups[0]].toLowerCase())}, with less load on your ${part}. Start light.</p><button class="fx-go wide" data-dc="painswap">Swap and remember</button><button class="fx-quiet wide dc-g" data-dc="painskip">Skip this lift today</button>`;
+  else if (had) mid = `<h2>Best to skip it today</h2><p class="fx-note">${had === 'o' ? 'FORGE only knows swaps for the places above.' : `Your other lifts for this muscle also load your ${part}.`}</p><button class="fx-go wide" data-dc="painskip">Skip this lift today</button>`;
+  openSheet(`<h1>What hurts?</h1>${seg(Object.entries(T), painPart, 'part')}${mid}<p class="fx-note dc-safe">${alt ? 'FORGE keeps the swap until you say it feels fine. ' : ''}Stop if pain is sharp, spreads or lasts more than a few days, and see a doctor or physio.</p>`, { title: named(painFor), kind: A ? PROGRAM[A.id].kind : e.kind }); if (had) { const q = $(`#fxSheet [data-v="${had}"]`); if (q) q.focus({ preventScroll: true }); }
+}
+/* sets already done stay logged under the lift they were done on */
+function painOut(put) { const x = A.ex[A.idx], done = x.sets.filter(s => s.done); paceStop(true); if (done.length) A.gone = (A.gone || []).concat({ name: x.as || x.name, sets: done }); if (put) A.ex[A.idx] = put; else { A.ex.splice(A.idx, 1); A.idx = Math.min(A.idx, A.ex.length - 1); } A.cut = 1; A.rest = null; save(); closeSheet(true); drawPlayer(); P().scrollTop = 0; }
+function painSwap() {
+  const alt = painAlt(); if (!alt) return; const p = read('program', null) || {}, T = pains(), src = Object.keys(T).find(k => key(T[k].as) === key(painFor)) || key(A && A.ex[A.idx].as ? A.ex[A.idx].name : painFor); write('program', { ...p, pain: { ...T, [src]: { as: alt.name, part: painPart, at: today() } } }); window.dispatchEvent(new Event('forge:dirty'));
+  if (A) painOut(blank(alt)); else { closeSheet(true); again(); } toast(`${named(alt.name)} from now on`);
+}
+function painSkip() {
+  if (A) { if (A.ex.length < 2) return toast('This is your only lift. Finish the workout instead.'); painOut(null); return toast('Skipped for today'); }
+  const id = view === 'train' ? pick : idOn(today()); if (PROGRAM[id] && sess(id).L.length < 2) return toast('This is your only lift left today.');
+  called = null; const t = today(), out = DY().get(t).out || []; DY().set({ [t]: { out: [...new Set([...out, key(painFor)])] } }); called = null; closeSheet(true); again(); toast('Skipped for today');
+}
+function painOk(name) { const p = read('program', null) || {}, T = { ...pains() }; delete T[key(name)]; write('program', { ...p, pain: T }); window.dispatchEvent(new Event('forge:dirty')); again(); toast(`${named(name)} is back`); }
 function renderHero() {
   const now = new Date(), t = today(), id = idOn(t), a = read('active', null), done = doneOn(t), P = PROGRAM[a ? a.id : id], x = DY().get(t), H = $('#hero');
   $('#fxDate').textContent = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); H.dataset.kind = P ? P.kind : 'rest'; H.classList.remove('tall');
@@ -349,7 +427,7 @@ function renderHero() {
   else {
     facts = ['20 min mobility', '8+ hours sleep'];
     let n = 1; while (n < 8 && !idOn(dayAt(t, n))) n++; const ds = dayAt(t, n), nx = PROGRAM[idOn(ds) || byDay(1)];
-    btn = `<button class="fx-go" data-openflow>Mobility flow</button>${x.id === '' && x.mv ? '<button class="fx-quiet" data-dc="undo">Undo the move</button>' : `<button class="fx-quiet" data-peek="${nx.id}">${n === 1 ? 'Tomorrow' : DAYNAME[parse(ds).getDay()]}: ${nx.name}</button>`}`;
+    btn = `<button class="fx-go" data-openflow>Mobility flow</button>${x.id === '' && x.mv && x.mv === lastMove() ? '<button class="fx-quiet" data-dc="undo">Undo the move</button>' : `<button class="fx-quiet" data-peek="${nx.id}">${n === 1 ? 'Tomorrow' : DAYNAME[parse(ds).getDay()]}: ${nx.name}</button>`}`;
   }
   $('#fxHeroText').innerHTML = `<h1><span>${esc(title)}</span></h1><p class="fx-sub">${esc(sub)}</p><p class="fx-facts">${facts.map(esc).join('<i></i>')}</p><div class="fx-row">${btn}</div>`;
 }
@@ -362,18 +440,17 @@ function renderWeek() {
     const state = did ? 'done' : !id ? 'rest' : date < parse(today()) ? 'missed' : 'due';
     return `<button class="fx-day" data-kind="${kind}" data-state="${state}" ${isT ? 'aria-current="date"' : ''} data-peek="${id || 'rest-wed'}" aria-label="${DAYNAME[d]} ${date.getDate()}, ${id ? META[id].name : 'rest'}, ${state}"><span>${DAYNAME[d]}</span><b>${did ? ICON.check : id ? ({ upper: 'U', lower: 'L', box: 'B' })[kind] : ''}</b><em>${date.getDate()}</em></button>`;
   }).join('');
-  $('#fxWeek').innerHTML = `<div class="fx-cardhead"><h2>This week</h2><span>${Math.min(n, 5)} of 5 done</span></div><div class="fx-days">${cells}</div>`;
+  $('#fxWeek').innerHTML = `<div class="fx-cardhead"><h2>This week</h2><span>${Math.min(n, 5)} of 5 done</span></div>${missTip()}<div class="fx-days">${cells}</div>${lastMove() ? '<button class="fx-text" data-dc="undo">Undo the moved days</button>' : ''}`;
 }
-function planRow(e, id) {
-  const p = plan(e, !eases(id));
-  return `<li><button data-lift="${esc(e.name)}" data-in="${id}"><span class="fx-n">${esc(e.name)}</span><span class="fx-t">${p.w ? `<b>${kg(p.w)} kg</b>${p.up ? '<u>up</u>' : ''}` : ''}<i>${p.sets} × ${esc(p.range)}</i></span></button></li>`;
+function planRow({ e, n, p }, id) {
+  return `<li><button data-lift="${esc(e.name)}" data-in="${id}"><span class="fx-n">${esc(e.name)}</span><span class="fx-t">${p.w ? `<b>${kg(p.w)} kg</b>${p.up ? '<u>up</u>' : ''}` : ''}<i>${n} × ${esc(p.range)}</i></span></button></li>`;
 }
 function renderPlan() {
   const el = $('#fxPlan'); let id = idOn(today()), title = 'Today’s lifts';
   if (!id || !PROGRAM[id].ex.length) { const at = n => idOn(dayAt(today(), n)); let n = 1; while (n < 14 && !(at(n) && PROGRAM[at(n)].ex.length)) n++; id = at(n) || byDay(1); title = `Next up: ${META[id].name}, ${n === 1 ? 'tomorrow' : DAYNAME[parse(dayAt(today(), n)).getDay()]}`; }
-  const P = PROGRAM[id], open = el.dataset.open === '1', list = open ? P.ex : P.ex.slice(0, innerWidth >= 1000 ? 8 : 5);
+  const P = PROGRAM[id], Q = sess(id), open = el.dataset.open === '1', list = open ? Q.L : Q.L.slice(0, innerWidth >= 1000 ? 8 : 5);
   el.dataset.kind = P.kind; el.dataset.id = id;
-  el.innerHTML = `<div class="fx-cardhead"><h2>${title}</h2><span>${P.ex.reduce((s, e) => s + plan(e, !eases(id)).sets, 0)} sets</span></div>${readyNote(id)}<div class="fx-stage" data-cap data-demo="${esc(list.map(e => e.name).join('|'))}"></div><ol class="fx-lifts">${list.map(e => planRow(e, id)).join('')}</ol>${P.ex.length > 8 || innerWidth < 1000 ? `<button class="fx-text" data-more>${open ? 'Show fewer' : `Show all ${P.ex.length}`}</button>` : ''}`;
+  el.innerHTML = `<div class="fx-cardhead"><h2>${title}</h2><span>${Q.L.reduce((s, x) => s + x.n, 0)} sets</span></div>${readyNote(id)}${sessNote(Q)}<div class="fx-stage" data-cap data-demo="${esc(list.map(x => x.e.name).join('|'))}"></div><ol class="fx-lifts">${list.map(x => planRow(x, id)).join('')}</ol>${Q.L.length > (innerWidth < 1000 ? 5 : 8) ? `<button class="fx-text" data-more>${open ? 'Show fewer' : `Show all ${Q.L.length}`}</button>` : ''}`;
   if (FM()) FM().scan();
 }
 /* fuel */
@@ -561,7 +638,7 @@ function howList(e) {
   return `<ol class="how"><li><b>Set up</b><p>${esc(h.set)}</p></li>${h.steps.map((s, i) => `<li data-step="${i}"><b>${STEP[i]}${t[i] ? `<i>${t[i]} s</i>` : ''}</b><p>${esc(s)}</p></li>`).join('')}<li class="bad"><b>Avoid</b><p>${esc(h.avoid)}</p></li></ol>`;
 }
 function openLift(name, id) {
-  const e = EX[key(name)]; if (!e) return; const p = plan(e, !eases(id)), hist = history(e.name).slice(0, 4), b = best(history(e.name)), P = PROGRAM[id], i = P ? P.ex.findIndex(x => key(x.name) === key(name)) : -1, vid = API().EXERCISE_VIDEOS[e.name];
+  const e = EX[key(name)]; if (!e) return; const p = plan(e, !eases(id)), hist = history(e.name).slice(0, 4), b = best(history(e.name)), P = PROGRAM[id], i = P && P.ex.length ? sess(id).L.findIndex(x => key(x.e.name) === key(name)) : -1, vid = API().EXERCISE_VIDEOS[e.name];
   const el = openSheet(`<div data-steps>
     <div class="fx-stage sh-stage" data-demo="${esc(e.name)}"></div><p class="sh-hint">Drag to turn</p>
     <h1>${esc(e.name)}</h1><p class="sh-sub">${esc(e.equip.replace(/ · STRENGTH/, ''))}</p>${HOW(e.name) ? `<button class="fx-quiet wide fc-open" data-form-check="${esc(e.name)}">Check my form</button>` : ''}
@@ -571,7 +648,7 @@ function openLift(name, id) {
     <h2>What it works</h2><div class="fx-bodies"></div><p class="fx-note mid">${esc(e.muscles.replace(/RIR [\d-]+ · /, ''))}</p>
     <details class="fx-more"><summary>Coaching notes</summary><p>${e.cue}</p></details>
     ${hist.length ? `<h2>Last times</h2><ul class="fx-recs">${hist.map(h => `<li><span>${shortDate(h.date)}</span><b>${[...new Set(h.sets.map(s => s.w))].map(w => (w ? kg(w) + ' × ' : '') + h.sets.filter(s => s.w === w).map(s => s.r).join(', ')).join(' / ')}</b></li>`).join('')}</ul>${b.e ? `<p class="fx-note">Best ever: ${kg(b.w)} kg × ${b.r[b.w]}</p>` : ''}` : ''}
-    <div class="sh-foot">${i >= 0 ? `<button class="fx-go" data-startat="${id}:${i}">Start here</button>` : ''}${vid ? `<button class="fx-quiet" data-video="${esc(e.name)}">Watch a video</button>` : ''}</div>`, { title: '', kind: e.kind, lift: name });
+    <div class="sh-foot">${i >= 0 ? `<button class="fx-go" data-startat="${id}" data-name="${esc(e.name)}">Start here</button>` : ''}${vid ? `<button class="fx-quiet" data-video="${esc(e.name)}">Watch a video</button>` : ''}</div><button class="fx-text" data-pain="${esc(e.name)}">Something hurts on this lift</button>`, { title: '', kind: e.kind, lift: name });
   const lit = {}; e.groups.forEach((g, j) => { lit[g] = j ? .35 : 1; }); paint($('.fx-bodies', el), lit);
 }
 
@@ -614,13 +691,13 @@ function renderTrain() {
   const P = PROGRAM[pick], N = notesOf(pick === 'rest' ? 'rest-wed' : pick), isT = pick === (idOn(today()) || restId(now)), a = read('active', null), l = P && lastDone(P.id);
   const btn = a && a.id === pick ? '<button class="fx-go" data-resume>Resume workout</button>' : !P ? '' : P.ex.length ? `<button class="fx-go" data-start="${pick}">Start workout</button>` : '<button class="fx-go" data-boxing>Mark class done</button>';
   hero('fxTrainHero', { kind: P ? P.kind : 'rest', bar: isT ? 'Today' : P && P.day != null ? 'Every ' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][P.day] : P ? 'Any day' : pick === 'rest' ? 'Every Sunday' : 'Every Wednesday', title: P ? P.name : 'Rest', sub: P ? P.sub : 'Mobility, 20 minutes', facts: P ? [P.dur.toLowerCase(), P.ex.length && P.ex.length + ' exercises', l ? 'last done ' + ago(l) : ''] : ['8+ hours sleep', 'easy walk'], btn });
-  art('fxTrainHero', P && P.ex.length ? P.ex.map(e => e.name) : ['idle'], P && P.ex.length ? undefined : P ? { delts: 1, core: 1, obliques: 1, calves: .8, triceps: .6 } : {});
+  art('fxTrainHero', P && P.ex.length ? sess(pick).L.map(x => x.e.name) : ['idle'], P && P.ex.length ? undefined : P ? { delts: 1, core: 1, obliques: 1, calves: .8, triceps: .6 } : {});
   $('#fxPick').innerHTML = `<div class="fx-cardhead"><h2>Pick a day</h2></div><div class="fx-days">${WEEK.map(d => { const id = byDay(d) || restId(d); return `<button class="fx-day" data-kind="${kindOf(id)}" data-state="${id === pick ? 'done' : byDay(d) ? 'due' : 'rest'}" data-pick="${id}" aria-pressed="${id === pick}" aria-label="${DAYNAME[d]}, ${byDay(d) ? META[id].name : 'rest'}"><span>${DAYNAME[d]}</span><b>${({ upper: 'U', lower: 'L', box: 'B' })[kindOf(id)] || 'R'}</b></button>`; }).join('')}</div><button class="fx-text" data-pick="db-home" aria-pressed="${pick === 'db-home'}">Can’t get to the gym? Do the dumbbell workout</button>`;
   const L = $('#fxLifts'), W = $('#fxWarm'), M = $('#fxMusc'), F = $('#fxAfter'); [L, W, M, F].forEach(e => { e.hidden = false; e.dataset.kind = P ? P.kind : 'rest'; });
   if (P && P.ex.length) {
-    L.innerHTML = `<div class="fx-cardhead"><h2>Lifts</h2><span>${P.ex.reduce((s, e) => s + plan(e).sets, 0)} sets</span></div>${readyNote(pick)}<ol class="fx-lifts">${P.ex.map(e => planRow(e, pick)).join('')}</ol>`;
+    const Q = sess(pick); L.innerHTML = `<div class="fx-cardhead"><h2>Lifts</h2><span>${Q.L.reduce((s, x) => s + x.n, 0)} sets</span></div>${readyNote(pick)}${sessNote(Q)}<ol class="fx-lifts">${Q.L.map(x => planRow(x, pick)).join('')}</ol>${pick === idOn(today()) && !a && doneOn(today()) !== pick ? '<div class="dc-two"><button class="fx-quiet" data-dc="time">Short on time</button><button class="fx-quiet" data-dc="home">No gym today</button></div>' : ''}`;
     const w = N.sections.find(s => /warm/i.test(s.h)); W.hidden = !w; if (w) W.innerHTML = `<div class="fx-cardhead"><h2>Warm up first</h2><span>${(w.h.match(/\d+ MIN/) || [''])[0].toLowerCase()}</span></div>${list2(w.items)}`;
-    const lit = {}; P.ex.forEach(e => { const g = e.groups[0]; if (g) lit[g] = (lit[g] || 0) + e.sets; }); const top = Math.max(...Object.values(lit)), names = Object.keys(lit).sort((x, y) => lit[y] - lit[x]);
+    const lit = {}; Q.L.forEach(({ e, n }) => { const g = e.groups[0]; if (g) lit[g] = (lit[g] || 0) + n; }); const top = Math.max(...Object.values(lit)), names = Object.keys(lit).sort((x, y) => lit[y] - lit[x]);
     M.innerHTML = `<div class="fx-cardhead"><h2>What it works</h2></div><div class="fx-bodies"></div><p class="fx-note mid">${names.map(g => `${GNAME[g]} ${lit[g]}`).join(', ')} sets</p>`; names.forEach(g => { lit[g] = .35 + .65 * lit[g] / top; }); paint($('.fx-bodies', M), lit);
     F.hidden = !N.finish && !N.cool; F.innerHTML = `<div class="fx-cardhead"><h2>When you finish</h2></div>${N.finish ? `<p class="fx-lead">${esc(N.finish.split('. ')[0].replace(' immediately after', '').replace(/@/, 'at'))}.</p>` : ''}${N.cool ? list2(N.cool.map(t => { const m = t.match(/^(.*?)\s+(\d.*)$/); return m ? [m[1], m[2]] : [t, '']; })) : ''}`;
   } else {
@@ -778,15 +855,18 @@ const blank = e => {
 };
 /* the program can change while a workout is open: line it up again and keep every set already logged */
 function align(a) {
+  if (a.cut) { const ok = a.ex.filter(x => EX[key(x.name)]); if (ok.length && ok.length < a.ex.length) { a.ex = ok; a.idx = Math.min(a.idx, ok.length - 1); } if (ok.length) return a; a.cut = 0; }
   const ex = PROGRAM[a.id].ex, same = (x, e) => e && key(x.name) === key(e.name); if (a.ex.length === ex.length && a.ex.every((x, i) => same(x, ex[i]))) return a;
   const cur = a.ex[a.idx]; a.gone = (a.gone || []).concat(a.ex.filter(x => !ex.some(e => same(x, e)) && x.sets.some(s => s.done)));
   a.ex = ex.map(e => a.ex.find(x => same(x, e)) || blank(e)); a.idx = Math.max(0, cur ? ex.findIndex(e => same(cur, e)) : 0); return a;
 }
-function start(id, idx) {
+function start(id, name) {
   const running = read('active', null);
   if (running && running.id !== id) { toast(`Finish ${META[running.id].name} first`); openPlayer(running); return; }
-  if (running) { align(running); if (idx != null) running.idx = idx; openPlayer(running); return; }
-  const a = { id, date: today(), start: Date.now(), idx: idx || 0, rest: null, ex: PROGRAM[id].ex.map(blank) };
+  const at = L => Math.max(0, name ? L.findIndex(x => key(x.name) === key(name)) : 0);
+  if (running) { align(running); if (name) running.idx = at(running.ex); openPlayer(running); return; }
+  const S = sess(id), ex = S.L.map(({ e, n }) => { const b = blank(e); return { ...b, sets: b.sets.slice(0, n) }; }), same = ex.length === PROGRAM[id].ex.length && ex.every((x, i) => x.name === PROGRAM[id].ex[i].name);
+  const a = { id, date: today(), start: Date.now(), idx: at(ex), rest: null, ex, ...(same ? {} : { cut: 1 }), ...(S.home ? { home: 1 } : {}) };
   write('active', a); const go = () => { if (!A) openPlayer(a); };
   if (FM()) FM().start(go); else go();
 }
@@ -847,7 +927,7 @@ function warmOut() {
 
 function drawPlayer() {
   paceStop(true);
-  const e = curEx(), x = A.ex[A.idx], n = PROGRAM[A.id].ex.length, si = nextSet(), s = x.sets[si], all = x.sets.every(q => q.done);
+  const e = curEx(), x = A.ex[A.idx], n = A.ex.length, si = nextSet(), s = x.sets[si], all = x.sets.every(q => q.done);
   P().dataset.kind = PROGRAM[A.id].kind;
   if (sheet) { P().innerHTML = sheet === 'list' ? listSheet() : finishSheet(); return; }
   const vis = e.bar ? barbell(s.w || e.barKg, e.barKg) : e.db ? bells() : '';
@@ -868,7 +948,7 @@ function drawPlayer() {
     </div>
     <details class="px-warm" hidden></details>
     <ol class="px-sets">${x.sets.map((q, i) => `<li class="${q.done ? 'done' : ''} ${i === si && !all ? 'now' : ''}"><button data-set="${i}" ${q.done ? '' : 'disabled'} aria-label="Set ${i + 1}${q.done ? `, ${kg(q.w)} kg for ${q.r}, tap to redo` : ''}"><span>${q.done ? ICON.check : 'Set ' + (i + 1)}</span><b>${q.done ? (q.w ? kg(q.w) + '<i>×</i>' : '') + q.r + (e.meters ? ' m' : '') : esc(x.range.replace(/ (each|m).*/, ''))}</b>${q.pr ? '<em>Best</em>' : ''}</button></li>`).join('')}</ol>
-    <div class="px-extra"><button data-px="add">Add set</button>${x.sets.length > 1 && !x.sets[x.sets.length - 1].done ? '<button data-px="drop">Remove set</button>' : ''}${HOW(e.name) ? '<button data-px="form">Check form</button>' : ''}<button data-px="swap">Swap lift</button>${vid ? `<button data-px="video">Video</button>` : ''}</div>
+    <div class="px-extra"><button data-px="add">Add set</button>${x.sets.length > 1 && !x.sets[x.sets.length - 1].done ? '<button data-px="drop">Remove set</button>' : ''}${HOW(e.name) ? '<button data-px="form">Check form</button>' : ''}<button data-px="swap">Swap lift</button><button data-px="pain">Something hurts</button>${vid ? `<button data-px="video">Video</button>` : ''}</div>
     <details class="px-how"><summary>How to do it</summary>${howList(e)}</details>
     <div class="px-musc"><div class="fx-bodies" id="pxBody"></div><p>${esc(e.muscles.replace(/RIR [\d-]+ · /, '').split(' — ')[0])}</p></div>
   </div>
@@ -981,6 +1061,7 @@ function playerClick(b) {
   if (b.dataset.jump) { A.idx = +b.dataset.jump; sheet = null; save(); drawPlayer(); P().scrollTop = 0; return; }
   const go = d => { readInputs(); A.idx = Math.min(A.ex.length - 1, Math.max(0, A.idx + d)); save(); drawPlayer(); P().scrollTop = 0; };
   ({
+    pain: () => { readInputs(); save(); openPain(curEx().name); },
     min: () => { readInputs(); save(); closePlayer(); }, prev: () => go(-1), next: () => go(1),
     nextopen: () => { const m = A.ex.findIndex(q => q.sets.some(z => !z.done)); A.idx = m; save(); drawPlayer(); P().scrollTop = 0; },
     log: logSet, list: () => { readInputs(); sheet = 'list'; drawPlayer(); }, finish: () => { readInputs(); sheet = 'finish'; drawPlayer(); }, back: () => { sheet = null; drawPlayer(); }, sure: () => { sheet = 'sure'; drawPlayer(); },
@@ -999,10 +1080,12 @@ async function click(e) {
   const b = e.target.closest('button, a'); if (!b) return;
   if (b.closest('#fxPlayer')) { playerClick(b); return; }
   const d = b.dataset;
-  if (b.classList.contains('log-quick-btn')) { e.stopImmediatePropagation(); e.preventDefault(); const id = b.closest('.sb').id; if (PROGRAM[id]) start(id, PROGRAM[id].ex.findIndex(x => key(x.name) === key(b.dataset.exercise))); return; }
+  if (b.classList.contains('log-quick-btn')) { e.stopImmediatePropagation(); e.preventDefault(); const id = b.closest('.sb').id; if (PROGRAM[id]) start(id, b.dataset.exercise); return; }
   if (d.go) { show(d.go); if (d.to) setTimeout(() => { const t = document.getElementById(d.to); if (t) t.scrollIntoView({ block: 'center', behavior: calm.matches ? 'instant' : 'smooth' }); }, 420); return; }
   if (d.start) return start(d.start);
   if (d.dc) return dayClick(b);
+  if (d.pain) return openPain(d.pain);
+  if (d.painok) return painOk(d.painok);
   if (d.span) { span = +d.span; return renderSum(); }
   if (d.muscle) return pickMuscle(d.muscle, true);
   if (d.side) return $('#fxMap').forgeRedo && $('#fxMap').forgeRedo(+d.side * Math.PI);
@@ -1018,7 +1101,7 @@ async function click(e) {
   if (d.fc && link) { link.speed = +d.fc; link.go = 1; $$('[data-fc]').forEach(q => q.setAttribute('aria-pressed', q === b)); return formRedo(); }
   if (d.fcturn && link) { link.turn = +d.fcturn * Math.PI / 180 - link.base; $$('[data-fcturn]').forEach(q => q.setAttribute('aria-pressed', q === b)); return formRedo(); }
   if (d.lift) return vt('open', () => openLift(d.lift, d.in), () => $('.fx-n', b), () => $('#fxSheet h1'));
-  if (d.startat) { const [id, i] = d.startat.split(':'); hideSheet(); return start(id, +i); }
+  if (d.startat) { hideSheet(); return start(d.startat, d.name); }
   if (d.video) return window.forgeOpenVideo && window.forgeOpenVideo(d.video);
   if (d.sheet === 'close') return closeSheet();
   if (d.pick) return vt('day', () => { pick = d.pick; const y = scrollY; renderTrain(); scrollTo({ top: y < 700 ? y : 0, behavior: 'instant' }); $$(`#fxPick [data-pick="${pick}"]`)[0].focus({ preventScroll: true }); });

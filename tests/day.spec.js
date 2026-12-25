@@ -11,7 +11,7 @@ async function open(page, store = {}, { hash = '', now = NOW } = {}) {
 }
 const stored = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('forge_' + k)), k);
 const H = '#hero ', tap = (page, k, v) => page.locator(`${H}[data-dc="ask"][data-k="${k}"][data-v="${v}"]`).click();
-const answer = async (page, sore, energy, time = 50) => { await tap(page, 'sore', sore); await tap(page, 'energy', energy); await tap(page, 'time', time); };
+const answer = async (page, sore, energy, time = 0) => { await tap(page, 'sore', sore); await tap(page, 'energy', energy); await tap(page, 'time', time); };
 const call = page => page.locator(H + 'h1'), sub = page => page.locator(H + '.fx-sub'), why = page => page.locator(H + '.dc-r');
 test.afterEach(async ({ page }) => { expect(errs.get(page) || []).toEqual([]); });
 
@@ -45,14 +45,14 @@ for (const [name, rec, a, verdict, line, reason, sets, w] of [
 ]) test(`check-in, ${name}: ${verdict}`, async ({ page }) => {
   await open(page, { workout: [squat], ...(rec == null ? {} : { whoop: whoop(rec) }) }); await expect(page.locator(H + '.dc-h')).toHaveText('How are you today?'); await answer(page, ...a);
   await expect(call(page)).toHaveText(verdict); await expect(sub(page)).toHaveText(line); await expect(why(page)).toContainText(reason); await expect(page.locator(H + '.fx-go')).toBeFocused();
-  expect((await stored(page, 'day'))[T]).toMatchObject({ sore: a[0], energy: a[1], time: 50 }); await page.reload(); await expect(call(page)).toHaveText(verdict);
+  expect((await stored(page, 'day'))[T]).toMatchObject({ sore: a[0], energy: a[1], time: 0 }); await page.reload(); await expect(call(page)).toHaveText(verdict);
   await page.locator(H + '[data-start]').click(); await expect(page.locator('.px-sets li')).toHaveCount(sets); await expect(page.locator('#pxW')).toHaveValue(w);
 });
 
 test('Rest: one tap moves the workout to tomorrow, the week shows it, and undo puts it back', async ({ page }) => {
   await open(page, { workout: [squat], whoop: whoop(24) }); await answer(page, 2, 1); await expect(call(page)).toHaveText('Rest'); await expect(sub(page)).toHaveText('Lower A moves to tomorrow'); await expect(why(page)).toContainText('24%');
   await page.locator(H + '[data-dc="move"]').click(); await expect(call(page)).toHaveText('Rest'); const wed = page.locator('#fxWeek .fx-day').nth(2), tue = page.locator('#fxWeek .fx-day').nth(1); await expect(wed).toHaveAttribute('aria-label', /Lower A/); await expect(tue).toHaveAttribute('aria-label', /rest/); await expect(page.locator('#fxPlan h2')).toHaveText('Next up: Lower A, tomorrow');
-  await page.reload(); await expect(wed).toHaveAttribute('aria-label', /Lower A/); await page.locator('[data-dc="undo"]').click(); await expect(call(page)).toHaveText('Rest'); await expect(sub(page)).toHaveText('Lower A moves to tomorrow'); await expect(tue).toHaveAttribute('aria-label', /Lower A/); expect(await stored(page, 'workout')).toEqual([squat]);
+  await page.reload(); await expect(wed).toHaveAttribute('aria-label', /Lower A/); await page.locator('#hero [data-dc="undo"]').click(); await expect(call(page)).toHaveText('Rest'); await expect(sub(page)).toHaveText('Lower A moves to tomorrow'); await expect(tue).toHaveAttribute('aria-label', /Lower A/); expect(await stored(page, 'workout')).toEqual([squat]);
 });
 
 test('Train anyway, Change and a new check-in all work, and the choice is marked as yours', async ({ page }) => {

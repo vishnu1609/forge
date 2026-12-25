@@ -3,13 +3,14 @@
    Check-in answers stay on this phone and in the private database. They are never given to the coach. */
 (() => {
 'use strict';
-const D = () => window.forgeStore, DATE = /^\d{4}-\d\d-\d\d$/, IDS = ['upper-a', 'lower-a', 'upper-b', 'lower-b', 'boxing'], CALLS = ['push', 'normal', 'easy', 'rest'], TIMES = [20, 35, 50];
+const D = () => window.forgeStore, DATE = /^\d{4}-\d\d-\d\d$/, IDS = ['upper-a', 'lower-a', 'upper-b', 'lower-b', 'boxing'], CALLS = ['push', 'normal', 'easy', 'rest'], TIMES = [20, 35, 50, 0]; /* 0 = the full session */
 const SORE = ['None', 'Some', 'Very'], ENERGY = ['Low', 'OK', 'High'];
 
 /* one record per day. A field that is not understood is dropped, so a damaged file or backup cannot reach the screen */
 function ok(x) {
   if (!x || typeof x !== 'object') return null; const o = {}, n = v => typeof v === 'number' && isFinite(v);
-  ['sore', 'energy'].forEach(k => { if ([0, 1, 2].includes(x[k])) o[k] = x[k]; }); if (TIMES.includes(x.time)) o.time = x.time; if (x.skip === true) o.skip = true;
+  ['sore', 'energy'].forEach(k => { if ([0, 1, 2].includes(x[k])) o[k] = x[k]; }); if (TIMES.includes(x.time)) o.time = x.time; ['skip', 'home', 'keep'].forEach(k => { if (x[k] === true) o[k] = true; });
+  if (Array.isArray(x.out)) { const l = x.out.filter(t => typeof t === 'string' && t.length < 80).slice(0, 20); if (l.length) o.out = l; }
   if (CALLS.includes(x.pick)) o.pick = x.pick; if (x.id === '' || IDS.includes(x.id)) o.id = x.id; ['said', 'mv', 'at'].forEach(k => { if (n(x[k]) && x[k] > 0) o[k] = x[k]; });
   return Object.keys(o).length ? o : null;
 }
@@ -54,5 +55,27 @@ function shuffle(c) {
   go(0, []); if (!best) return null; const plan = {}, moved = [], dropped = []; c.days.forEach(d => { if (!c.done[d]) plan[d] = d >= (c.since || '') ? '' : c.plan[d] || ''; });
   best.put.forEach((d, i) => { const t = todo[i]; if (!d) { dropped.push(t.id); if (t.d < c.from) plan[t.d] = t.id; } else { plan[d] = t.id; if (d !== t.d) moved.push({ id: t.id, from: t.d, to: d }); } }); return { plan, moved, dropped };
 }
-window.forgeDay = { ok, get, all, set, decide, shuffle, SORE, ENERGY, TIMES, DATE };
+/* ───────── how long a session takes, and a shorter one ─────────
+   Worked out from the plan's own reps, tempo and rest: a minute to change station and five to warm up. `pace` is his own workouts against that sum. */
+const span = e => { const t = e.meters ? 40 : e.hi * (/each/.test(e.unit) ? 2 : 1) * (String(e.tempo).match(/\d/g) || [3]).reduce((a, b) => a + +b, 0); return t; };
+const lift = (e, n) => n ? 60 + n * (span(e) + e.rest) - e.rest : 0;
+const mins = (L, pace = 1) => Math.round((300 + L.reduce((t, x) => t + lift(x.e, x.n), 0)) / 60 * pace);
+/* the first two lifts always stay. Then the next lifts at two sets, in plan order, then sets go back on while they fit */
+function fit(L, m, pace) {
+  if (!m || mins(L, pace) <= m) return L; const out = [];
+  L.forEach((x, i) => { const n = Math.min(x.n, i < 2 ? 3 : 2); if (mins([...out, { ...x, n }], pace) <= m) out.push({ ...x, n }); else if (i < 2) out.push({ ...x, n: Math.min(x.n, 2) }); });
+  for (let go = true; go;) { go = false; for (const x of out) { const full = L.find(y => y.e === x.e).n; if (x.n >= full) continue; x.n++; if (mins(out, pace) <= m) { go = true; break; } x.n--; } } return out;
+}
+/* the same day with dumbbells and a floor, no bench */
+const HOME = { 'upper-a': ['DB Floor Press', 'DB Overhead Press (standing)', 'DB Lateral Raise', 'DB Overhead Tricep Extension'], 'lower-a': ['DB Goblet Squat', 'DB Single-Leg RDL', 'DB Reverse Lunge', 'Dead Bug'], 'upper-b': ['DB One-Arm Row', 'DB Lateral Raise', 'DB Hammer Curl', 'Dead Bug'], 'lower-b': ['DB Reverse Lunge', 'DB Single-Leg RDL', 'DB Goblet Squat', 'Dead Bug'] };
+/* ───────── pain ─────────
+   What each lift clearly loads: b lower back, k knee, h hip, s shoulder, e elbow. A swap never loads the part that hurts. A lift that is not listed is never offered. */
+const PART = { b: 'Lower back', k: 'Knee', h: 'Hip', s: 'Shoulder', e: 'Elbow', o: 'Other' };
+const LOADS = { 'barbell flat bench press': 'se', 'machine shoulder press': 'se', 'incline dumbbell press (30°)': 'se', 'pec deck fly': 's', 'cable lateral raise (cross-body)': 's', 'cable face pull (rope, high)': 's', 'dips (upright torso, tricep focus)': 'se', 'overhead cable tricep extension (rope)': 'se', 'cable pushdown (v-bar)': 'e', 'barbell shrugs (heavy)': 'b', 'dumbbell shrugs (heavy)': 'b',
+  'barbell back squat (high bar)': 'bkh', 'barbell romanian deadlift': 'bh', 'leg press (narrow stance, quad focus)': 'kh', 'seated leg curl': 'k', 'machine hip adduction': 'h', 'standing calf raise (machine)': '', 'seated calf raise': '', "farmer's walk (heavy dbs)": 'bs', 'dead bug': '', 'pallof press (cable)': '', 'wrist curl + reverse wrist curl (superset)': 'e',
+  'chest-supported row (machine or db)': 'se', 'weighted chin-ups (supinated grip)': 'se', 'seated cable row': 'bse', 'straight-arm cable pulldown': 's', 'high-to-low cable fly': 's', 'reverse pec deck fly': 's', 'single-arm cable lateral raise (behind body)': 's', 'incline dumbbell curl (45° bench)': 'se', 'reverse ez bar curl': 'e', 'hammer curl (alternating)': 'e', 'reverse crunch (decline bench)': 'b',
+  'bulgarian split squat (dumbbells)': 'kh', 'single-leg romanian deadlift (dumbbell)': 'bh', 'leg extension': 'k', 'hip thrust (barbell)': 'bh', 'hip abductor machine': 'h', 'lying leg raise (flat bench)': 'bh', 'cable crunch (kneeling)': 'bk', 'hyperextension (back extension)': 'bh',
+  'db goblet squat': 'bkh', 'db single-leg rdl': 'bh', 'db floor press': 'e', 'db one-arm row': 'bse', 'db overhead press (standing)': 'bse', 'db lateral raise': 's', 'db reverse lunge': 'kh', 'db hammer curl': 'e', 'db overhead tricep extension': 'se', 'cable fly (mid-height)': 's', 'standing cable reverse fly': 's' };
+const eased = (name, part) => { const l = LOADS[name]; return l != null && part in PART && part !== 'o' && !l.includes(part); };
+window.forgeDay = { mins, fit, lift, HOME, PART, LOADS, eased, ok, get, all, set, decide, shuffle, SORE, ENERGY, TIMES, DATE };
 })();
