@@ -12,7 +12,7 @@ async function open(page, store = {}, { hash = '#fuel', now = T, srv = null } = 
     const api = { createClient: () => ({ auth: { getSession: async () => ({ data: { session: localStorage.getItem('out') ? null : { user: { id: 'u1', email: 'a@b.test' } } } }) }, functions: { invoke: async () => ({ data: { connected: false } }) }, from: table, storage: { from: () => store } }) }; Object.defineProperty(window, 'supabase', { get: () => api, set() {} });
   }, srv);
   await page.addInitScript(s => { if (localStorage.getItem('t')) return; localStorage.setItem('t', '1'); localStorage.setItem('forge_welcomed', '1'); for (const k in s) localStorage.setItem('forge_' + k, JSON.stringify(s[k])); }, { cloud_config: srv ? { supabaseUrl: 'https://x.test', supabaseKey: 'k'.repeat(30) } : { noHome: true }, ...store });
-  await page.goto('./' + hash); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 8000 });
+  await page.goto('./' + hash); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 20000 });
 }
 const sheet = page => page.locator('#fxSheet'), stored = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('forge_' + k)), k), extra = async page => ((await stored(page, 'fuel'))[T] || {}).extra || [];
 const fits = async page => { const m = await page.evaluate(() => { const s = document.querySelector('#fxSheet'); return { wide: s.scrollWidth - s.clientWidth, small: [...s.querySelectorAll('button:not([hidden])')].filter(b => b.offsetParent && b.getBoundingClientRect().height < 43.5).map(b => b.textContent), blank: [...s.querySelectorAll('button')].filter(b => !(b.getAttribute('aria-label') || b.textContent).trim()).length }; }); expect(m).toEqual({ wide: 0, small: [], blank: 0 }); };

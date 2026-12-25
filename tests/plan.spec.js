@@ -54,7 +54,7 @@ test.describe('rules', () => {
 const errs = new WeakMap(), sheet = page => page.locator('#fxSheet'), stored = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('forge_' + k)), k);
 async function open(page, store = {}, hash = '#progress') {
   const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await page.clock.install({ time: new Date(T + 'T12:00:00') });
-  await page.addInitScript(s => { if (localStorage.getItem('t')) return; localStorage.setItem('t', '1'); localStorage.setItem('forge_welcomed', '1'); for (const k in s) localStorage.setItem('forge_' + k, JSON.stringify(s[k])); }, { cloud_config: { noHome: true }, program: { week: 12, from: '2026-12-21' }, ...store }); await page.goto('./' + hash); await pass(page, 6000); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 8000 });
+  await page.addInitScript(s => { if (localStorage.getItem('t')) return; localStorage.setItem('t', '1'); localStorage.setItem('forge_welcomed', '1'); for (const k in s) localStorage.setItem('forge_' + k, JSON.stringify(s[k])); }, { cloud_config: { noHome: true }, program: { week: 12, from: '2026-12-21' }, ...store }); await page.goto('./' + hash); await pass(page, 6000); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 20000 });
 }
 /* measured once movement has settled */
 const wide = async page => { await page.waitForTimeout(500); return page.evaluate(() => [document.documentElement.scrollWidth <= innerWidth, (s => s.hidden || s.scrollWidth <= s.clientWidth)(document.querySelector('#fxSheet'))]); };

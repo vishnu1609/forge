@@ -5,7 +5,7 @@ const errs = new WeakMap(), S = '#fxSheet ';
 async function open(page, store = {}, { now = T, hash = '' } = {}) {
   const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await page.clock.setFixedTime(new Date(now + 'T07:12:00'));
   await page.addInitScript(s => { if (localStorage.getItem('t')) return; localStorage.setItem('t', '1'); localStorage.setItem('forge_welcomed', '1'); localStorage.setItem('forge_cloud_config', JSON.stringify({ noHome: true })); for (const k in s) localStorage.setItem('forge_' + k, JSON.stringify(s[k])); }, { workout: [squat], ...store });
-  await page.goto('./' + hash); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 8000 });
+  await page.goto('./' + hash); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 20000 });
 }
 const stored = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('forge_' + k)), k);
 const ok = (time = 0) => ({ day: { [T]: { sore: 0, energy: 1, time, at: 1 } } }), names = async page => (await stored(page, 'active')).ex.map(x => x.name);

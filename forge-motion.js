@@ -18,25 +18,29 @@ function drop(p) { parts.delete(p); seen.unobserve(p.el); if (p.end) p.end(); }
 function wake() { if (!raf && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(frame); } }
 /* Automatic quality. It watches how long frames really take. Too slow for half a second: one step down. Smooth for six seconds: one step
    up, but a step that already failed is not tried again for a minute. Reflections fade instead of switching off, so nothing jumps. */
-const STEPS = [{ px: 1, taps: 12, mir: 1 }, { px: .85, taps: 10, mir: 1 }, { px: .72, taps: 8, mir: 0 }, { px: .6, taps: 5, mir: 0 }];
-const Q3 = { n: 0, mir: 1, slow: 0, good: 0, bad: [0, 0, 0, 0], ms: 16 };
+const STEPS = [{ px: 1, taps: 12, mir: 1 }, { px: .85, taps: 10, mir: 1 }, { px: .72, taps: 8, mir: 0 }, { px: .6, taps: 5, mir: 0 }, { px: .32, taps: 3, mir: 0 }];   /* the last one is only for a device that draws without a graphics chip */
+const Q3 = { n: 0, mir: 1, slow: 0, good: 0, bad: [0, 0, 0, 0, 0], ms: 16, gap: 0 };
 function judge(ms, now) {
-  if (ms > 250) return Q3.n; Q3.ms += (ms - Q3.ms) * .1;
+  if (Q3.keep != null) return Q3.n = Q3.keep;                                 /* a test can hold one level */
+  /* one long gap is a pause, such as opening another app. Several in a row are a device that cannot keep up. */
+  if (ms > 1500 || ms > 250 && ++Q3.gap < 3) return Q3.n; if (ms <= 250) Q3.gap = 0; Q3.ms += (ms - Q3.ms) * .1;
   if (ms > 21) { Q3.slow += ms; Q3.good = 0; } else { Q3.slow = Math.max(0, Q3.slow - ms * .5); Q3.good += ms; }
   if (Q3.slow > 500 && Q3.n < 3) { Q3.bad[Q3.n] = now; Q3.n++; Q3.slow = Q3.good = 0; }
-  else if (Q3.good > 6000 && Q3.n > 0 && (!Q3.bad[Q3.n - 1] || now - Q3.bad[Q3.n - 1] > 60000)) { Q3.n--; Q3.slow = Q3.good = 0; }
+  else if (Q3.good > 6000 && Q3.n > 0 && Q3.n < 4 && (!Q3.bad[Q3.n - 1] || now - Q3.bad[Q3.n - 1] > 60000)) { Q3.n--; Q3.slow = Q3.good = 0; }
   return Q3.n;
 }
-let drew = false;
+let drew = false, rest = 0;
 function frame(now) {
-  raf = 0; if (drew && !calm()) judge(now - last, now); drew = false; const dt = Math.min(.05, (now - last) / 1000); last = now; let busy = false;
+  raf = 0; const took = now - last - rest; if (drew && !calm()) judge(took, now); if (A3() && A3().soft() && Q3.n < 4 && Q3.keep == null) { Q3.n = 4; Q3.mir = 0; }
+  /* drawing that takes long leaves the phone as much time again for taps and scrolling */
+  rest = drew && took > 45 && Q3.n >= 3 && !calm() ? Math.min(took * 1.5, 400) : 0; drew = false; const dt = Math.min(.05, (now - last) / 1000); last = now; let busy = false;
   parts.forEach(p => {
     if (!p.el.isConnected) return drop(p);
     if (!p.on) return;
     if (calm()) { if (!p.still) { p.still = p.draw(now / 1000, 0) !== false; if (!p.still) busy = true; } return; }
     p.still = false; p.draw(now / 1000, dt); busy = true;
   });
-  if (busy && !document.hidden) raf = requestAnimationFrame(frame);
+  if (busy && !document.hidden) { if (rest) { raf = -1; setTimeout(() => { raf = requestAnimationFrame(frame); }, rest); } else raf = requestAnimationFrame(frame); }
 }
 document.addEventListener('visibilitychange', wake); calmQ.addEventListener('change', wake);
 const clamp01 = v => Math.max(0, Math.min(1, v));

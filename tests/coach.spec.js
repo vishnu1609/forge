@@ -8,7 +8,7 @@ const errs = new WeakMap(), sent = new WeakMap();
 async function open(page, store = {}, { now = T, hash = '', time = '07:12:00' } = {}) {
   const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await page.clock.setFixedTime(new Date(now + 'T' + time));
   await page.addInitScript(s => { if (localStorage.getItem('t')) return; localStorage.setItem('t', '1'); localStorage.setItem('forge_welcomed', '1'); for (const k in s) localStorage.setItem('forge_' + k, JSON.stringify(s[k])); }, { workout: [old], ...G, ...store });
-  await page.goto('./' + hash); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 8000 });
+  await page.goto('./' + hash); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 20000 });
 }
 const stored = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('forge_' + k)), k);
 const act = o => '\n' + JSON.stringify(o);

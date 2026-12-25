@@ -72,7 +72,7 @@ test.describe('App', () => {
   });
 
   test('Fuel tab links to diet chart', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('forge_welcomed', '1')); await page.goto('./#fuel'); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 8000 });
+    await page.addInitScript(() => localStorage.setItem('forge_welcomed', '1')); await page.goto('./#fuel'); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 20000 });
     await page.locator('[data-view="fuel"] a[href^="diet.html"]').first().click();
     await expect(page).toHaveURL(/diet\.html/); await expect(page.locator('body')).toContainText(/kcal/);
   });

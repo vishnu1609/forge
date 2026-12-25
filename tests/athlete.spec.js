@@ -4,7 +4,7 @@ const errs = new WeakMap(), BENCH = 'Barbell Flat Bench Press';
 async function open(page, hash = '#train', store = {}) {
   const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message));
   await page.addInitScript(s => { if (localStorage.getItem('t')) return; localStorage.setItem('t', '1'); localStorage.setItem('forge_welcomed', '1'); for (const k in s) localStorage.setItem('forge_' + k, JSON.stringify(s[k])); }, { cloud_config: { noHome: true }, ...store });
-  await page.goto('./' + hash); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 8000 });
+  await page.goto('./' + hash); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 20000 });
 }
 const lift = async (page, name) => { await page.evaluate(n => window.forgeUI.openLift ? window.forgeUI.openLift(n) : document.querySelector(`[data-lift="${n}"]`).click(), name); await expect(page.locator('.sh-stage')).toHaveClass(/is-on/, { timeout: 15000 }); };
 const pic = (page, sel) => page.evaluate(s => { const c = document.querySelector(s), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 4) h = (h * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7) | 0; return h; }, sel + ' canvas');
@@ -49,7 +49,7 @@ test('phase buttons work with reduced motion too', async ({ page }) => {
 
 test('form check: one button holds both athletes at the same moment', async ({ page }) => {
   await open(page); await lift(page, BENCH); await page.getByRole('button', { name: 'Check my form' }).click(); for (const s of ['#fcGood', '#fcBad']) await expect(page.locator(s)).toHaveClass(/is-on/, { timeout: 15000 });
-  await page.locator('.rep-parts [data-part="1"]').click(); await page.waitForTimeout(900); expect(await page.evaluate(() => ['#fcGood', '#fcBad'].map(s => document.querySelector(s).forgeNow().k))).toEqual([1, 1]);
+  await page.locator('.rep-parts [data-part="1"]').click(); await expect.poll(() => page.evaluate(() => ['#fcGood', '#fcBad'].map(s => document.querySelector(s).forgeNow().k)), { timeout: 15000 }).toEqual([1, 1]);
 });
 
 test('his bar carries the plates for the weight you type', async ({ page }) => {
@@ -61,8 +61,8 @@ test('his bar carries the plates for the weight you type', async ({ page }) => {
 
 test('quality steps down when frames are slow, comes back when smooth, and does not flap', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); await open(page); const r = await page.evaluate(() => { const M = window.forgeMotion, q = M.quality; let t = 0; const run = (ms, n) => { for (let i = 0; i < n; i++) { t += ms; M.judge(ms, t); } return q.n; }; q.n = 0; q.slow = q.good = 0; q.bad = [0, 0, 0, 0];
-    const o = { fast: run(16.7, 600), blip: run(60, 2), slow: 0, soon: 0, later: 0, floor: 0, pause: 0 }; run(16.7, 60); o.slow = run(34, 20); o.soon = run(16.7, 500); o.later = run(16.7, 4200); o.floor = run(40, 400); o.pause = run(4000, 3); return o; });
-  expect(r).toEqual({ fast: 0, blip: 0, slow: 1, soon: 1, later: 0, floor: 3, pause: 3 });
+    const o = { fast: run(16.7, 600), blip: run(60, 2), slow: 0, soon: 0, later: 0, floor: 0, pause: 0 }; run(16.7, 60); o.slow = run(34, 20); o.soon = run(16.7, 500); o.later = run(16.7, 4200); o.floor = run(40, 400); o.pause = run(4000, 3); q.n = 0; q.slow = q.good = q.gap = 0; o.hiccup = run(600, 2); run(16.7, 60); o.crawl = run(400, 6); return o; });
+  expect(r).toEqual({ fast: 0, blip: 0, slow: 1, soon: 1, later: 0, floor: 3, pause: 3, hiccup: 0, crawl: 2 });
 });
 
 test('he gets sweatier as sets are logged, and muscles shorten as he lifts', async ({ page }) => {

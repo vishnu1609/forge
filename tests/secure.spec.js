@@ -5,7 +5,7 @@ const stored = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('
 async function open(page, store = {}, hash = '') {
   await page.clock.install({ time: new Date(T + 'T08:00:00') }); await page.addInitScript(() => { window.broke = []; document.addEventListener('securitypolicyviolation', e => window.broke.push(e.violatedDirective + ' ' + e.blockedURI)); });
   await page.addInitScript(s => { if (localStorage.getItem('t')) return; localStorage.setItem('t', '1'); localStorage.setItem('forge_welcomed', '1'); for (const k in s) localStorage.setItem('forge_' + k, typeof s[k] === 'string' ? s[k] : JSON.stringify(s[k])); }, { cloud_config: { noHome: true }, program: { week: 12, from: '2026-12-21' }, ...store });
-  await page.goto('./' + hash); await pass(page, 5000); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 8000 });
+  await page.goto('./' + hash); await pass(page, 5000); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 20000 });
 }
 const VIEWS = ['today', 'train', 'fuel', 'progress', 'health', 'more', 'plan', 'log', 'whoop', 'sync', 'waist'];
 const tour = async page => { for (const v of VIEWS) { await page.evaluate(v => { location.hash = v; }, v); await pass(page, 1200); } };

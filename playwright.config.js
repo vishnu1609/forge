@@ -8,7 +8,9 @@ const chrome = process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PA
 
 module.exports = defineConfig({
   testDir: './tests',
-  timeout: ci ? 60000 : 30000,
+  timeout: ci ? 90000 : 30000,
+  /* a build server has no graphics chip and draws the 3D slowly: wait longer there, check the same things */
+  expect: { timeout: ci ? 20000 : 5000 },
   /* no retries on purpose: a test that fails sometimes is a bug to find, in the app or in the test */
   retries: 0,
   forbidOnly: ci,

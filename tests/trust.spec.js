@@ -7,7 +7,7 @@ const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.ge
 const past = { date: day(-7), session: 'Upper A (Push)', exercise: BENCH, weight: 80, sets: 4, reps: '6,6,5,5', id: 1 };
 const stored = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('forge_' + k)), k);
 const done = a => a.ex.reduce((t, x) => t + x.sets.filter(q => q.done).length, 0);
-const ready = page => expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 8000 });
+const ready = page => expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 20000 });
 
 async function phone(browser, store = {}, opts = {}) {
   const c = await browser.newContext({ ...PHONE, reducedMotion: 'reduce', baseURL: test.info().project.use.baseURL, ...opts });

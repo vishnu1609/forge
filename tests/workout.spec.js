@@ -6,7 +6,7 @@ const whoop = v => ({ v: 2, at: Date.parse(T + 'T07:00:00'), work: [], days: [],
 async function open(page, store = {}) {
   const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await page.clock.install({ time: new Date(T + 'T07:12:00') });
   await page.addInitScript(s => { if (localStorage.getItem('t')) return; localStorage.setItem('t', '1'); localStorage.setItem('forge_welcomed', '1'); localStorage.setItem('forge_cloud_config', JSON.stringify({ noHome: true })); for (const k in s) localStorage.setItem('forge_' + k, JSON.stringify(s[k])); }, { workout: LAST, day: { [T]: { sore: 0, energy: 1, time: 0, at: 1 } }, ...store });
-  await page.goto('./'); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 8000 }); await page.locator('#hero [data-start]').click(); await expect(page.locator('#fxPlayer')).toBeVisible();
+  await page.goto('./'); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 20000 }); await page.locator('#hero [data-start]').click(); await expect(page.locator('#fxPlayer')).toBeVisible();
 }
 const stored = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('forge_' + k)), k), px = (page, k) => page.locator(`${P}[data-px="${k}"]`), left = (page, v) => page.locator(`${P}[data-left="${v}"]`).click(), ex = async (page, i = 0) => (await stored(page, 'active')).ex[i].sets.map(s => (s.done ? '*' : '') + s.w + 'x' + s.r);
 const sets = async (page, n) => { for (let i = 0; i < n; i++) { await px(page, 'log').click(); if (await px(page, 'skip').count()) await px(page, 'skip').click(); } };
