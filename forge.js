@@ -577,22 +577,25 @@ function renderProgress() {
   const s0 = monday(new Date()); s0.setDate(s0.getDate() - 77); let cal = '', total = 0;
   for (let w = 0; w < 12; w++) { cal += '<div>'; for (let d = 0; d < 7; d++) { const x = new Date(s0); x.setDate(s0.getDate() + w * 7 + d); const ds = iso(x), did = doneOn(ds); if (did) total++; cal += `<i data-kind="${did ? (did === 'other' ? 'home' : META[did].kind) : ''}" class="${ds === today() ? 'now' : ''} ${ds > today() ? 'future' : ''}" title="${shortDate(ds)}: ${did ? (did === 'other' ? 'workout' : META[did].name) : 'no workout'}"></i>`; } cal += '</div>'; }
   $('#fxCal').innerHTML = `<div class="fx-cardhead"><h2>Last 12 weeks</h2><span>${total} workout${total === 1 ? '' : 's'}</span></div><div class="fx-cal">${cal}</div><div class="fx-key"><i data-kind="upper"></i>Upper<i data-kind="lower"></i>Lower<i data-kind="box"></i>Boxing<i data-kind="home"></i>Other</div>${rt('data-consist', 'Consistency', window.forgeReturn.consist().score, 'Last 4 weeks, rest days included')}`;
-  $('#fxHead').innerHTML = rt('data-forecast', 'Where this is heading', null, 'Weight, waist and lifts at week 32') + rt('data-patterns', 'What helps you train better', null, 'Sleep and protein, next to your reps');
+  $('#fxHead').innerHTML = rt('data-forecast', 'Where this is heading', null, 'Weight, waist and lifts at week 32') + rt('data-twin', 'Then, now and week 32', null, 'Your body from your own weight and waist') + rt('data-patterns', 'What helps you train better', null, 'Sleep and protein, next to your reps');
   /* records */
   const recs = names.map(n => { const hh = history(n), bb = best(hh), r = bb.r[bb.w]; const d = hh.filter(x => x.sets.some(s => s.w === bb.w && s.r === r)).pop(); return { n, w: bb.w, r, d: d && d.date }; }).filter(r => r.d).sort((a, b) => b.d.localeCompare(a.d)).slice(0, 6);
   $('#fxRecs').innerHTML = `<div class="fx-cardhead"><h2>Personal records</h2></div>${recs.length ? `<ul class="fx-recs">${recs.map(r => `<li><span>${esc(r.n)}<i>${ago(r.d)}</i></span><b>${kg(r.w)} kg × ${r.r}</b><button class="px-ic" data-sharelift="${esc(r.n)}" aria-label="Share ${esc(r.n)}">${ICON.share}</button></li>`).join('')}</ul>` : '<div class="fx-empty"><b>No records yet</b><p>Your first workout sets them. Every one after tries to beat them.</p></div>'}`;
 }
 /* the 3D body glows by sets done this week. Tapping a muscle, on him or in the list, shows its lifts. */
-let muscle = null, mapNow = null; const BACKSIDE = new Set(['back', 'traps', 'triceps', 'glutes', 'hams', 'calves']);
+let muscle = null, mapNow = null, mapMode = 'week'; const BACKSIDE = new Set(['back', 'traps', 'triceps', 'glutes', 'hams', 'calves']);
 function muscleMap(want, got, start) {
   const names = Object.keys(want).sort((a, b) => LOWER.has(a) - LOWER.has(b) || want[b] - want[a]); mapNow = { want, got, start, names };
   if (!muscle) muscle = names.slice().sort((a, b) => (got[b] || 0) - (got[a] || 0))[0];
-  const max = Math.max(...Object.values(want), ...Object.values(got)), host = $('#fxMap');
+  const max = Math.max(...Object.values(want), ...Object.values(got)), host = $('#fxMap'); $$('[data-map]').forEach(b => b.setAttribute('aria-pressed', b.dataset.map === mapMode)); $('#fxMapKey').hidden = mapMode !== 'grow';
+  if (mapMode === 'grow') { const by = mapNow.grow = window.forgePast.growth(want), L = window.forgePast.light(by); $('#fxVol').innerHTML = window.forgePast.rows(by, names, muscle, esc, g => GNAME[g]); host.forgeLit = L.lit; host.forgeTone = L.tone; host.forgeMap = { sel: muscle, tap: g => pickMuscle(g) }; if (host.forgeRedo) host.forgeRedo(); return muscleInfo(); }
+  host.forgeTone = null;
   $('#fxVol').innerHTML = names.map(g => `<button class="fx-vol" data-muscle="${g}" data-kind="${LOWER.has(g) ? 'lower' : 'upper'}" aria-pressed="${g === muscle}"><span>${GNAME[g]}</span><span class="bar"><i style="width:${want[g] / max * 100}%"></i><u style="width:${(got[g] || 0) / max * 100}%"></u></span><b>${got[g] || 0}<em> of ${want[g]}</em></b></button>`).join('');
   const lit = {}; Object.keys(got).forEach(g => { lit[g] = Math.min(1, .22 + .78 * got[g] / (want[g] || got[g])); });
   host.forgeLit = lit; host.forgeMap = { sel: muscle, tap: g => pickMuscle(g) }; if (host.forgeRedo) host.forgeRedo(); muscleInfo();
 }
 function muscleInfo() {
+  if (mapMode === 'grow') { const b = mapNow.grow[muscle]; $('#fxMuscle').dataset.kind = LOWER.has(muscle) ? 'lower' : 'upper'; $('#fxMuscle').innerHTML = b ? window.forgePast.info(b, GNAME[muscle]) : `<div class="mm-top"><h3>${GNAME[muscle]}</h3></div><p class="fx-note">Works as a helper in other lifts, so it has no trend of its own.</p>`; return; }
   const { want, got, start } = mapNow, g = muscle, n = got[g] || 0, w = want[g] || 0, by = {};
   logs().forEach(l => { const e = EX[key(l.exercise)]; if (e && l.date >= start && e.groups[0] === g) (by[e.name] = by[e.name] || []).push(l); });
   const plan4 = [...new Set(['upper-a', 'lower-a', 'upper-b', 'lower-b'].flatMap(id => PROGRAM[id].ex).filter(e => e.groups[0] === g).map(e => e.name))], left = plan4.filter(x => !by[x]);
@@ -685,7 +688,7 @@ function holdPhase(b) {
 /* he starts dry and is soaked by about the eighteenth logged set */
 const sweatNow = () => Math.min(1, A.ex.reduce((n, x) => n + x.sets.filter(s => s.done).length, 0) / 18);
 /* the weight on his bar is the weight you typed */
-const loadFor = (e, w) => !w ? null : e.bar ? { w, bar: e.barKg, out: plates(w, e.barKg).out } : { w };
+const loadFor = (e, w) => typeof e === 'string' ? EX[key(e)] ? loadFor(EX[key(e)], w) : null : !w ? null : e.bar ? { w, bar: e.barKg, out: plates(w, e.barKg).out } : { w };
 
 /* ───────────── form check: right and wrong, side by side ───────────── */
 let link = null;
@@ -1018,11 +1021,12 @@ function drawPlayer() {
     </section>
   </div>
   <footer class="px-foot" id="pxFoot"></footer>`;
-  $('.px-stage').forgeLoad = loadFor(e, s.w); $('.px-stage').forgeSweat = sweatNow(); $('.px-stage').forgeReps = s.r; $('.px-stage').forgeReact = react; react = null; const lit = {}; e.groups.forEach((g, i) => { lit[g] = i ? .35 : 1; }); paint($('#pxBody'), lit); drawWarm(); drawRest();
+  $('.px-stage').forgeLoad = loadFor(e, s.w); $('.px-stage').forgeSweat = sweatNow(); $('.px-stage').forgeReps = s.r; $('.px-stage').forgeReact = react; react = null; const lit = {}; e.groups.forEach((g, i) => { lit[g] = i ? .35 : 1; }); paint($('#pxBody'), lit); drawPast(); drawWarm(); drawRest();
   foot(); if (FM()) FM().player();
 }
 /* update the plate text and the button in place, so a tap that closes the keyboard still lands */
-function drawLoad() { const e = curEx(), s = A.ex[A.idx].sets[nextSet()]; $('.px-plates').textContent = plateText(e, s); { const st = $('.px-stage'); st.forgeLoad = loadFor(e, s.w); if (st.forgeRedo) st.forgeRedo(); } $('.px-load').classList.remove('need'); drawGo(); }
+function drawLoad() { const e = curEx(), s = A.ex[A.idx].sets[nextSet()]; $('.px-plates').textContent = plateText(e, s); { const st = $('.px-stage'); st.forgeLoad = loadFor(e, s.w); st.forgeReps = s.r; drawPast(); if (st.forgeRedo) st.forgeRedo(); } $('.px-load').classList.remove('need'); drawGo(); }
+function drawPast() { const e = curEx(), x = A.ex[A.idx], i = nextSet(), st = $('.px-stage'); if (st && window.forgePast) window.forgePast.ghost(st, x.as || x.name, i, x.sets[i], e.meters); }
 function drawGo() { const b = $('[data-px="log"]'); if (!b) return; const e = curEx(), si = nextSet(), s = A.ex[A.idx].sets[si], t = s.w == null && !e.body && !e.meters || !s.r ? `Done, set ${si + 1}` : 'Done, ' + amount(e, s); if (b.textContent !== t) b.textContent = t; }
 function plateText(e, s) {
   if (!e.bar) return e.equip.split(' · ').slice(0, 2).join(', ');
@@ -1085,7 +1089,7 @@ function logSet() {
   react = s.pr ? 'best' : x.sets.every(q => q.done) ? 'lift' : null;
   if (setsDone() < setsAll()) { A.rest = { end: Date.now() + e.rest * 1000, total: e.rest }; beeped = false; } else A.rest = null;
   if (x.sets.every(q => q.done)) { const n = A.ex.findIndex((q, i) => i > A.idx && q.sets.some(z => !z.done)), m = n >= 0 ? n : A.ex.findIndex(q => q.sets.some(z => !z.done)); if (m >= 0) A.idx = m; }
-  const same = curEx() === e, rs = A.rest ? A.rest.total : 0; save(); drawPlayer(); say(`${s.pr ? 'New best! ' : ''}${rs ? `Rest ${rs % 60 ? rs + ' seconds' : rs === 60 ? '1 minute' : rs / 60 + ' minutes'}.${same ? '' : ' Then ' + spoken(curEx().name) + '.'}` : 'That was the last set. Well done.'}`); P().scrollTop = 0; P().focus({ preventScroll: true }); send(); if (FM()) FM().set(s.pr && { w: s.w, r: s.r, name: e.name, each: e.db, up: s.w > b.w ? s.w - b.w : 0, e: e1rm(s.w, s.r) - b.e, lvl: levelUp(e.name, top, e1rm(s.w, s.r)) || was });
+  const same = curEx() === e, rs = A.rest ? A.rest.total : 0; save(); drawPlayer(); if (window.forgePast && !s.pr) window.forgePast.race($('.px-stage'), x.as || x.name, si, s, e.meters); say(`${s.pr ? 'New best! ' : ''}${rs ? `Rest ${rs % 60 ? rs + ' seconds' : rs === 60 ? '1 minute' : rs / 60 + ' minutes'}.${same ? '' : ' Then ' + spoken(curEx().name) + '.'}` : 'That was the last set. Well done.'}`); P().scrollTop = 0; P().focus({ preventScroll: true }); send(); if (FM()) FM().set(s.pr && { w: s.w, r: s.r, name: e.name, each: e.db, up: s.w > b.w ? s.w - b.w : 0, e: e1rm(s.w, s.r) - b.e, lvl: levelUp(e.name, top, e1rm(s.w, s.r)) || was });
 }
 /* next session's weight for each lift just done, from the same rules that fill the next workout. Lifts going up come first */
 function nextTime(went) {
@@ -1165,6 +1169,7 @@ async function click(e) {
   if (d.painok) return painOk(d.painok);
   if (d.swapback) return swapBack(d.swapback);
   if (d.span) { span = +d.span; return renderSum(); }
+  if (d.map) { mapMode = d.map; return muscleMap(mapNow.want, mapNow.got, mapNow.start); }
   if (d.muscle) return pickMuscle(d.muscle, true);
   if (d.side) return $('#fxMap').forgeRedo && $('#fxMap').forgeRedo(+d.side * Math.PI);
   if (d.road) return roadPlay();
@@ -1236,7 +1241,7 @@ const forAct = {
   allowed: n => { const S = forAct.sessions().filter(s => s.ex.some(x => key(x.own.name) === key(n))); return altsFor(n, S.flatMap(s => s.ex.flatMap(x => [x.own.name, x.now.name])), 40); },
   refresh() { called = null; if (A) return; pick = null; render(); }
 };
-window.forgeUI = { openLift, topFirst: TOPFIRST, plan: program, show, weekOf, PHASES, expect, altsFor, best, mood, muscles: (from, to) => { const got = {}; logs().forEach(l => { const e = EX[key(l.exercise)]; if (e && l.date >= from && l.date <= to) e.groups.forEach((g, i) => { got[g] = (got[g] || 0) + (repList(l).length || +l.sets || 0) * (i ? .35 : 1); }); }); return got; }, gname: g => GNAME[g], history, e1rm, eatenToday, bodyLog, phaseOn, metres: n => !!(EX[key(n)] || {}).meters, act: forAct, liftPlan: e => plan(e, true), eatenNow: () => { const f = fuelDay(); return eatenToday(window.forgeTune.target(program().phase), { ...f, meals: f.meals || [] }); }, coachData, coachProgram,  $, $$, esc, ICON, toast, openSheet, closeSheet, hideSheet, lineChart, hero, today, iso, parse, daysAgo, shortDate, ago, kg, field, card, show, dirty: v => { if (S) S.dirty = v; }, view: () => view };
+window.forgeUI = { loadFor, openLift, topFirst: TOPFIRST, plan: program, show, weekOf, PHASES, expect, altsFor, best, mood, muscles: (from, to) => { const got = {}; logs().forEach(l => { const e = EX[key(l.exercise)]; if (e && l.date >= from && l.date <= to) e.groups.forEach((g, i) => { got[g] = (got[g] || 0) + (repList(l).length || +l.sets || 0) * (i ? .35 : 1); }); }); return got; }, gname: g => GNAME[g], history, e1rm, eatenToday, bodyLog, phaseOn, metres: n => !!(EX[key(n)] || {}).meters, act: forAct, liftPlan: e => plan(e, true), eatenNow: () => { const f = fuelDay(); return eatenToday(window.forgeTune.target(program().phase), { ...f, meals: f.meals || [] }); }, coachData, coachProgram,  $, $$, esc, ICON, toast, openSheet, closeSheet, hideSheet, lineChart, hero, today, iso, parse, daysAgo, shortDate, ago, kg, field, card, show, dirty: v => { if (S) S.dirty = v; }, view: () => view };
 
 document.addEventListener('DOMContentLoaded', () => {
   if (!API()) return;

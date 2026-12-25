@@ -1179,6 +1179,7 @@ input.fi, select.fi, textarea.fi { background: var(--panel) !important; border: 
 <script src="forge-voice.js" defer></script>
 <script src="forge-scan.js" defer></script>
 <script src="forge-return.js" defer></script>
+<script src="forge-past.js" defer></script>
 <script src="forge-shop.js" defer></script>
 <script src="forge-safe.js" defer></script>
 <script src="forge-eat.js" defer></script>
@@ -1244,7 +1245,7 @@ input.fi, select.fi, textarea.fi { background: var(--panel) !important; border: 
   <section class="fx-card fx-span" id="fxStuck" hidden></section>
   <section class="fx-card fx-span" id="fxLevels"></section>
   <section class="fx-card fx-span" id="fxPhotos"></section>
-  <section class="fx-card fx-span"><div class="fx-cardhead"><h2>Muscle map</h2><span>Sets this week</span></div><div class="mm"><div class="mm-body"><div class="fx-stage" id="fxMap" data-demo="idle" data-quiet data-pad="1"></div><div class="mm-turn"><button class="fx-quiet" data-side="0">Front</button><button class="fx-quiet" data-side="1">Back</button></div></div><div class="mm-side"><div id="fxMuscle" aria-live="polite"></div><div id="fxVol"></div></div></div></section>
+  <section class="fx-card fx-span"><div class="fx-cardhead"><h2>Muscle map</h2></div><div class="fx-seg mm-mode" role="group" aria-label="Show"><button data-map="week" aria-pressed="true">Sets this week</button><button data-map="grow" aria-pressed="false">Growth</button></div><p class="gr-key" id="fxMapKey" hidden><span data-state="up">Stronger</span><span data-state="flat">Steady</span><span data-state="down">Slipping</span><em>Brighter means more sets</em></p><div class="mm"><div class="mm-body"><div class="fx-stage" id="fxMap" data-demo="idle" data-quiet data-pad="1"></div><div class="mm-turn"><button class="fx-quiet" data-side="0">Front</button><button class="fx-quiet" data-side="1">Back</button></div></div><div class="mm-side"><div id="fxMuscle" aria-live="polite"></div><div id="fxVol"></div></div></div></section>
   <section class="fx-card fx-span" id="fxSum"></section>
 </div><button class="fx-quiet wide" data-go="log" style="margin:-10px 0 34px">Edit logs or add waist and body fat</button></div>
 <section class="fx-hero fx-hero2" data-view="health" id="fxHealthHero" data-kind="rest"><canvas class="fm-pulse" aria-hidden="true"></canvas><div class="fx-herobar"><span></span><button data-go="more">Menu</button></div><div class="fx-herotext"></div></section>
