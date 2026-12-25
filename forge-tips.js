@@ -50,5 +50,10 @@ document.addEventListener('click', e => {
   if (k === 'yes') { hold = true; try { A().tap(m, () => { draw(); focus(); }); } finally { hold = false; } } if (k === 'no') { m.no = true; D().put('sets_skip', U().today()); draw(); focus(); } if (k === 'undo' && A().undo(m.id)) { U().toast('Undone'); draw(); focus(); }
 });
 window.addEventListener('hashchange', () => { m = null; });
+/* the jump bar on Progress: one tap to a part, and it marks where he is */
+const PART = ['fxReport', 'fxStr', 'fxBody', 'fxMapCard']; let tick = 0;
+const mark = () => { tick = 0; if (document.body.dataset.view !== 'progress') return; let on = ''; PART.forEach(i => { if ($('#' + i).getBoundingClientRect().top < innerHeight * .45) on = i; }); document.querySelectorAll('[data-jumpto]').forEach(b => { if (b.dataset.jumpto === on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); }); };
+addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(mark); }, { passive: true });
+document.addEventListener('click', e => { const b = e.target.closest('[data-jumpto]'); if (!b) return; let y = 0, x = $('#' + b.dataset.jumpto); while (x) { y += x.offsetTop; x = x.offsetParent; } scrollTo({ top: y - $('#fxJump').offsetHeight - 8, behavior: 'instant' }); });
 window.forgeTips = { sets, pick, whatIf };
 })();

@@ -103,7 +103,7 @@ function quickest(messages, onText, signal) {
 async function ask(messages, onText, signal) {
   if (key() && groq() && free()) return quickest(messages, onText, signal);
   if (free()) return either(() => askGemini(messages, onText, signal), () => askGroq(messages, onText, signal), signal); by = 'Claude';
-  const res = await fetch(D().config().aiEndpoint || 'https://api.anthropic.com/v1/messages', {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST', signal,
     headers: { 'content-type': 'application/json', 'x-api-key': key(), 'anthropic-version': '2023-06-01', 'anthropic-beta': 'server-side-fallback-2026-07-01', 'anthropic-dangerous-direct-browser-access': 'true' },
     body: JSON.stringify({ model: MODEL, max_tokens: 16000, stream: true, fallbacks: 'default', output_config: { effort: 'medium' }, cache_control: { type: 'ephemeral' }, system: rules(), messages })
@@ -138,7 +138,7 @@ const foodFrom = {
     const j = res ? await res.json().catch(() => ({})) : {}, c = (j.choices || [])[0]; return c && c.message && c.message.content || '';
   },
   async Claude(text, signal) {
-    by = 'Claude'; const res = await fetch(D().config().aiEndpoint || 'https://api.anthropic.com/v1/messages', { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-api-key': key(), 'anthropic-version': '2023-06-01', 'anthropic-beta': 'server-side-fallback-2026-07-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+    by = 'Claude'; const res = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-api-key': key(), 'anthropic-version': '2023-06-01', 'anthropic-beta': 'server-side-fallback-2026-07-01', 'anthropic-dangerous-direct-browser-access': 'true' },
       body: JSON.stringify({ model: MODEL, max_tokens: 8000, fallbacks: 'default', system: FOOD, messages: [{ role: 'user', content: text }], output_config: { effort: 'low', format: { type: 'json_schema', schema: SHAPE } } }) }), j = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(j.error && j.error.message || ''), { status: res.status }); return j.stop_reason === 'end_turn' ? (j.content || []).filter(p => p.type === 'text').map(p => p.text).join('') : '';
   }

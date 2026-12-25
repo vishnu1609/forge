@@ -106,7 +106,7 @@ let drawn = '';
 function today() {
   const g = $('#fxWhoop'); if (!g || !U()) return; const d = data || cached(), had = !!$('.wh-ring', g);
   const side = d ? busy ? 'Updating' : at === 'signin' ? 'Sign in to update' : fresh(d) : '';
-  const body = d ? face(d, had) : `${ring(null, had)}<span class="wh-ask"><b>${at === 'signin' ? 'Sign in to see your WHOOP' : 'Connect your WHOOP'}</b>Recovery, strain and sleep, right here every morning.</span>`;
+  g.classList.toggle('slim', !d); const body = d ? face(d, had) : `<span class="wh-ask"><b>${at === 'signin' ? 'Sign in to see your WHOOP' : 'Connect your WHOOP'}</b>Recovery, strain and sleep, right here every morning.</span>`;
   const html = `<div class="fx-cardhead"><h2>WHOOP</h2><span>${side}</span></div><button class="wh-card" data-go="whoop" aria-label="Open WHOOP${d && d.rec ? `. Recovery ${d.rec.v} percent` : ''}">${body}</button>`;
   if (html === drawn && had) return; const f = g.contains(document.activeElement); g.innerHTML = html; drawn = html; if (f) $('.wh-card', g).focus({ preventScroll: true });
 }

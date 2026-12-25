@@ -15,6 +15,8 @@ const forgeDB = {
   async getWorkout() { return getLS('workout'); },
   async addBody(entry) { const l = getLS('body'); l.push(entry); l.sort((a, b) => b.date.localeCompare(a.date)); setLS('body', l); },
   async addWorkout(entry) { const l = getLS('workout'); l.push(entry); l.sort((a, b) => b.date.localeCompare(a.date) || (b.id || 0) - (a.id || 0)); setLS('workout', l); },
+  /* a whole workout in one write: all of it is saved or none of it. The same workout saved twice stays one */
+  addAll(list) { const ids = new Set(list.map(e => e.id)), l = getLS('workout').filter(e => !ids.has(e.id)).concat(list); l.sort((a, b) => b.date.localeCompare(a.date) || (b.id || 0) - (a.id || 0)); setLS('workout', l); },
   async deleteBody(idx) { const l = getLS('body'); if (idx < 0 || idx >= l.length) return; l.splice(idx, 1); setLS('body', l); },
   async deleteWorkout(idx) { const l = getLS('workout'); if (idx < 0 || idx >= l.length) return; l.splice(idx, 1); setLS('workout', l); },
   async clearBody() { if (window.forgeStore) window.forgeStore.cleared('body'); setLS('body', []); },
@@ -26,13 +28,7 @@ function initTracker() {
   // Tab switching
   $$('.ttab').forEach(tab => {
     tab.addEventListener('click', () => {
-      $$('.ttab').forEach(t => t.classList.remove('active'));
-      $$('.tab-panel').forEach(p => p.classList.remove('active'));
-      tab.classList.add('active');
-      const target = tab.dataset.tab;
-      $(`#tab-${target}`).classList.add('active');
-      if (target === 'heatmap') renderHeatmap();
-      if (target === 'pr') renderPRs();
+      activateTrackerTab(tab.dataset.tab);
     });
   });
 
@@ -51,12 +47,12 @@ function initTracker() {
     const bmr = parseFloat($('#bBMR').value);
     const visceral = parseFloat($('#bVisceral').value);
     const notes = $('#bNotes').value.trim();
-    if (!date || (!weight && !waist && !bodyFat)) { toast('Enter date + at least one metric'); return; }
+    if (!date || (!weight && !waist && !bodyFat)) { toast('Add a date and at least one number'); return; }
     const entry = { date, weight: weight || null, waist: waist || null, bodyFat: bodyFat || null, muscle: muscle || null, water: water || null, bone: bone || null, bmr: bmr || null, visceral: visceral || null, notes };
     await forgeDB.addBody(entry);
     ['#bWeight','#bWaist','#bBodyFat','#bMuscle','#bWater','#bBone','#bBMR','#bVisceral','#bNotes'].forEach(s => $(s).value = '');
     renderBodyLogs();
-    toast('Body metrics logged!');
+    undo.body = null; drawLogs('body'); toast('Saved');
   });
 
   // Workout Log
@@ -70,25 +66,16 @@ function initTracker() {
     const weight = parseFloat($('#wWeight').value);
     const sets = parseInt($('#wSets').value);
     const reps = $('#wReps').value.trim();
-    if (!date || !exercise) { toast('Enter date + exercise name'); return; }
+    if (!date || !exercise) { toast('Add a date and an exercise'); return; }
     const entry = { date, session, exercise, weight: weight || 0, sets: sets || 0, reps, id: Date.now() };
     await forgeDB.addWorkout(entry);
     $('#wExercise').value = ''; $('#wWeight').value = ''; $('#wSets').value = ''; $('#wReps').value = '';
     renderWorkoutLogs();
-    toast('Workout logged!');
+    toast('Saved');
   });
 
-  // Clear buttons
-  $$('[data-clear]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const type = btn.dataset.clear;
-      if (confirm(`Clear all ${type} logs? This cannot be undone.`)) {
-        if (type === 'body') { await forgeDB.clearBody(); renderBodyLogs(); }
-        else { await forgeDB.clearWorkout(); renderWorkoutLogs(); }
-        toast(`${type} logs cleared`);
-      }
-    });
-  });
+  ['body', 'workout'].forEach(k => $(BOX[k]).addEventListener('click', e => act(k, e.target.closest('button'))));
+  $('#wNames').innerHTML = [...new Set(Object.values(window.forgeEx || {}).map(e => e.name))].sort().map(n => `<option value="${esc(n)}">`).join('');
 
   // Backup lives in forge-store.js
   $('#exportBtn').addEventListener('click', () => window.forgeStore.backup());
@@ -99,138 +86,36 @@ function initTracker() {
   renderWorkoutLogs();
 }
 
-function renderBodyLogs() {
-  const logs = getLS('body');
-  const tbody = $('#bodyLogBody');
-  const empty = $('#bodyEmpty');
-  if (logs.length === 0) { tbody.innerHTML = ''; empty.style.display = ''; return; }
-  empty.style.display = 'none';
-  tbody.innerHTML = logs.map((l, i) => `
-    <tr>
-      <td>${formatDate(l.date)}</td>
-      <td>${l.weight ? esc(l.weight) + ' kg' : '—'}</td>
-      <td>${l.waist ? esc(l.waist) + ' in' : '—'}</td>
-      <td>${l.bodyFat ? esc(l.bodyFat) + '%' : '—'}</td>
-      <td>${l.muscle ? esc(l.muscle) + ' kg' : '—'}</td>
-      <td>${l.water ? esc(l.water) + '%' : '—'}</td>
-      <td><button class="del-btn" data-type="body" data-idx="${i}">×</button></td>
-    </tr>
-  `).join('');
-  /* columns nobody filled in only push the table off a phone's screen */
-  const cols = tbody.closest('table').rows;
-  ['waist', 'bodyFat', 'muscle', 'water'].forEach((k, i) => { const none = !logs.some(l => l[k]); for (const r of cols) if (r.cells[i + 2]) r.cells[i + 2].hidden = none; });
-  tbody.querySelectorAll('.del-btn').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      await forgeDB.deleteBody(parseInt(btn.dataset.idx));
-      renderBodyLogs();
-    });
-  });
+/* newest first, a page at a time, so years of logs still open at once */
+const BOX = { body: '#bodyLogBody', workout: '#workoutLogBody' }, most = { body: 20, workout: 20 }, undo = { body: null, workout: null };
+const ROW = {
+  body: l => [formatDate(l.date), [l.weight && l.weight + ' kg', l.waist && l.waist + ' in waist', l.bodyFat && l.bodyFat + '% fat'].filter(Boolean).join(', ') || 'Saved', [l.muscle && l.muscle + ' kg muscle', l.water && l.water + '% water', l.bone && l.bone + ' kg bone', l.bmr && l.bmr + ' kcal BMR', l.visceral && 'visceral fat ' + l.visceral, l.notes].filter(Boolean).join(', ')],
+  workout: l => [formatDate(l.date), l.exercise, [(+l.weight ? l.weight + ' kg' : '') + (l.reps ? ` × ${String(l.reps).replace(/,/g, ', ')}` : l.sets ? ` ${l.sets} sets` : ''), l.secs && String(l.secs).split(',').filter(Boolean).join(', ') + ' s', l.session].filter(Boolean).join(' · ').trim()]
+};
+function drawLogs(k) {
+  const all = getLS(k), L = all.slice(0, most[k]), u = undo[k];
+  $(BOX[k]).innerHTML = (u ? `<div class="lg-undo" role="status"><p>Deleted ${esc(ROW[k](u)[1])}, ${esc(ROW[k](u)[0])}</p><button data-lg="undo">Undo</button></div>` : '')
+    + (all.length ? `<h2>${all.length} saved</h2><ul>${L.map((l, i) => { const [d, t, s] = ROW[k](l); return `<li><div><b>${esc(t)}</b><span>${esc(d)}${s ? ' · ' + esc(s) : ''}</span></div><button data-lg="del" data-i="${i}" aria-label="Delete ${esc(t)}, ${esc(d)}">Delete</button></li>`; }).join('')}</ul>${all.length > L.length ? `<button class="fx-quiet wide" data-lg="more">Show ${Math.min(50, all.length - L.length)} more</button>` : ''}<button class="fx-text danger" data-lg="clear">Delete all ${all.length} ${k === 'body' ? 'body logs' : 'workout logs'}</button>`
+      : `<div class="fx-empty"><b>Nothing saved yet</b><p>${k === 'body' ? 'Your weight from Today shows here too.' : 'Finish a workout and every set shows here.'}</p></div>`);
 }
-
-function renderWorkoutLogs() {
-  const logs = getLS('workout');
-  const tbody = $('#workoutLogBody');
-  const empty = $('#workoutEmpty');
-  if (logs.length === 0) { tbody.innerHTML = ''; empty.style.display = ''; return; }
-  empty.style.display = 'none';
-  // Detect PRs
-  const prs = detectPRs(logs);
-  tbody.innerHTML = logs.map((l, i) => {
-    const isPR = prs.some(p => p.exercise === l.exercise && p.date === l.date && p.weight === l.weight);
-    return `<tr${isPR ? ' class="pr-row"' : ''}>
-      <td>${formatDate(l.date)}</td>
-      <td>${esc(l.session || '—')}</td>
-      <td>${esc(l.exercise)}${isPR ? ' <span class="pr-badge">PR</span>' : ''}</td>
-      <td>${l.weight ? esc(l.weight) + 'kg' : '—'}</td>
-      <td>${esc(l.sets || '—')}</td>
-      <td>${esc(l.reps || '—')}</td>
-      <td><button class="del-btn" data-type="workout" data-idx="${i}">×</button></td>
-    </tr>`;
-  }).join('');
-  tbody.querySelectorAll('.del-btn').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      await forgeDB.deleteWorkout(parseInt(btn.dataset.idx));
-      renderWorkoutLogs();
-    });
-  });
+async function act(k, b) {
+  if (!b) return; const w = b.dataset.lg, box = $(BOX[k]);
+  if (w === 'more') { const n = most[k]; most[k] += 50; drawLogs(k); const x = $$('[data-lg="del"]', box)[n]; if (x) x.focus({ preventScroll: true }); return; }
+  if (w === 'del') { const i = +b.dataset.i, l = getLS(k)[i]; if (!l) return; await (k === 'body' ? forgeDB.deleteBody(i) : forgeDB.deleteWorkout(i)); undo[k] = l; drawLogs(k); const x = $('[data-lg="undo"]', box); x.focus({ preventScroll: true }); const r = x.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight - 70) x.scrollIntoView({ block: 'center', behavior: 'instant' }); return; }
+  if (w === 'undo') { const { _sbid, ...l } = undo[k]; undo[k] = null; await (k === 'body' ? forgeDB.addBody(l) : forgeDB.addWorkout(l)); drawLogs(k); toast('Put back'); return; }
+  /* everything at once: a second tap, and a backup file first */
+  if (w === 'clear') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete them all. A backup file is saved first.'; return; } try { await window.forgeStore.backup(); } catch { toast('The backup did not save, so nothing was deleted'); return; } await (k === 'body' ? forgeDB.clearBody() : forgeDB.clearWorkout()); undo[k] = null; drawLogs(k); toast('Deleted. The backup file has them'); }
 }
-
-function detectPRs(logs) {
-  const best = {};
-  const prs = [];
-  // Process chronologically
-  const sorted = [...logs].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
-  sorted.forEach(l => {
-    if (!l.weight || l.weight <= 0) return;
-    const key = String(l.exercise).toLowerCase().trim();
-    if (!best[key] || l.weight > best[key]) {
-      best[key] = l.weight;
-      prs.push({ exercise: l.exercise, weight: l.weight, date: l.date, reps: l.reps });
-    }
-  });
-  return prs;
-}
-
-function renderPRs() {
-  const logs = getLS('workout');
-  const prBody = $('#prBody');
-  const prEmpty = $('#prEmpty');
-  if (logs.length === 0) { prBody.innerHTML = ''; prEmpty.style.display = ''; return; }
-  const prs = detectPRs(logs);
-  if (prs.length === 0) { prBody.innerHTML = ''; prEmpty.style.display = ''; return; }
-  prEmpty.style.display = 'none';
-  // Show latest PR per exercise
-  const latest = {};
-  prs.forEach(p => { latest[String(p.exercise).toLowerCase().trim()] = p; });
-  prBody.innerHTML = Object.values(latest).map(p => `
-    <tr><td>${esc(p.exercise)}</td><td class="pr-weight">${esc(p.weight)}kg</td><td>${esc(p.reps || '—')}</td><td>${formatDate(p.date)}</td></tr>
-  `).join('');
-}
-
-function renderHeatmap() {
-  const wrap = $('#heatmapWrap');
-  const logs = getLS('workout');
-  const sessionDates = new Set(logs.map(l => l.date));
-  const today = new Date();
-  const now = localDay(today);
-  
-  // Last 16 weeks = 112 days
-  let html = '<div class="heatmap-grid">';
-  const dayLabels = ['M','T','W','T','F','S','S'];
-  html += '<div class="hm-labels">' + dayLabels.map(d => `<div class="hm-day-label">${d}</div>`).join('') + '</div>';
-  html += '<div class="hm-weeks">';
-  
-  for (let w = 15; w >= 0; w--) {
-    html += '<div class="hm-week">';
-    for (let d = 0; d < 7; d++) {
-      const offset = w * 7 + (6 - d);
-      const date = new Date(today);
-      date.setDate(date.getDate() - offset);
-      const dateStr = localDay(date);
-      const isToday = dateStr === now;
-      const hasSession = sessionDates.has(dateStr);
-      let cls = 'hm-cell';
-      if (isToday) cls += ' today';
-      if (hasSession) cls += ' has-session';
-      html += `<div class="${cls}" title="${dateStr}"></div>`;
-    }
-    html += '</div>';
-  }
-  html += '</div></div>';
-  wrap.innerHTML = html;
-}
+const renderBodyLogs = () => drawLogs('body'), renderWorkoutLogs = () => drawLogs('workout');
 
 function formatDate(dateStr) {
   const d = new Date(dateStr + 'T00:00:00');
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: '2-digit' });
 }
-function activateTrackerTab(tabName) {
-  $$('.ttab').forEach(t => t.classList.remove('active'));
-  $$('.tab-panel').forEach(p => p.classList.remove('active'));
-  const tabBtn = $$('.ttab').find(t => t.dataset.tab === tabName);
-  if (tabBtn) tabBtn.classList.add('active');
-  const panel = $(`#tab-${tabName}`);
-  if (panel) panel.classList.add('active');
+window.addEventListener('forge:view', e => { if (e.detail === 'log') { most.body = most.workout = 20; undo.body = undo.workout = null; drawLogs('body'); drawLogs('workout'); } });
+window.addEventListener('forge:data', () => { if (document.body.dataset.view === 'log') { drawLogs('body'); drawLogs('workout'); } });
+function activateTrackerTab(k) {
+  if (!$(`#tab-${k}`)) k = 'body'; $$('.ttab').forEach(t => { const on = t.dataset.tab === k; t.classList.toggle('active', on); t.setAttribute('aria-pressed', on); }); $$('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + k));
 }
 
 /* ───────── calculators ───────── */

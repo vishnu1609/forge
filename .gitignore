@@ -6,3 +6,6 @@ playwright-report/
 forge-backup*.json
 cloud-*.json
 .DS_Store
+blob-report/
+supabase/.temp/
+review/

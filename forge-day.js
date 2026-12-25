@@ -56,6 +56,9 @@ function shuffle(c) {
   go(0, []); if (!best) return null; const plan = {}, moved = [], dropped = []; c.days.forEach(d => { if (!c.done[d]) plan[d] = d >= (c.since || '') ? '' : c.plan[d] || ''; });
   best.put.forEach((d, i) => { const t = todo[i]; if (!d) { dropped.push(t.id); if (t.d < c.from) plan[t.d] = t.id; } else { plan[d] = t.id; if (d !== t.d) moved.push({ id: t.id, from: t.d, to: d }); } }); return { plan, moved, dropped };
 }
+/* the next meal, due from half an hour before its time. When several were missed, the latest one counts: nobody eats breakfast at two */
+const clockMin = t => { const m = /^(\d{1,2}):(\d\d)\s*([AP])M$/i.exec(String(t).trim()); return m && m[1] >= 1 && m[1] <= 12 && m[2] < 60 ? m[1] % 12 * 60 + +m[2] + (/p/i.test(m[3]) ? 720 : 0) : null; };
+function next(meals, now) { const l = (Array.isArray(meals) ? meals : []).filter(m => m && !m.done && clockMin(m.t) != null).sort((a, b) => clockMin(a.t) - clockMin(b.t)), due = l.filter(m => now >= clockMin(m.t) - 30).pop(); return due ? { i: due.i, due: true } : l.length ? { i: l[0].i, due: false } : null; }
 /* ───────── how long a session takes, and a shorter one ─────────
    Worked out from the plan's own reps, tempo and rest: a minute to change station and five to warm up. `pace` is his own workouts against that sum. */
 const span = e => { const t = e.meters ? 40 : e.hi * (/each/.test(e.unit) ? 2 : 1) * (String(e.tempo).match(/\d/g) || [3]).reduce((a, b) => a + +b, 0); return t; };
@@ -78,5 +81,5 @@ const LOADS = { 'barbell flat bench press': 'se', 'machine shoulder press': 'se'
   'bulgarian split squat (dumbbells)': 'kh', 'single-leg romanian deadlift (dumbbell)': 'bh', 'leg extension': 'k', 'hip thrust (barbell)': 'bh', 'hip abductor machine': 'h', 'lying leg raise (flat bench)': 'bh', 'cable crunch (kneeling)': 'bk', 'hyperextension (back extension)': 'bh',
   'db goblet squat': 'bkh', 'db single-leg rdl': 'bh', 'db floor press': 'e', 'db one-arm row': 'bse', 'db overhead press (standing)': 'bse', 'db lateral raise': 's', 'db reverse lunge': 'kh', 'db hammer curl': 'e', 'db overhead tricep extension': 'se', 'cable fly (mid-height)': 's', 'standing cable reverse fly': 's' };
 const eased = (name, part) => { const l = LOADS[name]; return l != null && part in PART && part !== 'o' && !l.includes(part); };
-window.forgeDay = { mins, fit, lift, HOME, PART, LOADS, eased, ok, get, all, set, decide, shuffle, SORE, ENERGY, TIMES, DATE };
+window.forgeDay = { next, mins, fit, lift, HOME, PART, LOADS, eased, ok, get, all, set, decide, shuffle, SORE, ENERGY, TIMES, DATE };
 })();

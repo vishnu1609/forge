@@ -59,7 +59,7 @@ test('restore: a broken or hostile file changes nothing and runs nothing', async
   const c = await phone(browser, { workout: [past] }), p = await go(c, '#sync'), put = async t => { await p.setInputFiles('#fxRestore', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(t) }); await p.waitForTimeout(400); };
   await put('{"workout": [{"date'); await expect(p.locator('#toast')).toHaveText('That is not a FORGE backup'); expect(await stored(p, 'workout')).toEqual([past]);
   const bad = '<img src=x onerror="window.hacked=1">'; await put(JSON.stringify({ workout: [{ date: day(-2), session: bad, exercise: bad, weight: 10, sets: 1, reps: bad, id: 9 }], body: [], app: { active: { id: 'upper-a', date: day(0), start: 5, idx: 9, ex: [] } } }));
-  await p.evaluate(() => { window.forgeUI.show('log'); window.forgeAPI.renderWorkoutLogs(); window.forgeAPI.activateTrackerTab('workout'); }); await expect(p.locator('#workoutLogBody tr')).toHaveCount(2); await p.waitForTimeout(300);
+  await p.evaluate(() => { window.forgeUI.show('log'); window.forgeAPI.renderWorkoutLogs(); window.forgeAPI.activateTrackerTab('workout'); }); await expect(p.locator('#workoutLogBody li')).toHaveCount(2); await p.waitForTimeout(300);
   expect(await p.evaluate(() => window.hacked)).toBeUndefined(); expect(await p.locator('#workoutLogBody img').count()).toBe(0); expect(await stored(p, 'active')).toBeNull(); await c.close();
 });
 
@@ -109,6 +109,14 @@ test('an update arrives by itself, keeps every log, and waits while something is
     let p = await go(c); await kept(p); await p.close(); release(901); p = await c.newPage(); await p.goto('./'); await expect(p.locator('body')).toHaveAttribute('data-build', '901', { timeout: 10000 }); expect(await stored(p, 'workout')).toEqual([past]); expect(await p.evaluate(async () => (await caches.keys()).length)).toBe(1); await ready(p); await p.close();
     p = await c.newPage(); await p.goto('./#train'); await ready(p); await start(p); release(902); await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(), n = new Promise(ok => navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true })); await r.update(); await n; }); await p.waitForTimeout(800);
     await expect(p.locator('#fxPlayer')).toBeVisible(); await expect(p.locator('body')).toHaveAttribute('data-build', '901'); await logSet(p); await p.close(); p = await go(c); await expect(p.locator('body')).toHaveAttribute('data-build', '902'); expect(done(await stored(p, 'active'))).toBe(1);
+  } finally { await c.close(); s.stop(); }
+});
+
+test('a broken update: a file is missing on the server, so the old version stays, whole and working, and the next good one arrives', async ({ browser }) => {
+  const state = {}, s = await server(state), c = await phone(browser, { workout: [past] }, { baseURL: s.url }); try {
+    let p = await go(c); await kept(p); await p.close(); state.edit = (f, b) => f === 'sw.js' ? b.toString().replace(/forge-v\d+/, 'forge-v950').replace("'./forge-act.js'", "'./gone.js'") : f === 'index.html' ? b.toString().replace('<body>', '<body data-build="950">') : b;
+    p = await c.newPage(); await p.goto('./'); await ready(p); await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); await r.update().catch(() => {}); const w = r.installing; if (w) await new Promise(ok => w.addEventListener('statechange', () => { if (w.state === 'redundant' || w.state === 'activated') ok(); })); }); await p.reload(); await ready(p); await expect(p.locator('body')).not.toHaveAttribute('data-build', '950'); expect(await stored(p, 'workout')).toEqual([past]); await p.close();
+    state.edit = (f, b) => f === 'sw.js' ? b.toString().replace(/forge-v\d+/, 'forge-v951') : f === 'index.html' ? b.toString().replace('<body>', '<body data-build="951">') : b; p = await c.newPage(); await p.goto('./'); await expect(p.locator('body')).toHaveAttribute('data-build', '951', { timeout: 10000 }); expect(await stored(p, 'workout')).toEqual([past]);
   } finally { await c.close(); s.stop(); }
 });
 

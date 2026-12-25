@@ -1,4 +1,4 @@
-const CACHE_NAME = 'forge-v36';
+const CACHE_NAME = 'forge-v37';
 const ASSETS = [
   './',
   './index.html',
@@ -20,7 +20,7 @@ const ASSETS = [
   './forge-health.js',
   './forge-coach.js',
   './forge-food.js', './forge-tune.js',
-  './forge-whoop.js', './forge-week.js', './forge-photos.js', './forge-share.js', './forge-voice.js', './forge-scan.js', './forge-return.js', './forge-past.js', './forge-rules.js', './forge-tips.js', './forge-rep.js', './forge-cam.js', './forge-pose.js', './forge-shop.js', './forge-safe.js', './forge-eat.js', './forge-why.js', './forge-visit.js', './forge-remind.js',
+  './forge-whoop.js', './forge-week.js', './forge-photos.js', './forge-share.js', './forge-voice.js', './forge-scan.js', './forge-return.js', './forge-past.js', './forge-sound.js', './forge-rules.js', './forge-tips.js', './forge-rep.js', './forge-cam.js', './forge-pose.js', './forge-shop.js', './forge-safe.js', './forge-eat.js', './forge-why.js', './forge-visit.js', './forge-remind.js',
   './icons/panther-face.png'
 ];
 

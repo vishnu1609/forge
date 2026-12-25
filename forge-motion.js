@@ -261,7 +261,7 @@ function count(el) {
 const grow = (sel, card, frames, gap, ms) => $$(sel, card).forEach((e, i) => e.animate(frames, { duration: ms || 700, delay: 120 + i * gap, easing: EASE, fill: 'backwards' }));
 function enter(card) {
   card.animate([{ transform: 'perspective(900px) translateY(28px) rotateX(-5deg)', opacity: .0 }, { transform: 'none', opacity: 1 }], { duration: 480, easing: EASE });
-  $$('.fx-meter b, .fx-sum dd, .fx-dl dd, .fx-vol b, .fx-cardhead span', card).forEach(count);
+  $$('.fx-meter b, .fx-sum dd, .fx-dl dd, .fx-vol b', card).forEach(count);
   grow('.fx-day b', card, [{ transform: 'rotateY(90deg) scale(.7)' }, { transform: 'none' }], 60); grow('.fx-lifts li, .fx-meals li, .fx-recs li', card, [{ transform: 'translateX(38px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 50);
   grow('.fx-meter > div div', card, [{ transform: 'scaleX(0)' }, {}], 80, 1000); grow('.fx-vol u, .fx-vol i', card, [{ width: 0 }, {}], 22, 900); grow('.fx-phases i', card, [{ transform: 'scaleY(0)' }, { transform: 'none' }], 60);
   grow('.fx-cal > div', card, [{ transform: 'translateY(-22px) scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], 45, 520); grow('.fx-body [data-group]:not([data-group="none"])', card, [{ opacity: 0, transform: 'translateY(-14px)' }, { opacity: 1, transform: 'none' }], 26, 520);

@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('@playwright/test'), { until } = require('./time');
 
 const PHASES = [
   ['p1', 'Aggressive Cut', 2380],
@@ -24,7 +24,7 @@ async function noHorizontalScroll(page) {
 test.describe('App', () => {
   test('loader shows glowing FORGE bottom-right, then goes away', async ({ page }) => {
     await page.goto('./', { waitUntil: 'commit' }); const vp = page.viewportSize();
-    const box = await (await page.waitForFunction(() => { const l = document.querySelector('#loaderLogoText'), r = l && l.getBoundingClientRect(); return r && r.width ? { text: l.textContent.trim(), right: r.right, bottom: r.bottom } : null; }, null, { polling: 'raf' })).jsonValue();
+    const box = await until(page, () => { const l = document.querySelector('#loaderLogoText'), r = l && l.getBoundingClientRect(); return r && r.width ? { text: l.textContent.trim(), right: r.right, bottom: r.bottom } : null; });
     expect(box.text).toBe('FORGE'); expect(box.right).toBeGreaterThan(vp.width * 0.6); expect(box.bottom).toBeGreaterThan(vp.height * 0.8);
     await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 6000 });
   });
@@ -551,8 +551,8 @@ test.describe('Extra food', () => {
     gemini = 429; expect((await page.evaluate(() => window.forgeCoach.food('dosa')))[0].kcal).toBe(170); expect(sent.at(-1).response_format.json_schema.strict).toBe(true); expect(await page.evaluate(() => window.forgeCoach.by())).toBe('Groq');
     const said = () => page.evaluate(() => window.forgeCoach.food('dosa').catch(e => window.forgeCoach.why(e)));
     for (const [code, want] of [[401, 'did not accept your Groq key'], [429, 'used up the free Groq'], [503, 'Groq is busy']]) { status = code; expect(await said()).toContain(want); }
-    status = 200; await page.evaluate(k => localStorage.setItem('forge_cloud_config', JSON.stringify({ groqKey: k })), K); await page.reload(); await page.waitForFunction(() => window.forgeCoach && window.forgeUI); expect(await page.evaluate(() => window.forgeCoach.who())).toBe('Groq'); expect((await said())[0].kcal).toBe(170);
-    const n = sent.length; await page.evaluate(k => localStorage.setItem('forge_cloud_config', JSON.stringify({ aiKey: 'sk-ant-test0123456789abcdef', groqKey: k })), K); await page.route('https://api.anthropic.com/**', r => r.fulfill({ status: 529, headers: cors, json: {} })); await page.reload(); await page.waitForFunction(() => window.forgeCoach && window.forgeUI); expect(await said()).toContain('Claude is busy'); expect(sent).toHaveLength(n);
+    status = 200; await page.evaluate(k => localStorage.setItem('forge_cloud_config', JSON.stringify({ groqKey: k })), K); await page.reload(); await until(page, () => !!(window.forgeCoach && window.forgeUI)); expect(await page.evaluate(() => window.forgeCoach.who())).toBe('Groq'); expect((await said())[0].kcal).toBe(170);
+    const n = sent.length; await page.evaluate(k => localStorage.setItem('forge_cloud_config', JSON.stringify({ aiKey: 'sk-ant-test0123456789abcdef', groqKey: k })), K); await page.route('https://api.anthropic.com/**', r => r.fulfill({ status: 529, headers: cors, json: {} })); await page.reload(); await until(page, () => !!(window.forgeCoach && window.forgeUI)); expect(await said()).toContain('Claude is busy'); expect(sent).toHaveLength(n);
   });
 
   test('a Groq key saved by an older version moves to its own place', async ({ page }) => {
@@ -692,7 +692,7 @@ test.describe('Motion graphics', () => {
     await openWith(page, '#train', { workout: bench([6, 6, 5, 5]) }); await startUpperA(page);
     /* the moment lasts under 3 seconds, so record it as it appears instead of racing it */
     await page.evaluate(() => { new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => { if (n.classList && n.classList.contains('fm-best')) window.sawBest = { text: n.textContent, pe: getComputedStyle(n).pointerEvents, w: n.querySelector('strong').offsetWidth }; }))).observe(document.body, { childList: true }); });
-    await page.locator('#pxW').fill('102.5'); await page.locator('[data-px="log"]').click(); await page.waitForFunction(() => window.sawBest); const n = await page.evaluate(() => window.sawBest);
+    await page.locator('#pxW').fill('102.5'); await page.locator('[data-px="log"]').click(); await until(page, () => window.sawBest); const n = await page.evaluate(() => window.sawBest);
     expect(n.text).toContain('102.5'); expect(n.text).toContain('22.5 kg heavier than ever'); expect(n.pe).toBe('none'); expect(n.w).toBeLessThanOrEqual(page.viewportSize().width); await expect(page.locator('.fm-best')).toHaveCount(0, { timeout: 12000 });
   });
 
@@ -730,7 +730,7 @@ test.describe('Motion graphics', () => {
   test('strength levels: from body weight and best lift, and a level-up is announced', async ({ page }) => {
     const errors = trackErrors(page); await openWith(page, '#train', { workout: bench([6, 6, 5, 5]), body: [{ date: day(-1), weight: 100 }] }); await startUpperA(page);
     await page.evaluate(() => { new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(n => { if (n.classList && n.classList.contains('fm-best')) window.sawBest = n.textContent; }))).observe(document.body, { childList: true }); });
-    await page.locator('#pxW').fill('102.5'); await page.locator('#pxR').fill('1'); await page.locator('[data-px="log"]').click(); await page.waitForFunction(() => window.sawBest); expect(await page.evaluate(() => window.sawBest)).toContain('Level 4: Stalker');
+    await page.locator('#pxW').fill('102.5'); await page.locator('#pxR').fill('1'); await page.locator('[data-px="log"]').click(); await until(page, () => window.sawBest); expect(await page.evaluate(() => window.sawBest)).toContain('Level 4: Stalker');
     await page.locator('[data-px="min"]').click(); await page.evaluate(() => { location.hash = 'progress'; }); const b = page.locator('#fxLevels li').first(); await expect(b).toContainText('Hunter'); await expect(b).toContainText('Level 3 of 6'); await expect(b).toContainText('4 kg more for Stalker'); await expect(page.locator('#fxLevels li').nth(1)).toContainText('Not started'); expect(errors).toEqual([]);
   });
 

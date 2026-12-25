@@ -3,7 +3,9 @@
   "private": true,
   "scripts": {
     "test": "playwright test",
-    "test:live": "BASE_URL=https://vishnu1609.github.io/forge/ playwright test"
+    "test:live": "BASE_URL=https://vishnu1609.github.io/forge/ playwright test",
+    "test:visual": "playwright test --project=visual",
+    "baselines": "playwright test --project=visual --update-snapshots"
   },
   "devDependencies": {
     "@playwright/test": "^1.48.2"
