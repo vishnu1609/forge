@@ -51,7 +51,7 @@ for (const [name, rec, a, verdict, line, reason, sets, w] of [
 
 test('Rest: one tap moves the workout to tomorrow, the week shows it, and undo puts it back', async ({ page }) => {
   await open(page, { workout: [squat], whoop: whoop(24) }); await answer(page, 2, 1); await expect(call(page)).toHaveText('Rest'); await expect(sub(page)).toHaveText('Lower A moves to tomorrow'); await expect(why(page)).toContainText('24%');
-  await page.locator(H + '[data-dc="move"]').click(); await expect(call(page)).toHaveText('Rest'); const wed = page.locator('#fxWeek .fx-day').nth(2), tue = page.locator('#fxWeek .fx-day').nth(1); await expect(wed).toHaveAttribute('aria-label', /Lower A/); await expect(tue).toHaveAttribute('aria-label', /rest/); await expect(page.locator('#fxPlan h2')).toHaveText('Lower A, tomorrow');
+  await page.locator(H + '[data-dc="move"]').click(); await expect(call(page)).toHaveText('Rest'); const wed = page.locator('#fxWeek .fx-day').nth(2), tue = page.locator('#fxWeek .fx-day').nth(1); await expect(wed).toHaveAttribute('aria-label', /Lower A/); await expect(tue).toHaveAttribute('aria-label', /rest/); await expect(page.locator('#fxPlan h2')).toHaveText('Today’s mobility'); await expect(page.locator('#fxPlan .rt-row')).toHaveText(/Next lifts: Lower A\s*Tomorrow/);
   await page.reload(); await expect(wed).toHaveAttribute('aria-label', /Lower A/); await page.locator('#hero [data-dc="undo"]').click(); await expect(call(page)).toHaveText('Rest'); await expect(sub(page)).toHaveText('Lower A moves to tomorrow'); await expect(tue).toHaveAttribute('aria-label', /Lower A/); expect(await stored(page, 'workout')).toEqual([squat]);
 });
 

@@ -475,11 +475,16 @@ function planRow({ e, n, p }, id) {
   return `<li><button data-lift="${esc(e.name)}" data-in="${id}"><span class="fx-n">${esc(e.name)}</span><span class="fx-t">${p.w ? `<b>${kg(p.w)} kg</b>${p.up ? '<u>up</u>' : ''}` : ''}<i>${n} × ${esc(p.range)}</i></span></button></li>`;
 }
 function renderPlan() {
-  const el = $('#fxPlan'); let id = idOn(today()), title = 'Today’s lifts';
-  if (!id || !PROGRAM[id].ex.length) { const at = n => idOn(dayAt(today(), n)); let n = 1; while (n < 14 && !(at(n) && PROGRAM[at(n)].ex.length)) n++; id = at(n) || byDay(1); title = `${META[id].name}, ${n === 1 ? 'tomorrow' : DAYNAME[parse(dayAt(today(), n)).getDay()]}`.replace(/(Upper|Lower) /, '$1\u00a0'); }
-  const P = PROGRAM[id], Q = sess(id), open = el.dataset.open === '1', few = innerWidth >= 1000 ? 8 : title === 'Today’s lifts' ? 5 : 3, list = open ? Q.L : Q.L.slice(0, few);
-  el.dataset.kind = P.kind; el.dataset.id = id;
-  el.innerHTML = `<div class="fx-cardhead"><h2>${title}</h2><span>${Q.L.reduce((s, x) => s + x.n, 0)} sets</span></div>${readyNote(id)}${sessNote(Q)}<div class="fx-stage" data-cap data-demo="${esc(list.map(x => x.e.name).join('|'))}"></div><ol class="fx-lifts">${list.map(x => planRow(x, id)).join('')}</ol>${Q.L.length > few ? `<button class="fx-text" data-more>${open ? 'Show fewer' : `Show all ${Q.L.length}`}</button>` : ''}`;
+  const el = $('#fxPlan'), id = idOn(today()), lifts = id && PROGRAM[id].ex.length; el.dataset.kind = id ? PROGRAM[id].kind : 'rest'; el.dataset.id = id || restId(new Date().getDay()); if (!lifts) return planOther(el, id);
+  const Q = sess(id), open = el.dataset.open === '1', few = innerWidth >= 1000 ? 8 : 5, list = open ? Q.L : Q.L.slice(0, few);
+  el.innerHTML = `<div class="fx-cardhead"><h2>Today’s lifts</h2><span>${Q.L.reduce((s, x) => s + x.n, 0)} sets</span></div>${readyNote(id)}${sessNote(Q)}<div class="fx-stage" data-cap data-demo="${esc(list.map(x => x.e.name).join('|'))}"></div><ol class="fx-lifts">${list.map(x => planRow(x, id)).join('')}</ol>${Q.L.length > few ? `<button class="fx-text" data-more>${open ? 'Show fewer' : `Show all ${Q.L.length}`}</button>` : ''}`;
+  if (FM()) FM().scan();
+}
+/* boxing and rest days show their own session. The next lifting day is one line under it. */
+function planOther(el, id) {
+  const at = n => idOn(dayAt(today(), n)); let n = 1; while (n < 14 && !(at(n) && PROGRAM[at(n)].ex.length)) n++; const nx = at(n) || byDay(1), when = n === 1 ? 'tomorrow' : 'on ' + new Date(dayAt(today(), n) + 'T12:00').toLocaleDateString('en-GB', { weekday: 'long' });
+  const N = notesOf(id || 'rest-wed').sections, min = h => (h.match(/\d+ MIN/) || [''])[0].toLowerCase(), rows = N.filter(x => !/^MOBILITY FLOW/.test(x.h)).map(x => [nice(x.h.replace(/ · .*/, '')), min(x.h)]);
+  el.innerHTML = `<div class="fx-cardhead"><h2>${id ? 'Today’s class' : 'Today’s mobility'}</h2><span>${id ? PROGRAM[id].dur.toLowerCase() : '20 min'}</span></div>${id ? '<div class="fx-stage" data-quiet data-demo="boxing"></div>' : ''}${list2(id ? N[0].items : rows)}<div class="rt-more">${rt(`data-peek="${nx}"`, `Next lifts: ${META[nx].name}`, null, when[0].toUpperCase() + when.slice(1))}</div>`;
   if (FM()) FM().scan();
 }
 /* fuel */
