@@ -9,6 +9,9 @@ const at = f => new URL('./pose/' + f, self.location.href).href;
 async function load() {
   const { PoseLandmarker } = await import('./pose/engine.mjs'), files = { wasmLoaderPath: at('vision_wasm_module_internal.js'), wasmBinaryPath: at('vision_wasm_module_internal.wasm') };
   const make = delegate => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: at('pose_landmarker_lite.task'), delegate }, runningMode: 'VIDEO', numPoses: 2, minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5 });
+  /* where the browser draws in software, the 'graphics chip' route takes about ten times as long per picture as the processor */
+  const soft = () => { try { const g = new OffscreenCanvas(1, 1).getContext('webgl2'); if (!g) return true; const x = g.getExtension('WEBGL_debug_renderer_info'); return /swiftshader|llvmpipe|softpipe|basic render|software/i.test(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER)); } catch { return false; } };
+  if (soft()) { pose = await make('CPU'); return 'CPU'; }
   try { pose = await make('GPU'); return 'GPU'; } catch { pose = await make('CPU'); return 'CPU'; }
 }
 self.onmessage = async ({ data: m }) => {

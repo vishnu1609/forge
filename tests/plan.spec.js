@@ -97,7 +97,7 @@ test('superset: offered with its rest, alternates, short change-over, then full 
   await page.evaluate(() => { localStorage.removeItem('forge_active'); }); await page.reload(); await pass(page, 6000); await start(page, 'upper-b', 'Incline Dumbbell Curl'); await expect(box).toContainText('Split them'); await box.locator('button').click(); await expect(box).toContainText('Pair them'); expect((await stored(page, 'program')).pairs['upper-b']).toEqual([]);
 });
 test('a loaded walk is timed, and the seconds and reps left are saved with the log', async ({ page }) => {
-  await open(page, {}, '#train'); await start(page, 'lower-a', 'Farmer'); await page.locator('[data-px="pace"]').click(); await page.clock.fastForward(3000 + 38200); await page.locator('[data-px="pace"]').click(); await expect(page.locator('.px-breath')).toHaveText('38 s. Tap Done'); await set(page, 30, 40);
+  await open(page, {}, '#train'); await start(page, 'lower-a', 'Farmer'); await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000)); /* a slow computer must not add seconds of its own */ await page.locator('[data-px="pace"]').click(); await page.clock.fastForward(3000 + 38200); await page.locator('[data-px="pace"]').click(); await expect(page.locator('.px-breath')).toHaveText('38 s. Tap Done'); await page.clock.resume(); await set(page, 30, 40);
   await page.locator('[data-px="finish"]').first().click(); await page.locator('[data-px="save"]').click(); await pass(page, 2000); const L = await stored(page, 'workout'); expect(L).toHaveLength(1); expect(L[0]).toMatchObject({ weight: 30, reps: '40', secs: '38' }); expect(L[0].left).toBeUndefined();
 });
 test('reps left are saved, and an old log without them still reads the same', async ({ page }) => {

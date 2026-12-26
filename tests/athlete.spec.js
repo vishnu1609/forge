@@ -42,7 +42,7 @@ test('phase buttons: a tap holds him, the step is shown, and a second tap carrie
   await b.click(); await expect(b).toHaveAttribute('aria-pressed', 'true'); await expect(page.locator('.sh-stage .fm-beat')).toHaveText('Stretch'); await expect(say).toHaveText(await page.evaluate(n => window.forgeHow[n.toLowerCase()].steps[1], BENCH));
   await page.waitForTimeout(700); const k = () => page.evaluate(() => document.querySelector('.sh-stage').forgeNow().k); expect(await k()).toBe(1); await page.waitForTimeout(900); expect(await k()).toBe(1);
   await page.locator('.rep-parts [data-part="3"]').click(); await expect.poll(k).toBe(0); await expect(b).toHaveAttribute('aria-pressed', 'false');
-  await page.locator('.rep-parts [data-part="3"]').click(); await expect(say).toHaveText('Tap a part to hold him there.'); await expect.poll(k).toBeGreaterThan(.2); expect(await page.evaluate(() => { const s = document.querySelector('#fxSheet'); return s.scrollWidth - s.clientWidth; })).toBeLessThanOrEqual(0);
+  await page.locator('.rep-parts [data-part="3"]').click(); await expect(say).toHaveText('Tap a part to hold him there.'); await expect.poll(k, { timeout: 60000 }).toBeGreaterThan(.2); expect(await page.evaluate(() => { const s = document.querySelector('#fxSheet'); return s.scrollWidth - s.clientWidth; })).toBeLessThanOrEqual(0);
 });
 
 test('phase buttons work with reduced motion too', async ({ page }) => {
@@ -88,9 +88,9 @@ test('only the last reps slow down, and a heavy weight leaves the bottom slower'
 });
 
 test('logging a set: the screen changes at once, he re-racks and rests, and skipping the rest brings him straight back', async ({ page }) => {
-  await open(page); await start(page); const mode = () => page.evaluate(() => { const s = document.querySelector('.px-stage').forgeStory; return s && s() && s().mode; }); await expect(page.locator('.px-stage')).toHaveClass(/is-on/, { timeout: 15000 }); await expect.poll(mode, { timeout: 15000 }).toBe('reps');
+  test.slow(); /* without a graphics chip he moves in slow motion */ await open(page); await start(page); const mode = () => page.evaluate(() => { const s = document.querySelector('.px-stage').forgeStory; return s && s() && s().mode; }); await expect(page.locator('.px-stage')).toHaveClass(/is-on/, { timeout: 15000 }); await expect.poll(mode, { timeout: 60000 }).toBe('reps');
   await page.locator('#pxW').fill('20'); const ms = await page.evaluate(() => { const t = performance.now(); document.querySelector('[data-px="log"]').click(); return document.querySelector('.on-rest, .at-rest') ? performance.now() - t : -1; }); expect(ms).toBeGreaterThan(0); expect(ms).toBeLessThan(1000);
-  await expect.poll(mode).toMatch(/finish|cheer|rest/); await expect.poll(mode, { timeout: 12000 }).toBe('rest'); await page.locator('[data-px="skip"]').click(); await expect.poll(mode).toMatch(/setup|reps/); await expect.poll(mode, { timeout: 12000 }).toBe('reps');
+  await expect.poll(mode).toMatch(/finish|cheer|rest/); await expect.poll(mode, { timeout: 60000 }).toBe('rest'); await page.locator('[data-px="skip"]').click(); await expect.poll(mode).toMatch(/setup|reps/); await expect.poll(mode, { timeout: 60000 }).toBe('reps');
 });
 
 test('reduced motion: he stands still, no walking about', async ({ page }) => {
