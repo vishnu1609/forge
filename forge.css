@@ -577,3 +577,4 @@ main .fx-text, main .fx-vol, main .fx-seg button, main select, main input[type="
 /* desktop: what is left to eat and drink fills the right half of the Fuel hero */
 .fu-left { display: none; }
 @media (min-width: 1000px) { .fu-left { position: absolute; z-index: 2; right: max(32px, calc(50% - 558px)); bottom: 44px; display: grid; grid-template-columns: auto auto; gap: 26px 56px; list-style: none; color: #fff; } .fu-left b { display: block; font: 900 72px/.9 var(--disp); letter-spacing: -.02em; } .fu-left i { font: 800 28px/1 var(--disp); letter-spacing: 0; } .fu-left span { display: block; margin-top: 6px; font-size: 16px; } }
+@media (min-width: 1000px) { .jb { padding-inline: max(32px, calc(50% - 558px)); } }
