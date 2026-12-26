@@ -161,7 +161,8 @@ function athlete(host) {
   const part = add({ el: host, draw(t, dt) {
     if (!A3() || A3().failed()) return true;
     const told = tale != null && STY() && !calm() && !host.forgeLink && names.length === 1 && !/farmer|^idle$/i.test(names[0]);
-    const step = STEPS[calm() ? 0 : Q3.n]; drew = true; Q3.mir = calm() ? 1 : clamp01(Q3.mir + (step.mir > Q3.mir ? dt : -dt) * 1.5); fit(c, 2 * step.px, step.px); const W = c.width, H = c.height; if (!W) return false;
+    /* an ordinary monitor has one dot per pixel: draw him at twice the size and let the browser shrink it, so his edges are smooth */
+    const step = STEPS[calm() ? 0 : Q3.n]; drew = true; Q3.mir = calm() ? 1 : clamp01(Q3.mir + (step.mir > Q3.mir ? dt : -dt) * 1.5); fit(c, 2 * step.px, step.px * (Q3.n < 4 && devicePixelRatio < 2 ? 2 / devicePixelRatio : 1)); const W = c.width, H = c.height; if (!W) return false;
     /* between sets he stands and breathes, then the next lift slides in */
     const R = host.forgeRest, want = R && R.left > 8 && !told ? 'idle' : null; if (want !== swap && cur >= 0) { const back = swap; swap = want; load(cur, t); if (back && R && !calm()) c.animate([{ transform: 'translateX(70%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 700, easing: EASE }); } else swap = want;
     const Q = host.forgeLink; if (Q) { if (Q.t !== t) { Q.clk += (Q.t == null ? 0 : Math.min(.1, t - Q.t)) * Q.speed; if (Q.turn != null) { Q.yaw = calm() ? Q.turn : mixTo(Q.yaw, Q.turn, dt); if (Math.abs(Q.turn - Q.yaw) < .004) { Q.yaw = Q.turn; Q.turn = null; } } Q.t = t; } if (grab) Q.yaw = yaw; else { yaw = Q.yaw; vel = 0; } }
