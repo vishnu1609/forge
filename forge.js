@@ -256,7 +256,7 @@ const SUB = { log: 'progress' };
 const ALIAS = { hero: 'today', schedule: 'train', sessions: 'train', sessionsBody: 'train', muscleViz: 'train', nutrition: 'fuel', tracker: 'log', reports: 'progress', roadmap: 'plan' };
 let view = 'today';
 /* one continuous move between two states. kind picks the choreography in forge.css; from/to is an element that travels. */
-let vtOn = false, vtNow = null, down = null;
+let vtOn = false, vtNow = null, vtDo = null, down = null;
 /* The browser's transition layer swallows taps, and a redraw between finger down and up loses them.
    So a tap ends the transition at once, and if no button received it, the one under the finger does.
    A page that is still moving can also slide the button away from a still finger: then the button that was pressed gets the tap. */
@@ -270,9 +270,12 @@ function rescue(e) {
 }
 const TRAVEL = ['travel', 'athlete'], name2 = (l, on) => l.forEach((e, i) => { if (e) e.style.viewTransitionName = on ? TRAVEL[i] : ''; }), both = f => f ? [].concat(f() || []) : [];
 function vt(kind, run, from, to) {
+  /* a change still waiting for its transition goes first. Otherwise it would land after this one, and the older tap would win */
+  if (vtDo) vtDo();
   if (!document.startViewTransition || calm.matches || document.hidden || vtOn) return run();
   const root = document.documentElement, a = both(from); root.dataset.vt = kind; vtOn = true; let b = []; name2(a, true);
-  const t = vtNow = document.startViewTransition(() => { name2(a); run(); b = both(to); name2(b, true); });
+  const step = vtDo = () => { if (vtDo !== step) return; vtDo = null; name2(a); run(); b = both(to); name2(b, true); };
+  const t = vtNow = document.startViewTransition(step);
   const end = () => { vtOn = false; vtNow = null; name2(a); name2(b); root.removeAttribute('data-vt'); }; t.ready.catch(() => {}); t.finished.then(end, end);
 }
 function show(next, opts) {

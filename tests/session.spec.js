@@ -94,3 +94,7 @@ test('a page that moves under a still finger does not lose the tap, and sliding 
   const [x, y] = await aim(); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + 70, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(400); await expect(page.locator(S)).toBeHidden();
   await page.mouse.move(x, y); await page.mouse.down(); await page.evaluate(() => { document.querySelector('#fxLifts').style.marginTop = '45px'; }); await page.mouse.up(); await expect(page.locator(S + 'h1')).toHaveText(name);
 });
+test('two page changes at once: the last tap wins, however slow the first one is to draw', async ({ page }) => {
+  await open(page, ok(), { hash: '#train' }); const seen = await page.evaluate(async () => { const go = v => document.querySelector(`#fxNav [data-go="${v}"]:not(.fx-brand)`).click(); go('progress'); go('health'); await new Promise(r => setTimeout(r, 1500)); return [document.body.dataset.view, location.hash]; }); expect(seen).toEqual(['health', '#health']);
+  await page.locator('#fxNav [data-go="train"]:not(.fx-brand)').click(); await expect(page.locator('body')).toHaveAttribute('data-view', 'train');
+});
