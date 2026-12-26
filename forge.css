@@ -574,3 +574,6 @@ body { overflow-x: clip !important; overflow-y: visible !important; }
 /* nothing you tap is smaller than 48 px */
 main .fx-text, main .fx-vol, main .fx-seg button, main select, main input[type="range"], main [data-side], main [data-water] { min-height: 48px !important; } main [data-water] { min-width: 48px; }
 .welcome-card { position: relative; } .welcome-x { position: absolute; top: 8px; right: 8px; z-index: 2; width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 12px; background: none; color: #fff; cursor: pointer; } .welcome-x svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+/* desktop: what is left to eat and drink fills the right half of the Fuel hero */
+.fu-left { display: none; }
+@media (min-width: 1000px) { .fu-left { position: absolute; z-index: 2; right: max(32px, calc(50% - 558px)); bottom: 44px; display: grid; grid-template-columns: auto auto; gap: 26px 56px; list-style: none; color: #fff; } .fu-left b { display: block; font: 900 72px/.9 var(--disp); letter-spacing: -.02em; } .fu-left i { font: 800 28px/1 var(--disp); letter-spacing: 0; } .fu-left span { display: block; margin-top: 6px; font-size: 16px; } }
