@@ -235,7 +235,7 @@ function body(which) {
 function paint(host, lit) {
   host.textContent = '';
   ['front', 'back'].forEach(v => {
-    const s = body(v);
+    const s = body(v); $$('.skin', s).forEach(k => { k.style.fill = '#4a4e59'; });
     $$('[data-group]', s).forEach(g => {
       const k = g.dataset.group, a = lit[k] || 0;
       const col = LOWER.has(k) ? 'var(--lower)' : k === 'core' || k === 'obliques' ? '#f2f2f4' : 'var(--upper)';
