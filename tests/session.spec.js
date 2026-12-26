@@ -84,3 +84,8 @@ test('all four screens fit a small phone with big targets', async ({ page, isMob
   await page.setViewportSize(isMobile ? { width: 375, height: 667 } : { width: 1280, height: 800 }); await open(page, ok(), {}); const look = async () => { expect(await page.evaluate(() => ({ wide: document.documentElement.scrollWidth - innerWidth > 0, bad: [...document.querySelectorAll('#fxSheet button')].filter(b => b.offsetParent && (b.getBoundingClientRect().height < 44 || b.scrollWidth > b.clientWidth + 1 || !(b.getAttribute('aria-label') || b.textContent).trim())).map(b => b.textContent) }))).toEqual({ wide: false, bad: [] }); };
   await change(page, 'time'); await look(); await page.locator(S + '[data-v="20"]').click(); await look(); await page.reload(); await change(page, 'home'); await look(); await page.reload(); await page.locator('#hero [data-start]').click(); await hurts(page, 's'); await look();
 });
+
+for (const [what, ev] of [['new data arrives', () => dispatchEvent(new Event('forge:data'))], ['the entrance plays', () => dispatchEvent(new CustomEvent('forge:view', { detail: 'today' }))]]) test(`a tap on Today still counts when ${what} under the finger`, async ({ page }) => {
+  await open(page, ok()); const b = page.locator('[data-dc="change"]'); await b.evaluate(e => { e.scrollIntoView({ block: 'center', behavior: 'instant' }); }); await page.waitForTimeout(900); const r = await b.boundingBox();
+  await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await page.mouse.down(); await page.evaluate(ev); await page.evaluate(() => new Promise(q => requestAnimationFrame(() => requestAnimationFrame(q)))); await page.mouse.up(); await expect(page.locator(S)).toBeVisible();
+});

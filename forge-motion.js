@@ -290,7 +290,7 @@ function scan() {
 function onView(v) {
   scan(); if (calm()) return;
   const h = $(`main > .fx-hero[data-view="${v}"] h1 span`) || $(`main > header[data-view="${v}"] h1`); if (h) { delete h.dataset.split; h.textContent = h.textContent; letters(h); }
-  const ht = $(`main > .fx-hero[data-view="${v}"] .fx-herotext`); if (ht) { grow('.fx-sub, .fx-facts, .fx-row > *', ht, [{ transform: 'translateY(26px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 70); if (v === 'today' && hero) hero.wake(); }
+  const ht = $(`main > .fx-hero[data-view="${v}"] .fx-herotext`); if (ht) { grow('.fx-sub, .fx-facts, .fx-row > *', ht, [{ transform: 'translateY(12px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 70); /* a short way only: a button that jumps out from under a finger loses the tap */ if (v === 'today' && hero) hero.wake(); }
   $$(`main > [data-view="${v}"] .fx-card, main > [data-view="${v}"] .fx-menu li, main > [data-view="${v}"] .sb, main > [data-view="${v}"] .macro-ring-card, main > [data-view="${v}"] .meal-card, main > [data-view="${v}"] .phase-card`).forEach(c => { cards.unobserve(c); cards.observe(c); });
 }
 

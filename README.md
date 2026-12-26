@@ -47,7 +47,7 @@ flowchart LR
 | Camera | The real pose model counts drawn squats; the counting rules run on recorded and generated movement | `camera` |
 | Pictures | 54 lifts in 4 phases each: a baseline picture, and every joint within 1% of body height | `visual` |
 
-Counts from `npx playwright test --list`: **717 test runs** (347 on a phone size, 314 on desktop, 56 for pictures and poses). Some are skipped on desktop because they only make sense once or on touch.
+Counts from `npx playwright test --list`: **721 test runs** (349 on a phone size, 316 on desktop, 56 for pictures and poses). Some are skipped on desktop because they only make sense once or on touch.
 
 Choices worth knowing:
 

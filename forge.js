@@ -1322,9 +1322,12 @@ document.addEventListener('DOMContentLoaded', () => {
   P().addEventListener('input', e => { if (A && (e.target.id === 'pxW' || e.target.id === 'pxR')) { readInputs(); drawLoad(); } });
   P().addEventListener('focusin', e => { if (e.target.matches('input')) e.target.select(); });
   P().addEventListener('keydown', e => { if (e.key === 'Escape' && A) { if (sheet) { sheet = null; drawPlayer(); } else if ($('#pxFoot')) playerClick($('[data-px="min"]', P())); } });
-  window.addEventListener('forge:data', () => { if (!A && !S) render(); });
+  /* new data never redraws the page under a finger: the button would be replaced and the tap lost. It waits until the tap is over */
+  let finger = false, due = null; const calmly = f => () => { if (finger) due = f; else f(); }, tapped = () => setTimeout(() => { finger = false; const f = due; due = null; if (f) f(); }, 60);
+  document.addEventListener('pointerdown', () => { finger = true; }, true); for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, tapped, true);
+  window.addEventListener('forge:data', calmly(() => { if (!A && !S) render(); }));
   const redo = () => { if (A || S) return; if (view === 'today') renderPlan(); else if (view === 'train') renderTrain(); if (FM()) FM().scan(); };
-  window.addEventListener('forge:ready', redo);
+  window.addEventListener('forge:ready', calmly(redo));
   document.addEventListener('click', e => { if (!e.target.closest('[data-ease]')) return; const r = decision(); called = null; DY().set({ [today()]: { pick: r && r.own && r.v === 'push' ? null : 'push' } }); called = null; redo(); if (view === 'today') renderHero(); const b = $$('[data-ease]').find(x => x.offsetParent); if (b) b.focus({ preventScroll: true }); });
   window.addEventListener('popstate', () => { if (skipPop) { skipPop = false; return; } if (S) { if (mayClose()) hideSheet(); else window.history.pushState({ sheet: 1 }, ''); return; } route(true); });
   $('#fxSheet').addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });

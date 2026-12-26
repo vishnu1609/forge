@@ -36,11 +36,11 @@ const PROGRAM = {
       muscles: "Upper traps — YOKE BUILDER",
       cue: "<strong>Shrug STRAIGHT UP — not back, not rolling. Squeeze traps 2s at top.</strong> Go heavy. Barbell lets you load more than DBs. 3 sets here + 4 on Thu = 7 direct sets/week for a thick yoke." },
     { name: "Plate Neck Extension (face down)", equip: "Flat Bench · Weight Plate · Towel", sets: 3, reps: "15-20", tempo: "2-0-1-1", rest: 45,
-      muscles: "Neck flexors · SCM · deep cervical flexors",
-      cue: "<strong>Lie face DOWN, head off edge. Plate on back of head. Nod chin to chest, lower slowly.</strong> Start LIGHT (2.5-5 kg). A thick neck at 6'1\" completely changes how your physique reads. <span class=\"ttag\" style=\"background:rgba(255,45,120,0.15);color:#ff2d78;border-color:rgba(255,45,120,0.3);\">NECK</span>" },
-    { name: "Plate Neck Curl (face up)", equip: "Flat Bench · Weight Plate · Towel", sets: 3, reps: "15-20", tempo: "2-0-1-1", rest: 45,
       muscles: "Neck extensors · upper traps · splenius capitis",
-      cue: "<strong>Lie face UP, head off edge. Plate on forehead. Extend head up, lower slowly.</strong> Balances neck curl. Ties into upper traps for the yoke. <span class=\"ttag\" style=\"background:rgba(255,45,120,0.15);color:#ff2d78;border-color:rgba(255,45,120,0.3);\">NECK</span>" }
+      cue: "<strong>Lie face DOWN, head off edge. Plate on back of head. Lift the head back until it is level with your body, lower slowly.</strong> Start LIGHT (2.5-5 kg). A thick neck at 6'1\" completely changes how your physique reads. <span class=\"ttag\" style=\"background:rgba(255,45,120,0.15);color:#ff2d78;border-color:rgba(255,45,120,0.3);\">NECK</span>" },
+    { name: "Plate Neck Curl (face up)", equip: "Flat Bench · Weight Plate · Towel", sets: 3, reps: "15-20", tempo: "2-0-1-1", rest: 45,
+      muscles: "Neck flexors · SCM · deep cervical flexors",
+      cue: "<strong>Lie face UP, head off edge. Plate on forehead. Tuck the chin and curl it toward your chest, lower slowly.</strong> Balances the neck extension. Ties into upper traps for the yoke. <span class=\"ttag\" style=\"background:rgba(255,45,120,0.15);color:#ff2d78;border-color:rgba(255,45,120,0.3);\">NECK</span>" }
   ] },
   'lower-a': { dur: "65 MIN", ex: [
     { name: "Barbell Back Squat (high bar)", equip: "Barbell · Squat Rack · STRENGTH", sets: 4, reps: "4-6", tempo: "3-1-1-0", rest: 180,

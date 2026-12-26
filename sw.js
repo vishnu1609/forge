@@ -1,4 +1,4 @@
-const CACHE_NAME = 'forge-v42';
+const CACHE_NAME = 'forge-v43';
 const ASSETS = [
   './',
   './index.html',
