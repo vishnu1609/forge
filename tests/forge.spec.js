@@ -48,6 +48,9 @@ test.describe('App', () => {
     expect(await page.evaluate(() => window.forgeData.PROGRAM['upper-b'].ex.map(e => e.name))).toContain('Chest-Supported Row (machine or DB)');
   });
 
+  for (const how of ['Close', 'Skip', 'LET\'S GO']) test(`first visit: ${how} closes the welcome, and it stays closed`, async ({ page }) => {
+    await page.goto('./'); const modal = page.locator('#welcomeModal'); await expect(modal).toHaveClass(/open/); const b = modal.getByRole('button', { name: how }), r = await b.boundingBox(); expect(Math.min(r.width, r.height)).toBeGreaterThanOrEqual(44); await b.click(); await expect(modal).not.toHaveClass(/open/); await page.reload(); await page.waitForTimeout(1500); await expect(modal).not.toHaveClass(/open/);
+  });
   test('first visit shows welcome, closes on backdrop tap', async ({ page }) => {
     await page.goto('./');
     const modal = page.locator('#welcomeModal');
