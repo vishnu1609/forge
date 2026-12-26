@@ -588,3 +588,5 @@ main .fx-text, main .fx-vol, main .fx-seg button, main select, main input[type="
   #fxStr { grid-column: 1 / span 7; } #fxCal { grid-column: 8 / span 5; grid-row: span 2; } #fxBody { grid-column: 1 / span 7; grid-row: span 2; } #fxRecs { grid-column: 8 / span 5; }
 }
 @media (min-width: 1000px) { #fxFuelHero .fx-sub { margin-top: 30px; } #fxWater { display: flex; flex-direction: column; } #fxWater .fx-pool { flex: 1 0 180px; } } #fxLevels .fx-note + .fx-go { margin-top: 14px; }
+/* the condensed face draws very narrow spaces: "Upper A" read as "UpperA" */
+h1, h2, h3, .fx-sub, .nx b, .mm-top p { word-spacing: .08em; }
