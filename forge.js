@@ -239,7 +239,7 @@ function paint(host, lit) {
     $$('[data-group]', s).forEach(g => {
       const k = g.dataset.group, a = lit[k] || 0;
       const col = LOWER.has(k) ? 'var(--lower)' : k === 'core' || k === 'obliques' ? '#f2f2f4' : 'var(--upper)';
-      $$('.muscle, .muscle-deep', g).forEach(m => { m.style.fill = a ? `color-mix(in oklab, ${col} ${Math.round(18 + a * 82)}%, #1d1e23)` : k === 'none' ? '#17181c' : '#24262c'; m.style.stroke = '#0c0c0e'; m.style.opacity = 1; });
+      $$('.muscle, .muscle-deep', g).forEach(m => { m.style.fill = a ? `color-mix(in oklab, ${col} ${Math.round(30 + a * 70)}%, #3d414b)` : k === 'none' ? '#4a4e59' : '#666b78'; m.style.stroke = '#111114'; m.style.opacity = 1; });
       $$('.highlight', g).forEach(h => { h.style.opacity = a * .18; });
     });
     host.append(s);
