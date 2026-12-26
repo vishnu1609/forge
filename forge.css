@@ -50,7 +50,7 @@ body[data-view="today"] #hero.fx-hero { display: block !important; }
 [data-kind="lower"] .fx-cat { --e: #7fe0fb; }
 [data-kind="rest"] .fx-cat { --k: #6d7480; --e: var(--upper); }
 [data-kind="box"] .fx-cat { --k: #c9ccd4; }
-#hero .fx-cat { top: calc(var(--safe-t) - 8px); right: -16vw; width: min(108vw, 560px); }
+#hero .fx-cat { top: calc(var(--safe-t) - 30px); right: -16vw; width: min(108vw, 560px); }
 #hero::after { content: ''; position: absolute; inset: 26% 0 0; z-index: 1; background: linear-gradient(transparent, var(--ink) 62%); pointer-events: none; }
 .fx-herobar { position: absolute; z-index: 3; inset: calc(14px + var(--safe-t)) 16px auto; display: flex; justify-content: space-between; align-items: center; font: 600 15px/1 var(--body); color: #fff; }
 .fx-herobar button { background: rgba(5,5,6,.72); color: #fff; border: 1px solid #55555f; border-radius: 99px; font: 600 14px/1 var(--body); padding: 0 16px; min-height: 48px; cursor: pointer; }
