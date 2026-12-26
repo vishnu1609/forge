@@ -714,6 +714,7 @@ test.describe('Motion graphics', () => {
 
   test('form check: every lift has a drawn mistake, and both athletes show', async ({ page }) => {
     const errors = trackErrors(page); await open(page, '#train'); expect(await page.evaluate(() => Object.values(window.forgeEx).filter(e => window.forgeHow[e.name.toLowerCase()] && !window.forgeAthlete.flaw(e.name)).map(e => e.name))).toEqual([]);
+    await page.locator('#fxPick [data-pick]').first().click(); /* Monday: Saturday has no lifts */
     await page.locator('#fxLifts [data-lift]').first().click(); await page.getByRole('button', { name: 'Check my form' }).click(); for (const s of ['#fcGood', '#fcBad']) await expect(page.locator(s)).toHaveClass(/is-on/, { timeout: 15000 });
     await expect(page.locator('.fc[data-side="Bad"] span')).not.toBeEmpty(); await page.locator('[data-fc="0"]').click(); await expect(page.locator('[data-fc="0"]')).toHaveAttribute('aria-pressed', 'true'); await page.locator('[data-fcturn="90"]').click(); await page.waitForTimeout(1200);
     expect(await page.evaluate(() => { const c = document.querySelector('#fcGood canvas'), d = document.querySelector('#fcBad canvas'); return c.toDataURL() === d.toDataURL(); })).toBe(false); await noHorizontalScroll(page); await page.getByRole('button', { name: 'Got it' }).click(); await expect(page.locator('.fc')).toHaveCount(0); expect(errors).toEqual([]);

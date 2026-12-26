@@ -100,7 +100,7 @@ async function server(state) {
 test('weak gym signal: a server that never answers does not hold the app up', async ({ browser }) => {
   const state = { root: process.env.FORGE_ROOT }, s = await server(state), c = await phone(browser, {}, { baseURL: s.url }); try {
     let p = await go(c); await kept(p); await p.close(); state.silent = true; s.drop(); p = await c.newPage(); const t = Date.now(); p.goto('./#train').catch(() => {});
-    await expect(p.locator('#fxLifts [data-lift]').first()).toBeVisible({ timeout: 6000 }); expect(Date.now() - t).toBeLessThan(6000);
+    await expect(p.locator('#fxPick [data-pick]').first()).toBeVisible({ timeout: 6000 }); expect(Date.now() - t).toBeLessThan(6000);
   } finally { await c.close(); s.stop(); }
 });
 

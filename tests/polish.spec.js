@@ -79,3 +79,12 @@ test('Today’s card always shows today’s own session: lifts, boxing or mobili
   for (const [d, title, first, next, when] of want) { await page.clock.setFixedTime(new Date(`2026-12-${d}T08:00:00`)); await page.reload(); await pass(page, 3000); await expect(c.locator('h2')).toHaveText(title); await expect(c.locator('li').first()).toContainText(first); await expect(c.locator('.rt-row')).toHaveCount(next ? 1 : 0); if (next) { await expect(c.locator('.rt-row')).toContainText('Next lifts: ' + next); await expect(c.locator('.rt-row i')).toHaveText(when); await expect(c).not.toContainText('Bench Press'); } }
   await page.clock.setFixedTime(new Date('2026-12-26T08:00:00')); await page.reload(); await pass(page, 3000); await c.locator('.rt-row').click(); await expect(page.locator('#fxTrainHero h1')).toHaveText(/Upper A/i);
 });
+test('wide screen: hero, jump bar and cards share one column, and no row is left half empty', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 }); await open(page, {}, { at: '08:00' });
+  for (const v of ['today', 'fuel', 'progress']) { await page.evaluate(v => { location.hash = v; }, v); await pass(page, 1500);
+    const r = await page.evaluate(v => { const seen = e => e && e.offsetParent, box = e => { let x = 0, y = 0, n = e; while (n) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; } return [x, y, x + e.offsetWidth, y + e.offsetHeight]; }, g = [...document.querySelectorAll('.fx-grid')].find(seen), c = [...g.children].filter(seen).map(box), L = Math.min(...c.map(b => b[0])), R = Math.max(...c.map(b => b[2])), top = Math.min(...c.map(b => b[1])), end = Math.max(...c.map(b => b[3]));
+      let gap = 0; for (const x of [L + 60, R - 60]) { let run = 0; for (let y = top; y < end; y += 4) { run = c.some(b => b[0] <= x && b[2] >= x && b[1] <= y && b[3] >= y) ? 0 : run + 4; gap = Math.max(gap, run); } }
+      const t = [...document.querySelectorAll('.fx-herotext')].find(seen), j = document.querySelector('#fxJump button'); return { gap, text: Math.abs(box(t)[0] - L), jump: v === 'progress' ? Math.abs(box(j)[0] - L) : 0 }; }, v);
+    expect(r.gap, v).toBeLessThan(24); expect(r.text, v).toBeLessThan(4); expect(r.jump, v).toBeLessThan(4); }
+  await expect(page.locator('#fxFuelHero .fu-left li')).toHaveCount(4);
+});
