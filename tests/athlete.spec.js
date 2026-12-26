@@ -7,6 +7,8 @@ async function open(page, hash = '#train', store = {}) {
   await page.goto('./' + hash); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 20000 });
 }
 const lift = async (page, name) => { await page.evaluate(n => window.forgeUI.openLift ? window.forgeUI.openLift(n) : document.querySelector(`[data-lift="${n}"]`).click(), name); await expect(page.locator('.sh-stage')).toHaveClass(/is-on/, { timeout: 15000 }); };
+/* Monday's workout, whatever today is: Saturday and rest days have no Start button */
+const start = async page => { await page.locator('#fxPick [data-pick]').first().click(); await page.locator('[data-start]:visible').first().click(); };
 const pic = (page, sel) => page.evaluate(s => { const c = document.querySelector(s), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let i = 0; i < d.length; i += 4) h = (h * 31 + d[i] + d[i + 1] * 3 + d[i + 2] * 7) | 0; return h; }, sel + ' canvas');
 const names = page => page.evaluate(() => [...new Set(Object.values(window.forgeEx).map(e => e.name))]);
 test.afterEach(async ({ page }) => { expect(errs.get(page) || []).toEqual([]); });
@@ -53,7 +55,7 @@ test('form check: one button holds both athletes at the same moment', async ({ p
 });
 
 test('his bar carries the plates for the weight you type', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' }); await open(page); await page.locator('[data-pick="upper-a"], [data-pick]').first().click(); await page.locator('[data-start]:visible').first().click(); await expect(page.locator('#pxW')).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await open(page); await page.locator('[data-pick="upper-a"], [data-pick]').first().click(); await start(page); await expect(page.locator('#pxW')).toBeVisible();
   await page.evaluate(() => { const L = [...document.querySelectorAll('.px-stage')]; return L.length; }); const st = page.locator('.px-stage'), load = () => st.evaluate(e => e.forgeLoad); await expect(st).toHaveClass(/is-on/, { timeout: 15000 });
   await page.locator('#pxW').fill('60'); await expect.poll(async () => (await load()).w).toBe(60); await page.waitForTimeout(250); const a = await pic(page, '.px-stage'); await page.locator('#pxW').fill('100'); await expect.poll(async () => (await load()).w).toBe(100); await page.waitForTimeout(250); expect(await pic(page, '.px-stage')).not.toBe(a);
   const fit = await page.evaluate(() => { const f = document.querySelector('.px-fold').getBoundingClientRect(), b = document.querySelector('#pxFoot').getBoundingClientRect(); return { over: f.bottom - b.top, wide: document.documentElement.scrollWidth - innerWidth }; }); expect(fit.over).toBeLessThanOrEqual(1); expect(fit.wide).toBeLessThanOrEqual(0);
@@ -68,7 +70,7 @@ test('quality steps down when frames are slow, comes back when smooth, and does 
 test('he gets sweatier as sets are logged, and muscles shorten as he lifts', async ({ page }) => {
   await open(page); const f = await page.evaluate(() => { const F = window.forgeAthlete.flex; return { curl: [F('DB Hammer Curl', 1).biceps, F('DB Hammer Curl', 0).biceps], squat: [F('Barbell Back Squat (high bar)', 1).quads, F('Barbell Back Squat (high bar)', 0).quads], bench: [F('Barbell Flat Bench Press', 1).chest, F('Barbell Flat Bench Press', 0).chest], legcurl: [F('Seated Leg Curl', 1).hams, F('Seated Leg Curl', 0).hams] }; });
   for (const k in f) expect(f[k][1], k).toBeGreaterThan(f[k][0] + .15);
-  await page.locator('[data-start]:visible').first().click(); await expect(page.locator('#pxW')).toBeVisible(); const sweat = () => page.evaluate(() => document.querySelector('.px-stage').forgeSweat); expect(await sweat()).toBe(0); await page.locator('#pxW').fill('20'); await page.locator('[data-px="log"]').click(); await expect.poll(sweat).toBeGreaterThan(0);
+  await start(page); await expect(page.locator('#pxW')).toBeVisible(); const sweat = () => page.evaluate(() => document.querySelector('.px-stage').forgeSweat); expect(await sweat()).toBe(0); await page.locator('#pxW').fill('20'); await page.locator('[data-px="log"]').click(); await expect.poll(sweat).toBeGreaterThan(0);
 });
 
 /* ───────── phase 9: he moves like a person ───────── */
@@ -86,11 +88,11 @@ test('only the last reps slow down, and a heavy weight leaves the bottom slower'
 });
 
 test('logging a set: the screen changes at once, he re-racks and rests, and skipping the rest brings him straight back', async ({ page }) => {
-  await open(page); await page.locator('[data-start]:visible').first().click(); const mode = () => page.evaluate(() => { const s = document.querySelector('.px-stage').forgeStory; return s && s() && s().mode; }); await expect(page.locator('.px-stage')).toHaveClass(/is-on/, { timeout: 15000 }); await expect.poll(mode, { timeout: 15000 }).toBe('reps');
+  await open(page); await start(page); const mode = () => page.evaluate(() => { const s = document.querySelector('.px-stage').forgeStory; return s && s() && s().mode; }); await expect(page.locator('.px-stage')).toHaveClass(/is-on/, { timeout: 15000 }); await expect.poll(mode, { timeout: 15000 }).toBe('reps');
   await page.locator('#pxW').fill('20'); const ms = await page.evaluate(() => { const t = performance.now(); document.querySelector('[data-px="log"]').click(); return document.querySelector('.on-rest, .at-rest') ? performance.now() - t : -1; }); expect(ms).toBeGreaterThan(0); expect(ms).toBeLessThan(1000);
   await expect.poll(mode).toMatch(/finish|cheer|rest/); await expect.poll(mode, { timeout: 12000 }).toBe('rest'); await page.locator('[data-px="skip"]').click(); await expect.poll(mode).toMatch(/setup|reps/); await expect.poll(mode, { timeout: 12000 }).toBe('reps');
 });
 
 test('reduced motion: he stands still, no walking about', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' }); await open(page); await page.locator('[data-start]:visible').first().click(); await expect(page.locator('.px-stage')).toHaveClass(/is-on/, { timeout: 15000 }); expect(await page.evaluate(() => document.querySelector('.px-stage').forgeStory())).toBeNull(); let a; await expect.poll(async () => { const was = a; a = await pic(page, '.px-stage'); return a === was; }, { intervals: [1200] }).toBe(true); await page.waitForTimeout(1500); expect(await pic(page, '.px-stage')).toBe(a);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await open(page); await start(page); await expect(page.locator('.px-stage')).toHaveClass(/is-on/, { timeout: 15000 }); expect(await page.evaluate(() => document.querySelector('.px-stage').forgeStory())).toBeNull(); let a; await expect.poll(async () => { const was = a; a = await pic(page, '.px-stage'); return a === was; }, { intervals: [1200] }).toBe(true); await page.waitForTimeout(1500); expect(await pic(page, '.px-stage')).toBe(a);
 });
