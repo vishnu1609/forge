@@ -331,10 +331,10 @@ test.describe('App shell and workout mode', () => {
     await open(page, '#train'); const names = id => page.evaluate(i => window.forgeData.PROGRAM[i].ex.map(e => e.name), id);
     expect(await names('upper-b')).toContain('High-to-Low Cable Fly'); expect(await names('lower-b')).not.toContain('High-to-Low Cable Fly'); expect((await names('lower-b')).length).toBe(10);
     const set = (w, done) => ({ w, r: 10, done }), x = (name, done) => ({ name, why: '', range: '10-12', sets: [set(40, done)] });
-    await page.evaluate(a => localStorage.setItem('forge_active', JSON.stringify(a)), { id: 'upper-b', date: day(0), start: Date.now() - 6e4, idx: 1, rest: null, ex: [x('EZ Bar Curl (wide grip)', true), x('Seated Cable Row', true)] });
+    await page.evaluate(a => localStorage.setItem('forge_active', JSON.stringify(a)), { id: 'upper-b', date: day(0), start: Date.now() - 6e4, idx: 1, rest: null, ex: [x('EZ Bar Curl (wide grip)', true), x('Chest-Supported Row (machine or DB)', true)] });
     await page.reload(); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 15000 }); await page.locator('#fxResume').click();
-    await expect(page.locator('#fxPlayer')).toContainText('Seated Cable Row');
-    const a = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_active'))); expect(a.ex.length).toBe(12); expect(a.ex[a.idx].sets[0].done).toBe(true); expect(a.gone.map(g => g.name)).toEqual(['EZ Bar Curl (wide grip)']);
+    await expect(page.locator('#fxPlayer')).toContainText('Chest-Supported Row');
+    const a = await page.evaluate(() => JSON.parse(localStorage.getItem('forge_active'))); expect(a.ex.length).toBe(11); expect(a.ex[a.idx].sets[0].done).toBe(true); expect(a.gone.map(g => g.name)).toEqual(['EZ Bar Curl (wide grip)']);
   });
 
   test('a quick second tap during a page animation still counts', async ({ page }) => {
@@ -344,7 +344,7 @@ test.describe('App shell and workout mode', () => {
   });
 
   test('old names of the two neck lifts still find their history', async ({ page }) => {
-    await open(page, '#train', { workout: [{ date: day(-7), session: 'Upper A (Push)', exercise: 'Plate Neck Curl (prone on bench)', weight: 7.5, sets: 2, reps: '20,20', id: 3 }] });
+    await open(page, '#train', { workout: [{ date: day(-7), session: 'Upper A (Push)', exercise: 'Plate Neck Curl (prone on bench)', weight: 7.5, sets: 2, reps: '18,18', id: 3 }] });
     expect(await page.evaluate(() => Object.values(window.forgeEx).filter(e => /neck/i.test(e.name)).map(e => e.name).sort())).toEqual(expect.arrayContaining(['Plate Neck Extension (face down)']));
     const id = await page.evaluate(() => document.querySelector('[data-pick="upper-a"]') && 'upper-a'); await page.locator(`[data-pick="${id}"]`).first().click(); await expect(page.locator('#fxTrainHero [data-start]')).toHaveAttribute('data-start', id);
     const row = page.locator('#fxLifts [data-lift="Plate Neck Extension (face down)"]');
@@ -679,7 +679,7 @@ test.describe('Motion graphics', () => {
   const openWith = async (page, hash, data) => { await page.addInitScript(d => { for (const k in d) if (!localStorage.getItem('forge_' + k)) localStorage.setItem('forge_' + k, JSON.stringify(d[k])); }, data); await open(page, hash); };
   const week = { workout: [[BENCH, 80], ['Cable Fly (mid-height)', 20]].map(([exercise, weight], i) => ({ date: day(0), session: 'Upper A (Push)', exercise, weight, sets: 3, reps: '8,8,8', id: i + 1 })) };
   test('muscle map: sets and lifts per muscle, picked from the list or by tapping the body', async ({ page }) => {
-    const errors = trackErrors(page); await openWith(page, '#progress', week); const info = page.locator('#fxMuscle'); await expect(info).toContainText('Chest'); await expect(info).toContainText('6 of 14 sets'); await expect(info).toContainText('3 sets at 80 kg');
+    const errors = trackErrors(page); await openWith(page, '#progress', week); const info = page.locator('#fxMuscle'); await expect(info).toContainText('Chest'); await expect(info).toContainText('6 of 12 sets'); await expect(info).toContainText('3 sets at 80 kg');
     await page.locator('[data-muscle="quads"]').click(); await expect(info).toContainText('Quads'); await expect(info).toContainText('Still to come'); await expect(page.locator('[data-muscle="quads"]')).toHaveAttribute('aria-pressed', 'true');
     const m = page.locator('#fxMap'); await m.scrollIntoViewIfNeeded(); await expect(m).toHaveClass(/is-on/, { timeout: 15000 }); await page.locator('[data-side="0"]').click(); await page.waitForTimeout(1200);
     const b = await m.boundingBox(); for (const y of [.30, .33, .27, .36]) { await page.mouse.click(b.x + b.width * .5, b.y + b.height * y); if (!/Quads/.test(await info.textContent())) break; } await expect(info).not.toContainText('Quads'); await noHorizontalScroll(page); expect(errors).toEqual([]);

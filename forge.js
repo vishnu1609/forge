@@ -70,19 +70,21 @@ function groupsOf(text) {
   return GROUPS.map(([g, re]) => [g, text.search(re)]).filter(x => x[1] >= 0).sort((a, b) => a[1] - b[1]).map(x => x[0]);
 }
 const PROGRAM = {}, EX = {}, DATA = window.forgeData;
+function readLift({ reps, ...d }, kind) {
+  const m = reps.match(/^(\d+)(?:-(\d+))?\s*(.*)$/), at = d.name + ' ' + d.equip, bar = /\bbarbell\b|EZ (curl )?bar/i.test(at), add = d.cue.replace(/<[^>]+>/g, '').match(/add\s+([\d.]+)\s*kg/i);
+  return {
+    ...d, lo: +m[1], hi: +(m[2] || m[1]), unit: m[3], meters: /^m\b/.test(m[3]), bar, barKg: /EZ/i.test(at) ? 10 : 20, db: !bar && /dumbbell|\bDBs?\b/i.test(at),
+    body: /bodyweight|dip belt|\bmat\b/i.test(d.equip), step: add ? +add[1] : 2.5, groups: groupsOf(d.muscles.replace(/RIR [\d-]+ · /, '')), kind
+  };
+}
 function readProgram() {
   for (const id in META) {
     const D = DATA.PROGRAM[id]; if (!D) continue;
-    const ex = D.ex.map(({ reps, ...d }) => {
-      const m = reps.match(/^(\d+)(?:-(\d+))?\s*(.*)$/), at = d.name + ' ' + d.equip, bar = /\bbarbell\b|EZ (curl )?bar/i.test(at), add = d.cue.replace(/<[^>]+>/g, '').match(/add\s+([\d.]+)\s*kg/i);
-      return {
-        ...d, lo: +m[1], hi: +(m[2] || m[1]), unit: m[3], meters: /^m\b/.test(m[3]), bar, barKg: /EZ/i.test(at) ? 10 : 20, db: !bar && /dumbbell|\bDBs?\b/i.test(at),
-        body: /bodyweight|dip belt|\bmat\b/i.test(d.equip), step: add ? +add[1] : 2.5, groups: groupsOf(d.muscles.replace(/RIR [\d-]+ · /, '')), kind: META[id].kind
-      };
-    });
+    const ex = D.ex.map(d => readLift(d, META[id].kind));
     PROGRAM[id] = { id, ...META[id], dur: D.dur, ex };
     ex.forEach(e => { if (!EX[key(e.name)]) EX[key(e.name)] = e; });
   }
+  DATA.RETIRED.forEach(d => { if (!EX[key(d.name)]) EX[key(d.name)] = readLift(d, 'upper'); });
   window.forgeEx = EX;
   /* lifts he used to do: old logs still count, and they are offered when the new machine is busy */
   for (const [old, now, equip] of [['Cable Fly (mid-height)', 'Pec Deck Fly', 'Cable · D-Handles · Mid Pulleys'], ['Standing Cable Reverse Fly', 'Reverse Pec Deck Fly', 'Cable · D-Handles · Mid Pulleys · Standing']]) {
@@ -109,7 +111,7 @@ const e1rm = (w, r) => r <= 1 ? w : w * (1 + r / 30);
 const best = hist => hist.reduce((b, h) => { h.sets.forEach(s => { b.w = Math.max(b.w, s.w); b.e = Math.max(b.e, e1rm(s.w, s.r)); b.r[s.w] = Math.max(b.r[s.w] || 0, s.r); }); return b; }, { w: 0, e: 0, r: {} });
 
 const PHASES = [[1, 4, 'Aggressive cut'], [5, 8, 'Cut and hypertrophy'], [9, 10, 'Diet break'], [11, 17, 'Moderate cut'], [18, 24, 'Slow cut'], [25, 28, 'Mini bulk'], [29, 32, 'Recomposition']];
-const DELOAD = [14, 20], RU = () => window.forgeRules;
+const DELOAD = [7, 14, 20], RU = () => window.forgeRules;
 /* a set more or less, or a new rep range, that he agreed to. Anything out of bounds is ignored. The same change gives the same object back, so lists can be compared */
 const TUNED = new Map();
 function tuned(e) {
@@ -169,9 +171,11 @@ function plan(ex, full, then) {
   const range = (ex.lo === ex.hi ? ex.lo : ex.lo + '–' + ex.hi) + unit;
   if (!last) return { sets, w: null, range, why: ex.body ? 'First time logging this. Bodyweight is fine.' : `First time logging this. Pick a weight you could lift ${ex.hi + 2} times.` };
   const w = Math.max(...last.sets.map(s => s.w)), top = last.sets.filter(s => s.w === w);
+  /* a reset or new rep range you accepted counts in a lighter week too, or the old weight would come back and the change would be lost */
+  const half = deload ? 'Deload week: half the sets. ' : '';
+  const R = resets()[key(ex.name)]; if (R && R.w > 0 && last.date <= R.date && R.date <= today()) return { sets, w: R.w, range, last, r: ex.hi, why: half + `Reset: ${kg(R.w)} kg for ${ex.hi} clean reps. Then build back up past ${kg(R.from)} kg.` };
+  if (ex.rangeAt && last.date <= ex.rangeAt) { const est = Math.max(0, ...RU().sessions(h.slice(0, 3)).map(p => p.y)), mid = Math.round((ex.lo + ex.hi) / 2), aim = w > 0 ? RU().load(est, mid, ex.step, ex.bar ? ex.barKg : ex.step) : w, to = ease || deload ? Math.min(aim, w) : aim; return { sets, w: to, range, last, r: mid, why: half + `New reps: ${range} instead of ${ex.base.lo}–${ex.base.hi}.${to > 0 ? ` ${kg(to)} kg should suit them.` : ''}` }; }
   if (deload) return { sets, w, range, last, why: 'Deload week: half the sets, same weight, nothing to failure.' };
-  const R = resets()[key(ex.name)]; if (R && R.w > 0 && last.date <= R.date && R.date <= today()) return { sets, w: R.w, range, last, r: ex.hi, why: `Reset: ${kg(R.w)} kg for ${ex.hi} clean reps. Then build back up past ${kg(R.from)} kg.` };
-  if (ex.rangeAt && last.date <= ex.rangeAt) { const est = Math.max(0, ...RU().sessions(h.slice(0, 3)).map(p => p.y)), mid = Math.round((ex.lo + ex.hi) / 2), aim = w > 0 ? RU().load(est, mid, ex.step, ex.bar ? ex.barKg : ex.step) : w, to = ease ? Math.min(aim, w) : aim; return { sets, w: to, range, last, r: mid, why: `New reps: ${range} instead of ${ex.base.lo}–${ex.base.hi}.${to > 0 ? ` ${kg(to)} kg should suit them.` : ''}` }; }
   const all = earned(ex, h, w);
   if (ease) return { sets, w, range, last, why: (ease === 'mid' ? 'Normal day: every set, same weight.' : 'Easy day: half the sets, nothing to failure.') + (all && w > 0 ? ` You earned ${kg(w + ex.step)} kg. Save it for a Push day.` : '') };
   if (all && w > 0) return { sets, w: w + ex.step, range, last, up: true, why: `You hit ${ex.hi} on every set. Add ${kg(ex.step)} kg.` };
@@ -254,10 +258,12 @@ let view = 'today';
 /* one continuous move between two states. kind picks the choreography in forge.css; from/to is an element that travels. */
 let vtOn = false, vtNow = null, down = null;
 /* The browser's transition layer swallows taps, and a redraw between finger down and up loses them.
-   So a tap ends the transition at once, and if no button received it, the one under the finger does. */
-document.addEventListener('pointerdown', e => { down = { over: vtOn, b: e.target.closest && e.target.closest('button, a') }; if (vtNow) vtNow.skipTransition(); }, true);
+   So a tap ends the transition at once, and if no button received it, the one under the finger does.
+   A page that is still moving can also slide the button away from a still finger: then the button that was pressed gets the tap. */
+document.addEventListener('pointerdown', e => { down = { over: vtOn, b: e.target.closest && e.target.closest('button, a'), x: e.clientX, y: e.clientY }; if (vtNow) vtNow.skipTransition(); }, true);
 function rescue(e) {
   const d = down; down = null; if (!d || !e.isTrusted || e.target.closest('button, a, input, label, select, summary')) return false;
+  if (!d.over && d.b && d.b.isConnected && !d.b.disabled && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10) { d.b.click(); return true; }
   const el = document.elementFromPoint(e.clientX, e.clientY), b = el && el.closest('button, a'); if (!b || b.disabled) return false;
   if (!d.over && !(d.b && !d.b.isConnected && JSON.stringify(d.b.dataset) === JSON.stringify(b.dataset))) return false;
   b.click(); return true;
@@ -821,7 +827,7 @@ function renderProgHero() {
   hero('fxProgHero', { kind: 'rest', bar: last ? 'Now ' + kg(last.y) + ' kg' : '', title: d == null ? 'Day one' : (d < 0 ? '−' : d > 0 ? '+' : '') + kg(Math.abs(d)) + ' kg', sub: d == null ? 'Your line starts here' : 'since ' + shortDate(first.date), facts: [`${done} of 5 workouts this week`, all ? all + ' in total' : ''], btn: '<button class="fx-go" data-weigh>Log today’s weight</button><button class="fx-quiet" data-go="log">All logs</button>' });
   art('fxProgHero', ['idle'], worked());
 }
-const TRAIN_BY = { 0: 'Lift with 1–2 reps left. Drop the last set of small lifts when you are tired.', 1: 'Same lifts, push the reps. Drop the last set of small lifts when you are tired.', 2: 'Two weeks at maintenance. Train hard, sleep, let your body recover.', 3: 'Heavier and fewer sets: 4 × 4–6 on the big lifts. Half sets in week 14.', 4: 'Most volume of the plan: 14–20 sets a muscle. Half sets in week 20.', 5: 'Eat above maintenance and add weight every session.', 6: 'Mixed reps, 12–18 sets a muscle. Fat down, muscle up.' };
+const TRAIN_BY = { 0: 'Lift with 1–2 reps left. Drop the last set of small lifts when you are tired.', 1: 'Same lifts, push the reps. Half sets in week 7.', 2: 'Two weeks at maintenance. Train hard, sleep, let your body recover.', 3: 'Heavier and fewer sets: 4 × 4–6 on the big lifts. Half sets in week 14.', 4: 'Your best weeks to add a set where you recover well. Half sets in week 20.', 5: 'Eat above maintenance and add weight every session.', 6: 'Mixed reps, same sets. Fat down, muscle up.' };
 const MILES = [[0, '107', 'Starting point'], [4, '104', 'Face leaner'], [8, '101', 'Shoulders separating, belly flatter'], [16, '97–98', 'Chest and arms visible'], [24, '93–94', 'Abs outline'], [32, '91–95', 'Goal: 14–16% body fat']];
 /* drag through the plan and the body follows the expected weight */
 const PATH = [[0, 107], [4, 104], [8, 101], [10, 101], [16, 97.5], [24, 93.5], [28, 94.2], [32, 92.5]];

@@ -24,7 +24,7 @@ test('every session and time: it fits, the first two lifts stay, order holds, no
 });
 
 test('35 min in the check-in shortens the card, the plan, Train and the workout itself', async ({ page }) => {
-  await open(page, ok(35)); await expect(page.locator('#hero .fx-sub')).toHaveText('Lower A in 34 min, 12 of 34 sets'); await expect(page.locator('#fxPlan')).toContainText('Cut to about 34 min'); await page.locator('#hero [data-start]').click(); expect((await stored(page, 'active')).ex.map(x => x.sets.length)).toEqual([3, 3, 2, 2, 2]); await expect(page.locator('.px-clock')).toContainText('1 of 5');
+  await open(page, ok(35)); await expect(page.locator('#hero .fx-sub')).toHaveText('Lower A in 34 min, 12 of 29 sets'); await expect(page.locator('#fxPlan')).toContainText('Cut to about 34 min'); await page.locator('#hero [data-start]').click(); expect((await stored(page, 'active')).ex.map(x => x.sets.length)).toEqual([3, 3, 2, 2, 2]); await expect(page.locator('.px-clock')).toContainText('1 of 5');
   await page.reload(); expect((await names(page)).length).toBe(5); await page.goto('./#train'); await expect(page.locator('#fxLifts li')).toHaveCount(5);
 });
 
@@ -44,7 +44,7 @@ test('No gym: dumbbells and floor only, logged under the same day, and back agai
   await page.locator('#pxW').fill('20'); await page.locator('#pxFoot [data-px="log"]').click(); await expect(page.locator('.px-sets li.done')).toHaveCount(1); await page.locator('[data-px="finish"]').click(); const f = page.locator('#fxPlayer [data-px="save"], #fxPlayer [data-px="end"]'); if (await f.count()) await f.first().click(); await expect(page.locator('.px-done')).toBeVisible(); const l = (await stored(page, 'workout')).find(x => x.date === T); expect(l).toMatchObject({ exercise: 'DB Goblet Squat', weight: 20, session: 'Lower A (Heavy)' });
 });
 test('home choice can be undone before starting', async ({ page }) => {
-  await open(page, { day: { [T]: { sore: 0, energy: 1, time: 0, home: true, at: 1 } } }); await expect(page.locator('#hero .fx-sub')).toContainText('Lower A at home'); await change(page, 'home'); await page.locator('[data-dc="gym"]').click(); await expect(page.locator('#hero .fx-sub')).toHaveText('Lower A, all 34 sets');
+  await open(page, { day: { [T]: { sore: 0, energy: 1, time: 0, home: true, at: 1 } } }); await expect(page.locator('#hero .fx-sub')).toContainText('Lower A at home'); await change(page, 'home'); await page.locator('[data-dc="gym"]').click(); await expect(page.locator('#hero .fx-sub')).toHaveText('Lower A, all 29 sets');
 });
 
 test('Missed days: shown calmly, moved without stacking, undone, or left alone for good', async ({ page }) => {
@@ -88,4 +88,9 @@ test('all four screens fit a small phone with big targets', async ({ page, isMob
 for (const [what, ev] of [['new data arrives', () => dispatchEvent(new Event('forge:data'))], ['the entrance plays', () => dispatchEvent(new CustomEvent('forge:view', { detail: 'today' }))]]) test(`a tap on Today still counts when ${what} under the finger`, async ({ page }) => {
   await open(page, ok()); const b = page.locator('[data-dc="change"]'); await b.evaluate(e => { e.scrollIntoView({ block: 'center', behavior: 'instant' }); }); await page.waitForTimeout(900); const r = await b.boundingBox();
   await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await page.mouse.down(); await page.evaluate(ev); await page.evaluate(() => new Promise(q => requestAnimationFrame(() => requestAnimationFrame(q)))); await page.mouse.up(); await expect(page.locator(S)).toBeVisible();
+});
+test('a page that moves under a still finger does not lose the tap, and sliding off a button still cancels it', async ({ page }) => {
+  await open(page, ok(), { hash: '#train' }); const row = page.locator('#fxLifts [data-lift]').nth(3), aim = async () => { await row.scrollIntoViewIfNeeded(); await page.waitForTimeout(700); const b = await row.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; }, name = await row.getAttribute('data-lift');
+  const [x, y] = await aim(); await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y + 70, { steps: 4 }); await page.mouse.up(); await page.waitForTimeout(400); await expect(page.locator(S)).toBeHidden();
+  await page.mouse.move(x, y); await page.mouse.down(); await page.evaluate(() => { document.querySelector('#fxLifts').style.marginTop = '45px'; }); await page.mouse.up(); await expect(page.locator(S + 'h1')).toHaveText(name);
 });

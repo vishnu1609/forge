@@ -38,10 +38,10 @@ test('every week: moved workouts never put two leg days or two upper days togeth
 });
 
 for (const [name, rec, a, verdict, line, reason, sets, w] of [
-  ['recovered and fresh', 74, [0, 1], 'Push', 'Lower A, all 34 sets', 'Recovery is 74% and nothing is sore. Add weight on 1 lift.', 4, '105'],
-  ['middling', 52, [0, 1], 'Normal', 'Lower A, all 34 sets', 'keep the same weights as last time', 4, '100'],
-  ['no score, tired and a bit sore', null, [1, 0], 'Easy', 'Lower A, 21 of 34 sets', 'Same weights, half the sets', 2, '100'],
-  ['no score, feeling good', null, [0, 1], 'Push', 'Lower A, all 34 sets', 'Nothing is sore and energy is fine', 4, '105']
+  ['recovered and fresh', 74, [0, 1], 'Push', 'Lower A, all 29 sets', 'Recovery is 74% and nothing is sore. Add weight on 1 lift.', 4, '105'],
+  ['middling', 52, [0, 1], 'Normal', 'Lower A, all 29 sets', 'keep the same weights as last time', 4, '100'],
+  ['no score, tired and a bit sore', null, [1, 0], 'Easy', 'Lower A, 16 of 29 sets', 'Same weights, half the sets', 2, '100'],
+  ['no score, feeling good', null, [0, 1], 'Push', 'Lower A, all 29 sets', 'Nothing is sore and energy is fine', 4, '105']
 ]) test(`check-in, ${name}: ${verdict}`, async ({ page }) => {
   await open(page, { workout: [squat], ...(rec == null ? {} : { whoop: whoop(rec) }) }); await expect(page.locator(H + '.dc-h')).toHaveText('How are you today?'); await answer(page, ...a);
   await expect(call(page)).toHaveText(verdict); await expect(sub(page)).toHaveText(line); await expect(why(page)).toContainText(reason); await expect(page.locator(H + '.fx-go')).toBeFocused();

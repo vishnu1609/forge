@@ -77,7 +77,7 @@ test('damaged plan changes are ignored', async ({ page }) => { await open(page, 
 test('one more set: card, tap, undo, and not asked again for two weeks', async ({ page }) => {
   /* every planned lift done four weeks running at the same weight, in a phase that is not a cut */
   await open(page, { program: { week: 26, from: '2026-12-21' } }); await page.evaluate(([T]) => { const U = window.forgeUI, L = []; let id = 1; for (let w = 0; w < 5; w++) U.act.sessions().forEach((s, i) => s.ex.forEach(x => { const d = U.act.dayAt(T, -7 * w - 1 - i); L.push({ date: d, session: s.name, exercise: x.now.name, weight: 40, sets: x.now.sets, reps: Array(x.now.sets).fill(x.now.lo).join(','), id: id++ }); })); localStorage.setItem('forge_workout', JSON.stringify(L)); window.dispatchEvent(new Event('forge:data')); }, [T]);
-  const c = page.locator('#fxSetTip'); await expect(c.locator('.ac')).toContainText('One more set'); await expect(c).toContainText('holding steady'); await c.locator('[data-ac="yes"]').click(); const v = (await stored(page, 'program')).vol, k = Object.keys(v)[0]; expect(v[k]).toEqual({ d: 1, at: T }); await expect(c.locator('[data-ac="undo"]')).toBeVisible(); const n = await page.evaluate(k => [window.forgeUI.act.lift(k).sets, window.forgeUI.act.base(k).sets], k); expect(n[0]).toBe(n[1] + 1); expect(await wide(page)).toEqual([true, true]);
+  const c = page.locator('#fxSetTip'); await expect(c.locator('.ac')).toContainText('One more set'); await expect(c).toContainText('Biceps: 5 sets a week, below the 6 to 14'); await c.locator('[data-ac="yes"]').click(); const v = (await stored(page, 'program')).vol, k = Object.keys(v)[0]; expect(v[k]).toEqual({ d: 1, at: T }); await expect(c.locator('[data-ac="undo"]')).toBeVisible(); const n = await page.evaluate(k => [window.forgeUI.act.lift(k).sets, window.forgeUI.act.base(k).sets], k); expect(n[0]).toBe(n[1] + 1); expect(await wide(page)).toEqual([true, true]);
   await c.locator('[data-ac="undo"]').click(); expect((await stored(page, 'program')).vol).toEqual({}); await page.reload(); await pass(page, 6000); await expect(c).toContainText('Letting the last change settle');
 });
 test('what if: missed weeks and calories move the numbers, nothing is saved', async ({ page }) => {
@@ -103,4 +103,26 @@ test('a loaded walk is timed, and the seconds and reps left are saved with the l
 test('reps left are saved, and an old log without them still reads the same', async ({ page }) => {
   await open(page, { workout: [log(-7, 'Pec Deck Fly', 40, '10,10,10', 1)] }, '#train'); await start(page, 'upper-a', 'Pec Deck'); await set(page, 40, 11); await page.locator('[data-left="2"]').click(); await page.locator('[data-px="skip"]').click(); await set(page, 40, 10); await page.locator('[data-px="finish"]').first().click(); await page.locator('[data-px="save"]').click(); await pass(page, 2000);
   const L = (await stored(page, 'workout')).filter(l => l.date === T); expect(L).toHaveLength(1); expect(L[0]).toMatchObject({ reps: '11,10', left: '2,' }); const h = await page.evaluate(() => window.forgeUI.history('Pec Deck Fly')); expect(h[0].sets).toEqual([{ w: 40, r: 11, left: 2 }, { w: 40, r: 10 }]); expect(h[1].sets[0]).toEqual({ w: 40, r: 10 });
+});
+
+/* ───────── the plan itself, as agreed in December 2026 ───────── */
+const PLAN = {
+  'upper-a': 'Barbell Flat Bench Press 4, Seated Cable Row 3, Machine Shoulder Press 3, Pec Deck Fly 3, Cable Lateral Raise (cross-body) 3, Cable Face Pull (rope, high) 3, Dips (upright torso, tricep focus) 2, Overhead Cable Tricep Extension (rope) 3, Cable Pushdown (V-bar) 2, Plate Neck Extension (face down) 2, Plate Neck Curl (face up) 2',
+  'lower-a': 'Barbell Back Squat (high bar) 4, Barbell Romanian Deadlift 3, Leg Press (narrow stance, quad focus) 3, Seated Leg Curl 2, Machine Hip Adduction 2, Standing Calf Raise (machine) 4, Seated Calf Raise 2, Farmer\u2019s Walk (heavy DBs) 3, Dead Bug 2, Pallof Press (cable) 2, Wrist Curl + Reverse Wrist Curl (superset) 2',
+  'upper-b': 'Chest-Supported Row (machine or DB) 4, Weighted Chin-Ups (supinated grip) 4, Incline Dumbbell Press (30°) 3, Straight-Arm Cable Pulldown 2, High-to-Low Cable Fly 2, Reverse Pec Deck Fly 3, Single-Arm Cable Lateral Raise (behind body) 3, Incline Dumbbell Curl (45° bench) 3, Hammer Curl (alternating) 2, Dumbbell Shrugs (heavy) 3, Reverse Crunch (decline bench) 2',
+  'lower-b': 'Bulgarian Split Squat (dumbbells) 3, Single-Leg Romanian Deadlift (dumbbell) 3, Leg Extension 3, Seated Leg Curl 3, Hip Thrust (barbell) 3, Hip Abductor Machine 2, Standing Calf Raise (machine) 3, Lying Leg Raise (flat bench) 2, Cable Crunch (kneeling) 3, Hyperextension (back extension) 2'
+};
+test('the plan is the agreed one, and lifts taken out keep their old logs and their page', async ({ page }) => {
+  await open(page, { workout: [log(-40, 'Barbell Shrugs (heavy)', 100, '10,10,10', 1), log(-40, 'Reverse EZ Bar Curl', 25, '12,12', 2, { session: 'Upper B (Pull)' })] }, '#train'); const got = await page.evaluate(() => { const P = window.forgeData.PROGRAM, o = {}; for (const d of ['upper-a', 'lower-a', 'upper-b', 'lower-b']) o[d] = P[d].ex.map(e => `${e.name} ${e.sets}`).join(', ').replace(/'/g, '\u2019'); return o; }); expect(got).toEqual(PLAN);
+  expect(await page.evaluate(() => ['Barbell Shrugs (heavy)', 'Reverse EZ Bar Curl'].map(n => { const e = window.forgeEx[n.toLowerCase()]; return [e.kind, e.bar, e.lo, e.hi, e.groups.length > 0]; }))).toEqual([['upper', true, 8, 10, true], ['upper', true, 10, 12, true]]);
+  await page.locator('#fxNav [data-go="progress"]').click(); await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('#fxLift option')].map(o => o.textContent).join())).toMatch(/Barbell Shrugs.*Reverse EZ|Reverse EZ.*Barbell Shrugs/); expect(await stored(page, 'workout')).toHaveLength(2);
+});
+test('weeks 7, 14 and 20 are lighter: half the sets, same weight', async ({ page }) => {
+  await open(page, { program: { week: 6, from: '2026-12-21' } }, '#train'); const at = async w => { await page.evaluate(w => localStorage.setItem('forge_program', JSON.stringify({ week: w, from: '2026-12-21' })), w); return page.evaluate(() => window.forgeUI.plan().deload); }; const on = []; for (let w = 1; w <= 32; w++) if (await at(w)) on.push(w); expect(on).toEqual([7, 14, 20]);
+});
+test('a lighter week keeps a reset or new reps you accepted, at half the sets', async ({ page }) => {
+  const look = o => page.evaluate(([n, o]) => { localStorage.setItem('forge_program', JSON.stringify({ week: 7, from: '2026-12-21', ...o })); const p = window.forgeUI.liftPlan(window.forgeUI.act.lift(n)); return { sets: p.sets, w: p.w, r: p.r, why: p.why }; }, [BENCH, o]), k = 'barbell flat bench press';
+  await open(page, { workout: STALE }); expect(await look({})).toMatchObject({ sets: 2, w: 65 });
+  const a = await look({ resets: { [k]: { w: 57.5, from: 65, date: T } } }); expect(a).toMatchObject({ sets: 2, w: 57.5 }); expect(a.why).toMatch(/^Deload week: half the sets\. Reset/);
+  const b = await look({ range: { [k]: { lo: 8, hi: 10, at: T } } }); expect(b.sets).toBe(2); expect(b.w).toBeLessThan(65); expect(b.why).toContain('8–10');
 });

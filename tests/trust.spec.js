@@ -127,7 +127,7 @@ test('everything the page loads is in the offline copy', async ({ browser }) => 
 
 test('one data file: no hidden legacy sections are left, and the programme is complete', async ({ browser }) => {
   const c = await phone(browser), p = await go(c); expect(await p.locator('[data-view="legacy"], #nutrition, #schedule, #sessionsBody, #muscleViz, #roadmap, .ex-table').count()).toBe(0);
-  const r = await p.evaluate(() => Object.fromEntries(Object.entries(window.forgeData.PROGRAM).map(([k, v]) => [k, v.ex.length]))); expect(r).toEqual({ 'upper-a': 12, 'lower-a': 11, 'upper-b': 12, 'lower-b': 10, boxing: 0, 'db-home': 10 });
+  const r = await p.evaluate(() => Object.fromEntries(Object.entries(window.forgeData.PROGRAM).map(([k, v]) => [k, v.ex.length]))); expect(r).toEqual({ 'upper-a': 11, 'lower-a': 11, 'upper-b': 11, 'lower-b': 10, boxing: 0, 'db-home': 10 });
   for (const v of ['today', 'train', 'fuel', 'progress', 'health', 'plan', 'more', 'waist', 'kegel', 'glossary', 'sync', 'log']) { await p.evaluate(v => window.forgeUI.show(v), v); expect(await p.evaluate(() => document.documentElement.scrollWidth), v).toBeLessThanOrEqual(376); }
   expect(p.errors).toEqual([]); await c.close();
 });
