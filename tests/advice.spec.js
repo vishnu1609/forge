@@ -1,8 +1,8 @@
 /* What can I eat, why is a lift stuck, patterns, and the doctor page. Everything here is made up. */
-const { test, expect } = require('@playwright/test'); const fs = require('fs'), path = require('path');
+const { test, expect } = require('@playwright/test'); const { fake } = require('./time'); const fs = require('fs'), path = require('path');
 const T = '2026-12-23', add = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }, BENCH = 'Barbell Flat Bench Press', errs = new WeakMap(), P = { week: 1, from: '2026-12-21' };
 async function open(page, store = {}, { hash = '#fuel', init = null } = {}) {
-  const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await page.clock.setFixedTime(new Date(T + 'T12:00:00')); if (init) await page.addInitScript(init);
+  const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await fake(page, 'setFixedTime', new Date(T + 'T12:00:00')); if (init) await page.addInitScript(init);
   await page.addInitScript(s => { if (localStorage.getItem('t')) return; localStorage.setItem('t', '1'); localStorage.setItem('forge_welcomed', '1'); for (const k in s) localStorage.setItem('forge_' + k, JSON.stringify(s[k])); }, { cloud_config: { noHome: true }, program: P, ...store }); await page.goto('./' + hash); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 20000 });
 }
 const again = async page => { await page.reload(); await expect(page.locator('#forgeLoader')).toHaveCount(0); }, put = (page, k, v) => page.evaluate(([k, v]) => localStorage.setItem('forge_' + k, JSON.stringify(v)), [k, v]);

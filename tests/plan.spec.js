@@ -1,5 +1,5 @@
 /* Phase 12: the coach's rules, one by one, then on the screen. Every number here is made up. */
-const { test, expect } = require('@playwright/test'), { pass } = require('./time'); require('../forge-rules.js'); const R = globalThis.forgeRules;
+const { test, expect } = require('@playwright/test'), { pass, fake } = require('./time'); require('../forge-rules.js'); const R = globalThis.forgeRules;
 const T = '2026-12-23', add = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }, BENCH = 'Barbell Flat Bench Press', JUNK = [undefined, null, NaN, Infinity, -5, 0, '', 'x', {}, [], true];
 
 test.describe('rules', () => {
@@ -53,7 +53,7 @@ test.describe('rules', () => {
 /* ───────── on the screen ───────── */
 const errs = new WeakMap(), sheet = page => page.locator('#fxSheet'), stored = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('forge_' + k)), k);
 async function open(page, store = {}, hash = '#progress') {
-  const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await page.clock.install({ time: new Date(T + 'T12:00:00') });
+  const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await fake(page, 'install', { time: new Date(T + 'T12:00:00') });
   await page.addInitScript(s => { if (localStorage.getItem('t')) return; localStorage.setItem('t', '1'); localStorage.setItem('forge_welcomed', '1'); for (const k in s) localStorage.setItem('forge_' + k, JSON.stringify(s[k])); }, { cloud_config: { noHome: true }, program: { week: 12, from: '2026-12-21' }, ...store }); await page.goto('./' + hash); await pass(page, 6000); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 20000 });
 }
 /* measured once movement has settled */

@@ -1,12 +1,12 @@
 /* Changes the coach proposes, and the Sunday review. Made-up data and pretend AI answers: nothing leaves this computer.
    A pretend Thursday 24 December 2026 (Upper B) unless a test says otherwise. */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('@playwright/test'); const { fake } = require('./time');
 const T = '2026-12-24', PEC = 'Pec Deck Fly', CABLE = 'Cable Fly (mid-height)', BENCH = 'Barbell Flat Bench Press', SQUAT = 'Barbell Back Squat (high bar)';
 const old = { date: '2026-12-15', session: 'Lower A (Heavy)', exercise: SQUAT, weight: 100, sets: 4, reps: '6,6,6,6', id: 1 };
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, sse = l => l.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join(''), G = { cloud_config: { noHome: true, aiKey: 'AIzaTest_0123456789-abcdef' } };
 const errs = new WeakMap(), sent = new WeakMap();
 async function open(page, store = {}, { now = T, hash = '', time = '07:12:00' } = {}) {
-  const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await page.clock.setFixedTime(new Date(now + 'T' + time));
+  const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await fake(page, 'setFixedTime', new Date(now + 'T' + time));
   await page.addInitScript(s => { if (localStorage.getItem('t')) return; localStorage.setItem('t', '1'); localStorage.setItem('forge_welcomed', '1'); for (const k in s) localStorage.setItem('forge_' + k, JSON.stringify(s[k])); }, { workout: [old], ...G, ...store });
   await page.goto('./' + hash); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 20000 });
 }
@@ -109,7 +109,7 @@ test('No thanks leaves everything alone and the coach hears it', async ({ page }
   await says(page, 'ok' + act({ do: 'swap', from: PEC, to: CABLE }), 'Fine.'); await open(page); await ask(page); await card(page).locator('[data-ac="no"]').click(); await expect(card(page)).toContainText('Left as it was.'); expect(await stored(page, 'program')).toBeNull(); await ask(page, 'ok then'); expect(JSON.stringify(sent.get(page)[1])).toContain('he said no');
 });
 test('a card from before midnight is checked again before it is applied', async ({ page }) => {
-  await says(page, 'ok' + act({ do: 'short', minutes: 35 })); await open(page, {}, { now: '2026-12-22', time: '23:50:00' }); await ask(page); await page.clock.setFixedTime(new Date('2026-12-23T00:05:00')); await yes(page).click(); await expect(card(page)).toContainText('no lifting session'); expect(await stored(page, 'day')).toBeNull();
+  await says(page, 'ok' + act({ do: 'short', minutes: 35 })); await open(page, {}, { now: '2026-12-22', time: '23:50:00' }); await ask(page); await fake(page, 'setFixedTime', new Date('2026-12-23T00:05:00')); await yes(page).click(); await expect(card(page)).toContainText('no lifting session'); expect(await stored(page, 'day')).toBeNull();
 });
 test('Undo goes away once something newer has replaced the change', async ({ page }) => {
   await says(page, 'ok' + act({ do: 'move', off: 'friday' })); await open(page); await ask(page); await yes(page).click(); await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('forge_day')); for (const k in d) d[k].id = null; window.forgeStore.put('day', Object.fromEntries(Object.keys(d).map(k => [k, { mv: 5, id: 'boxing' }]))); });
@@ -153,5 +153,5 @@ test('small phone: cards fit, buttons are big enough, everything has a name', as
   await page.setViewportSize({ width: 375, height: 667 }); await says(page, 'a' + act({ do: 'swap', from: 'Overhead Cable Tricep Extension (rope)' }), 'b' + act({ do: 'move', off: 'thursday' }), 'c' + act({ do: 'food', items: eggs }), 'd' + act({ do: 'target', kcal: 1200 })); await open(page, { ...week, workout: week.workout.filter(l => l.date < T) }); for (let i = 0; i < 4; i++) { await ask(page); await yes(page).click(); }
   const bad = () => page.evaluate(() => { const s = document.querySelector('#fxSheet'), o = []; if (s.scrollWidth > s.clientWidth) o.push('wide'); s.querySelectorAll('.ac *, .ac-re *, .sr *').forEach(e => { const r = e.getBoundingClientRect(); if (r.width && r.right > 376) o.push('over ' + e.textContent.slice(0, 30)); if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline') o.push('cut ' + e.textContent.slice(0, 30)); }); s.querySelectorAll('button').forEach(b => { if (b.offsetHeight < 44 || b.offsetWidth < 44) o.push('small ' + b.textContent); if (!(b.getAttribute('aria-label') || b.textContent).trim()) o.push('no name'); }); return o; });
   expect(await bad()).toEqual([]); await page.reload(); await expect(page.locator('#forgeLoader')).toHaveCount(0); await page.locator('#fxDate ~ div [data-coach]').click(); await expect(page.locator('.ac-re li')).toHaveCount(3); expect(await bad()).toEqual([]);
-  await page.clock.setFixedTime(new Date(SUN + 'T09:00:00')); await page.reload(); await expect(page.locator('#forgeLoader')).toHaveCount(0); await page.locator('#fxReportToday [data-review]').click(); expect(await bad()).toEqual([]);
+  await fake(page, 'setFixedTime', new Date(SUN + 'T09:00:00')); await page.reload(); await expect(page.locator('#forgeLoader')).toHaveCount(0); await page.locator('#fxReportToday [data-review]').click(); expect(await bad()).toEqual([]);
 });

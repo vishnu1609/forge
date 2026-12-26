@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test'), { until, unfold } = require('./time');
+const { test, expect } = require('@playwright/test'), { until, unfold, fake } = require('./time');
 
 const PHASES = [
   ['p1', 'Aggressive Cut', 2380],
@@ -697,7 +697,7 @@ test.describe('Motion graphics', () => {
   });
 
   test('the week as a story: tap forward and back, keys work, Done closes it', async ({ page }) => {
-    const errors = trackErrors(page), put = (n, w) => ({ ...bench([6, 6], w)[0], date: '2026-12-' + n, id: n }); await page.clock.install({ time: new Date('2026-12-27T10:00:00') });
+    const errors = trackErrors(page), put = (n, w) => ({ ...bench([6, 6], w)[0], date: '2026-12-' + n, id: n }); await fake(page, 'install', { time: new Date('2026-12-27T10:00:00') });
     await openWith(page, '#progress', { workout: [put(15, 80), put(22, 85)], body: [{ date: '2026-12-15', weight: 105 }, { date: '2026-12-22', weight: 104.5 }], whoop_days: { slept: { '2026-12-22': 7 }, need: {}, rec: {} } });
     await page.locator('#fxReport [data-story]').click(); const s = page.locator('.st-card'), next = page.locator('.st-go.r'); await expect(s).toContainText('Your week'); await next.click(); await expect(s).toContainText('Body weight'); await next.click(); await expect(s).toContainText(BENCH); await page.locator('.st-go.l').click(); await expect(s).toContainText('Body weight');
     await page.keyboard.press('ArrowRight'); await next.click(); await expect(s).toContainText('Chest'); await next.click(); await expect(s).toContainText('7h 00m'); await next.click(); await expect(s).toContainText('One thing to fix'); await expect(next).toBeHidden(); await s.getByRole('button', { name: 'Done' }).click(); await expect(page.locator('.st')).toHaveCount(0); await expect(page.locator('#fxReport')).toBeVisible(); expect(errors).toEqual([]);
@@ -947,7 +947,7 @@ test.describe('WHOOP', () => {
 
 test.describe('Weekly report', () => {
   /* the clock is set, so the week never depends on the day the test runs: 2026-12-27 is a Sunday, 12-23 a Wednesday */
-  const at = async (page, date, store, hash = '#progress') => { await page.clock.install({ time: new Date(date + 'T10:00:00') }); await open(page, hash, store); };
+  const at = async (page, date, store, hash = '#progress') => { await fake(page, 'install', { time: new Date(date + 'T10:00:00') }); await open(page, hash, store); };
   const lift = (date, w, r = '6,6', exercise = BENCH) => ({ date, session: 'Upper A (Push)', exercise, weight: w, sets: 2, reps: r, id: date + exercise });
   const days = (from, n, f) => Object.fromEntries(Array.from({ length: n }, (_, i) => ['2026-12-' + (from + i), f(i)]));
   const all = { meals: [0, 1, 2, 3, 4, 5, 6], water: 6 }, good = { workout: [14, 15, 17, 18, 21, 22, 24, 25].map(d => lift('2026-12-' + d, d < 20 ? 80 : 82.5)), body: [14, 16, 21, 23].map(d => ({ date: '2026-12-' + d, weight: d < 20 ? 105 : 104.4 })), fuel: days(21, 6, () => all), whoop_days: { slept: days(21, 7, () => 7.5), need: days(21, 7, () => 7.8), rec: days(21, 7, () => 60) } };

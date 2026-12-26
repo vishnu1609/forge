@@ -1,8 +1,8 @@
 /* Phase 13: Today's next step, the Logs page, sounds, larger text, the jump bar and shared transitions. Made-up numbers. */
-const { test, expect } = require('@playwright/test'), { pass } = require('./time'); const T = '2026-12-23', add = n => { const x = new Date(T + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const { test, expect } = require('@playwright/test'), { pass, fake } = require('./time'); const T = '2026-12-23', add = n => { const x = new Date(T + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const errs = new WeakMap(), stored = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('forge_' + k)), k);
 async function open(page, store = {}, { hash = '', at = '08:00' } = {}) {
-  const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await page.clock.install({ time: new Date(`${T}T${at}:00`) });
+  const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await fake(page, 'install', { time: new Date(`${T}T${at}:00`) });
   await page.addInitScript(s => { if (localStorage.getItem('t')) return; localStorage.setItem('t', '1'); localStorage.setItem('forge_welcomed', '1'); for (const k in s) localStorage.setItem('forge_' + k, JSON.stringify(s[k])); }, { cloud_config: { noHome: true }, program: { week: 12, from: '2026-12-21' }, ...store }); await page.goto('./' + hash); await pass(page, 5000); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 20000 });
 }
 const noWide = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);

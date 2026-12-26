@@ -1,9 +1,9 @@
 /* Short on time, no gym, a missed day, something hurts. Made-up data, a pretend Tuesday 22 December 2026 (Lower A), no real database. */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('@playwright/test'); const { fake } = require('./time');
 const SQUAT = 'Barbell Back Squat (high bar)', T = '2026-12-22', squat = { date: '2026-12-15', session: 'Lower A (Heavy)', exercise: SQUAT, weight: 100, sets: 4, reps: '6,6,6,6', id: 1 };
 const errs = new WeakMap(), S = '#fxSheet ';
 async function open(page, store = {}, { now = T, hash = '' } = {}) {
-  const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await page.clock.setFixedTime(new Date(now + 'T07:12:00'));
+  const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await fake(page, 'setFixedTime', new Date(now + 'T07:12:00'));
   await page.addInitScript(s => { if (localStorage.getItem('t')) return; localStorage.setItem('t', '1'); localStorage.setItem('forge_welcomed', '1'); localStorage.setItem('forge_cloud_config', JSON.stringify({ noHome: true })); for (const k in s) localStorage.setItem('forge_' + k, JSON.stringify(s[k])); }, { workout: [squat], ...store });
   await page.goto('./' + hash); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 20000 });
 }
@@ -69,7 +69,7 @@ test('Something hurts mid-workout: sets stay logged, the swap is remembered, "fe
 });
 test('Skip for today works from the lift page, also for a lift already swapped, and is back tomorrow', async ({ page }) => {
   await open(page, { ...ok(), program: { pain: { [SQUAT.toLowerCase()]: { as: 'Bulgarian Split Squat (dumbbells)', part: 'b', at: T } } } }, { hash: '#train' }); const L = page.locator('#fxLifts li'), n = await L.count(); await L.first().locator('[data-lift]').click(); await page.locator(S + '[data-pain]').click(); await page.locator(S + '[data-v="o"]').click(); await expect(page.locator(S)).toContainText('Best to skip it today'); await page.locator('[data-dc="painskip"]').click(); await expect(L).toHaveCount(n - 1); await expect(L.first()).not.toContainText('Bulgarian');
-  await page.clock.setFixedTime(new Date('2026-12-29T07:12:00')); await page.reload(); await expect(L).toHaveCount(n);
+  await fake(page, 'setFixedTime', new Date('2026-12-29T07:12:00')); await page.reload(); await expect(L).toHaveCount(n);
 });
 test('at home a sore part never gets a lift that loads it, or one that needs a gym', async ({ page }) => {
   await open(page, { ...ok(), program: { pain: { [SQUAT.toLowerCase()]: { as: 'Leg Extension', part: 'b', at: T } } } }); await change(page, 'home'); await expect(page.locator(S)).toContainText('Left out because of your lower back'); await page.locator('[data-dc="starthome"]').click(); expect(await names(page)).toEqual(['DB Reverse Lunge', 'Dead Bug']); await hurts(page, 'k'); await expect(page.locator('[data-dc="painswap"]')).toHaveCount(0); await page.locator('[data-dc="painskip"]').click(); expect(await names(page)).toEqual(['Dead Bug']); await hurts(page, 'b'); await page.locator('[data-dc="painskip"]').click(); expect(await names(page)).toEqual(['Dead Bug']);

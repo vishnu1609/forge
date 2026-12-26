@@ -1,9 +1,9 @@
 /* Phase 14: what the page may load and talk to, and what happens with hostile or broken data. Everything outside is faked; no real account is touched. */
-const { test, expect } = require('@playwright/test'), { pass } = require('./time'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const { test, expect } = require('@playwright/test'), { pass, fake } = require('./time'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8'), T = '2026-12-23', EVIL = '"><img src=x onerror="window.hacked=1"><script>window.hacked=1</script>';
 const stored = (page, k) => page.evaluate(k => JSON.parse(localStorage.getItem('forge_' + k)), k);
 async function open(page, store = {}, hash = '') {
-  await page.clock.install({ time: new Date(T + 'T08:00:00') }); await page.addInitScript(() => { window.broke = []; document.addEventListener('securitypolicyviolation', e => window.broke.push(e.violatedDirective + ' ' + e.blockedURI)); });
+  await fake(page, 'install', { time: new Date(T + 'T08:00:00') }); await page.addInitScript(() => { window.broke = []; document.addEventListener('securitypolicyviolation', e => window.broke.push(e.violatedDirective + ' ' + e.blockedURI)); });
   await page.addInitScript(s => { if (localStorage.getItem('t')) return; localStorage.setItem('t', '1'); localStorage.setItem('forge_welcomed', '1'); for (const k in s) localStorage.setItem('forge_' + k, typeof s[k] === 'string' ? s[k] : JSON.stringify(s[k])); }, { cloud_config: { noHome: true }, program: { week: 12, from: '2026-12-21' }, ...store });
   await page.goto('./' + hash); await pass(page, 5000); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 20000 });
 }

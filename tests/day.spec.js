@@ -1,11 +1,11 @@
 /* The decision of the day. Made-up data, a pretend Tuesday 22 December 2026 (Lower A), no real database. */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('@playwright/test'); const { fake } = require('./time');
 const SQUAT = 'Barbell Back Squat (high bar)', T = '2026-12-22', NOW = T + 'T07:12:00';
 const whoop = (v, day = T) => ({ v: 2, at: Date.parse(NOW), work: [], days: [], old: false, rec: { v, hrv: 40, rhr: 60, day }, strain: null, sleep: null });
 const squat = { date: '2026-12-15', session: 'Lower A (Heavy)', exercise: SQUAT, weight: 100, sets: 4, reps: '6,6,6,6', id: 1 };
 const errs = new WeakMap();
 async function open(page, store = {}, { hash = '', now = NOW } = {}) {
-  const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await page.clock.setFixedTime(new Date(now));
+  const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await fake(page, 'setFixedTime', new Date(now));
   await page.addInitScript(s => { if (localStorage.getItem('t')) return; localStorage.setItem('t', '1'); localStorage.setItem('forge_welcomed', '1'); localStorage.setItem('forge_cloud_config', JSON.stringify({ noHome: true })); for (const k in s) localStorage.setItem('forge_' + k, JSON.stringify(s[k])); }, store);
   await page.goto('./' + hash); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 20000 });
 }
@@ -76,7 +76,7 @@ test('low protein yesterday holds the weights, one unlogged meal does not count'
 
 test('it never asks on a rest day, a boxing day, a finished day or mid-workout', async ({ page }) => {
   await open(page, { workout: [{ ...squat, date: T }] }); await expect(page.locator(H + '.dc-h')).toHaveCount(0); await expect(sub(page)).toHaveText('Done for today');
-  for (const d of ['2026-12-23', '2026-12-26', '2026-12-27']) { await page.clock.setFixedTime(new Date(d + 'T09:00:00')); await page.reload(); await expect(page.locator(H + '.fx-row')).toBeVisible(); await expect(page.locator(H + '.dc-h')).toHaveCount(0); }
+  for (const d of ['2026-12-23', '2026-12-26', '2026-12-27']) { await fake(page, 'setFixedTime', new Date(d + 'T09:00:00')); await page.reload(); await expect(page.locator(H + '.fx-row')).toBeVisible(); await expect(page.locator(H + '.dc-h')).toHaveCount(0); }
 });
 
 test('the coach never sees the check-in', async ({ page }) => {

@@ -1,10 +1,10 @@
 /* The workout screen: one tap a set, undo, reps left, the end screen. Made-up data, a pretend Tuesday 22 December 2026 (Lower A), no real database. */
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('@playwright/test'); const { fake } = require('./time');
 const SQUAT = 'Barbell Back Squat (high bar)', RDL = 'Barbell Romanian Deadlift', T = '2026-12-22', L = (e, w, r, id) => ({ date: '2026-12-15', session: 'Lower A (Heavy)', exercise: e, weight: w, sets: r.split(',').length, reps: r, id });
 const LAST = [L(SQUAT, 100, '6,6,6,6', 1), L(RDL, 90, '8,8,7', 2)], errs = new WeakMap(), P = '#fxPlayer ';
 const whoop = v => ({ v: 2, at: Date.parse(T + 'T07:00:00'), work: [], days: [], old: false, rec: { v, hrv: 40, rhr: 60, day: T }, strain: null, sleep: null });
 async function open(page, store = {}) {
-  const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await page.clock.install({ time: new Date(T + 'T07:12:00') });
+  const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await fake(page, 'install', { time: new Date(T + 'T07:12:00') });
   await page.addInitScript(s => { if (localStorage.getItem('t')) return; localStorage.setItem('t', '1'); localStorage.setItem('forge_welcomed', '1'); localStorage.setItem('forge_cloud_config', JSON.stringify({ noHome: true })); for (const k in s) localStorage.setItem('forge_' + k, JSON.stringify(s[k])); }, { workout: LAST, day: { [T]: { sore: 0, energy: 1, time: 0, at: 1 } }, ...store });
   await page.goto('./'); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 20000 }); await page.locator('#hero [data-start]').click(); await expect(page.locator('#fxPlayer')).toBeVisible();
 }
@@ -54,7 +54,7 @@ test('when rest runs out by itself the next set is ready, with undo', async ({ p
 test('the end: compared with last time, new best, and next weights that the next workout really uses', async ({ page }) => {
   await open(page); await sets(page, 4); await page.locator('#pxR').fill('8'); await sets(page, 3); await end(page); const D = page.locator('.px-done'); await expect(D).toContainText('1 new best'); await expect(D).toContainText('Heaviest yet, was 100 kg'); const today = 105 * 16, rdl = (await stored(page, 'workout')).filter(l => l.date === T && l.exercise === RDL).reduce((t, l) => t + l.weight * l.reps.split(',').reduce((a, b) => a + +b, 0), 0), was = 100 * 24 + 90 * 23, c = Math.round(((today + rdl) / was - 1) * 100);
   await expect(page.locator('.px-vs')).toContainText(`${Math.abs(c)}% ${c > 0 ? 'more' : 'less'} than last time. ${was.toLocaleString('en-US')} kg on 15 December, also 7 sets`); const rows = await page.locator('.px-out').last().locator('li').evaluateAll(l => l.map(x => [x.querySelector('span').firstChild.textContent, parseFloat(x.querySelector('b').textContent)]));
-  await px(page, 'exit').click(); await page.clock.setFixedTime(new Date('2026-12-29T07:12:00')); await page.reload(); const next = await page.evaluate(() => window.forgeUI.coachData().today.lifts); for (const [n, w] of rows) expect(next.find(x => x.startsWith(n))).toContain(` at ${w} kg`); expect(rows.length).toBe(2);
+  await px(page, 'exit').click(); await fake(page, 'setFixedTime', new Date('2026-12-29T07:12:00')); await page.reload(); const next = await page.evaluate(() => window.forgeUI.coachData().today.lifts); for (const [n, w] of rows) expect(next.find(x => x.startsWith(n))).toContain(` at ${w} kg`); expect(rows.length).toBe(2);
 });
 test('the end, first time: no invented comparison', async ({ page }) => {
   await open(page, { workout: [] }); await page.locator('#pxW').fill('60'); await sets(page, 1); await end(page); await expect(page.locator('.px-vs')).toHaveText('Your first Lower A here. Next time you will see how it compares.'); await expect(page.locator('.px-done')).not.toContainText(/NaN|undefined|null|Infinity|than last time/);

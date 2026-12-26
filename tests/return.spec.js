@@ -1,5 +1,5 @@
 /* Reasons to come back: consistency, forecast, milestones and notifications. Made-up data, a pretend database and a pretend sender. */
-const { test, expect } = require('@playwright/test'); const { pathToFileURL } = require('url'), path = require('path');
+const { test, expect } = require('@playwright/test'); const { fake } = require('./time'); const { pathToFileURL } = require('url'), path = require('path');
 const T = '2026-12-27', SQUAT = 'Barbell Back Squat (high bar)', BENCH = 'Barbell Flat Bench Press', NAME = { 1: 'Upper A (Push)', 2: 'Lower A (Heavy)', 4: 'Upper B (Pull)', 5: 'Lower B (Light)', 6: 'Boxing' };
 const add = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); }, dow = d => new Date(d + 'T12:00:00Z').getUTCDay();
 const log = (date, exercise = 'Seated Cable Row', weight = 60, reps = '10,10', session = NAME[dow(date)] || 'Upper A (Push)') => ({ date, session, exercise, weight, sets: reps.split(',').length, reps, id: date + exercise });
@@ -7,7 +7,7 @@ const log = (date, exercise = 'Seated Cable Row', weight = 60, reps = '10,10', s
 const full = (from, to, not = []) => { const l = []; for (let d = from; d <= to; d = add(d, 1)) if (NAME[dow(d)] && !not.includes(d)) l.push(log(d)); return l; };
 const errs = new WeakMap();
 async function open(page, store = {}, { now = T, hash = '#progress', time = '12:00:00' } = {}) {
-  const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await page.clock.setFixedTime(new Date(now + 'T' + time));
+  const e = []; errs.set(page, e); page.on('pageerror', x => e.push(x.message)); await fake(page, 'setFixedTime', new Date(now + 'T' + time));
   await page.addInitScript(s => { if (localStorage.getItem('t')) return; localStorage.setItem('t', '1'); localStorage.setItem('forge_welcomed', '1'); for (const k in s) localStorage.setItem('forge_' + k, JSON.stringify(s[k])); }, { cloud_config: { noHome: true }, ...store });
   await page.goto('./' + hash); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 20000 });
 }
