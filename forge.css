@@ -77,7 +77,7 @@ body[data-view="today"] #hero.fx-hero { display: block !important; }
 
 .fx-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
 .fx-day { background: none; border: 0; padding: 0; cursor: pointer; display: grid; gap: 8px; justify-items: center; color: var(--muted); font: 500 13px/1 var(--body); transition: transform var(--t1) var(--ease); }
-.fx-day b { width: 100%; height: 56px; border-radius: 9px; display: grid; place-items: center; font: 900 27px/1 var(--disp); background: #1d1d22; color: #6c6c77; }
+.fx-day b { width: 100%; height: 56px; border-radius: 9px; display: grid; place-items: center; font: 900 27px/1 var(--disp); background: #1d1d22; color: #9a9aa5; }
 .fx-day[data-state="due"] b { background: color-mix(in oklab, var(--k) 22%, #111114); color: var(--k); }
 .fx-day[data-state="done"] b { background: var(--k); color: var(--ko); }
 .fx-day svg { width: 26px; height: 26px; stroke-width: 3; }
