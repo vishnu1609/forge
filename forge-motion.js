@@ -30,19 +30,21 @@ function judge(ms, now) {
   return Q3.n;
 }
 let drew = false, rest = 0;
+/* a full-screen sheet, such as the rep counter, hides everything under it: nothing there is drawn until it closes */
+const under = el => document.body.classList.contains('has-sheet') && !!el.closest('main, #fxPlayer');
 function frame(now) {
   raf = 0; const took = now - last - rest; if (drew && !calm()) judge(took, now); if (A3() && A3().soft() && Q3.n < 4 && Q3.keep == null) { Q3.n = 4; Q3.mir = 0; }
   /* drawing that takes long leaves the phone as much time again for taps and scrolling */
   rest = drew && took > 45 && Q3.n >= 3 && !calm() ? Math.min(took * 1.5, 400) : 0; drew = false; const dt = Math.min(.05, (now - last) / 1000); last = now; let busy = false;
   parts.forEach(p => {
     if (!p.el.isConnected) return drop(p);
-    if (!p.on) return;
+    if (!p.on || under(p.el)) return;
     if (calm()) { if (!p.still) { p.still = p.draw(now / 1000, 0) !== false; if (!p.still) busy = true; } return; }
     p.still = false; p.draw(now / 1000, dt); busy = true;
   });
   if (busy && !document.hidden) { if (rest) { raf = -1; setTimeout(() => { raf = requestAnimationFrame(frame); }, rest); } else raf = requestAnimationFrame(frame); }
 }
-document.addEventListener('visibilitychange', wake); calmQ.addEventListener('change', wake);
+document.addEventListener('visibilitychange', wake); let lid = false; new MutationObserver(() => { const now = document.body.classList.contains('has-sheet'); if (lid && !now) wake(); lid = now; }).observe(document.body, { attributes: true, attributeFilter: ['class'] }); calmQ.addEventListener('change', wake);
 const clamp01 = v => Math.max(0, Math.min(1, v));
 function fit(c, cap, k) { const d = Math.min((devicePixelRatio || 1) * (k || 1), cap || 2), w = Math.round(c.clientWidth * d), h = Math.round(c.clientHeight * d); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return d; }
 
