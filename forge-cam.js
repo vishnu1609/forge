@@ -81,8 +81,8 @@ function live(me) {
       BONES.forEach(([a, b]) => { const p = see[a], q = see[b]; if (p[3] < .5 || q[3] < .5) return; line([at(p), at(q)], 9, '#050506', .55); line([at(p), at(q)], 4, job.color, 1); }); x.globalAlpha = 1; x.fillStyle = '#fff'; [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28].forEach(i => { const p = see[i]; if (p[3] < .5) return; const [a, b] = at(p); x.beginPath(); x.arc(a, b, 4.5 * r, 0, 7); x.fill(); });
       if (path.length > 2) for (const o of up && !job.each ? [0, 2] : [0]) line(path.map(p => at([p[o], p[o + 1]])), 3, '#ffb21a', .95);
     }
-    /* him, moving as far as you do, from the side you show */
-    if (A3 && now - (him.t || 0) > (S.pace > 140 ? 120 : 32)) { him.t = now; const hw = Math.round(him.clientWidth * r), hh = Math.round(him.clientHeight * r); if (him.width !== hw || him.height !== hh) { him.width = hw; him.height = hh; } const to = S.live ? Math.min(1, S.live.k) : 0; k += (to - k) * .35; const K = job.color === '#ff2d78' ? [1, .18, .47] : [.11, .67, .84]; y.clearRect(0, 0, hw, hh); const q = up ? 1 - k : k; A3.draw(y, hw, hh, job.e, { k: q, K, K2: K, work: .85, n: 0, tint: K, path: true, room: false, breath: 0, dt: .032, spin: 0, mirror: 0, load: U().loadFor(job.name, job.kg) }); }
+    /* him, moving as far as you do, from the side you show. Counting comes first: where the phone cannot keep up, he moves less often */
+    const late = S.pace > 300; if (A3 && now - (him.t || 0) > (late ? 1500 : S.pace > 140 ? 120 : 32)) { him.t = now; const hw = Math.round(him.clientWidth * r), hh = Math.round(him.clientHeight * r); if (him.width !== hw || him.height !== hh) { him.width = hw; him.height = hh; } const to = S.live ? Math.min(1, S.live.k) : 0; k += (to - k) * (late ? 1 : .35); const K = job.color === '#ff2d78' ? [1, .18, .47] : [.11, .67, .84]; y.clearRect(0, 0, hw, hh); const q = up ? 1 - k : k; A3.draw(y, hw, hh, job.e, { k: q, K, K2: K, work: .85, n: 0, tint: K, path: true, room: false, breath: 0, dt: .032, spin: 0, mirror: 0, load: U().loadFor(job.name, job.kg) }); }
   }
   raf = requestAnimationFrame(frame);
 }
