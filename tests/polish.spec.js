@@ -62,7 +62,7 @@ test('a lift page and Coach slide over as one solid piece, and a tap never waits
 test('a new page can be read from its first frame, and every entrance is short and only moves or fades', async ({ page }) => {
   await open(page, { workout: work(6), body: body(9) }); for (const v of ['train', 'fuel', 'progress', 'health', 'more', 'today']) {
     const r = await page.evaluate(async v => { window.forgeUI.show(v); await new Promise(r => setTimeout(r, 60)); const L = document.getAnimations().filter(a => a.effect.getTiming().iterations < 2 && !(a.timeline instanceof (window.ScrollTimeline || Array)) && !(window.ViewTimeline && a.timeline instanceof ViewTimeline)); const ok = ['transform', 'opacity', 'offset', 'computedOffset', 'easing', 'composite', 'strokeDashoffset'];
-      const h = [...document.querySelectorAll('main h1')].find(e => e.offsetParent); return { long: L.filter(a => a.effect.getComputedTiming().endTime > 550 && !a.effect.getKeyframes().some(k => 'strokeDashoffset' in k) && a.animationName !== 'whin').map(a => (a.animationName || '') + (a.effect.target && a.effect.target.className) + a.effect.getComputedTiming().endTime), layout: L.filter(a => a.effect.getKeyframes().some(k => ['width', 'height', 'letterSpacing', 'top', 'left', 'margin'].some(p => p in k)) && !a.effect.pseudoElement).length, cut: h.querySelectorAll('.fm-w').length, text: h.innerText.length > 1, solid: getComputedStyle(h).opacity }; }, v);
+      const h = [...document.querySelectorAll('main h1')].find(e => e.offsetParent); return { long: L.filter(a => a.effect.getComputedTiming().endTime > 550 && !a.effect.getKeyframes().some(k => 'strokeDashoffset' in k) ).map(a => (a.animationName || '') + (a.effect.target && a.effect.target.className) + a.effect.getComputedTiming().endTime), layout: L.filter(a => a.effect.getKeyframes().some(k => ['width', 'height', 'letterSpacing', 'top', 'left', 'margin'].some(p => p in k)) && !a.effect.pseudoElement).length, cut: h.querySelectorAll('.fm-w').length, text: h.innerText.length > 1, solid: getComputedStyle(h).opacity }; }, v);
     expect(r, v).toMatchObject({ long: [], layout: 0, cut: 0, text: true }); await pass(page, 1200); }
 });
 test('the header names the page you are on, with Coach and Menu always in the same place', async ({ page }) => {
@@ -99,4 +99,27 @@ test('wide screen: hero, jump bar and cards share one column, and no row is left
       const t = [...document.querySelectorAll('.fx-herotext')].find(seen), j = document.querySelector('#fxJump button'); return { gap, text: Math.abs(box(t)[0] - L), jump: v === 'progress' ? Math.abs(box(j)[0] - L) : 0 }; }, v);
     expect(r.gap, v).toBeLessThan(24); expect(r.text, v).toBeLessThan(4); expect(r.jump, v).toBeLessThan(4); }
   await expect(page.locator('#fxFuelHero .fu-left li')).toHaveCount(4);
+});
+test('resuming a workout opens at the top of the lift, never down in More', async ({ page }) => {
+  await open(page, {}, { hash: '#train' }); await page.locator('[data-pick="upper-a"]').first().click(); await pass(page, 1200); await page.locator('#fxTrainHero [data-start]').click(); await pass(page, 900);
+  const P = page.locator('#fxPlayer'); await P.evaluate(e => { e.scrollTop = 500; }); expect(await P.evaluate(e => e.scrollTop)).toBeGreaterThan(100); await page.locator('[data-px="min"]').click(); await expect(P).toBeHidden(); await page.locator('#fxResume').click(); await expect(P).toBeVisible(); expect(await P.evaluate(e => e.scrollTop)).toBe(0);
+});
+test('a meal opens by growing in place, its arrow turns, and a closed one is out of reach', async ({ page }) => {
+  await open(page, {}, { hash: '#fuel' }); const b = page.locator('[data-mealinfo="1"]'), box = page.locator('#fxMeals li:has([data-mealinfo="1"]) .mx'); await expect(box).toBeHidden(); expect(await box.evaluate(e => e.offsetHeight)).toBe(0); await b.evaluate(e => { e.mine = 1; }); await b.click();
+  await expect(b).toHaveAttribute('aria-expanded', 'true'); await expect(box).toBeVisible(); await pass(page, 600); expect(await box.evaluate(e => e.offsetHeight)).toBeGreaterThan(80); expect(await b.evaluate(e => [e.mine, document.activeElement === e])).toEqual([1, true]);
+  await page.locator('[data-mealinfo="2"]').click(); await pass(page, 600); await expect(box).toBeHidden(); await expect(page.locator('#fxMeals .mx.open')).toHaveCount(1); expect(await noWide(page)).toBe(true);
+});
+test('every muscle bar has the same full track, and fills by its share of the plan', async ({ page }) => {
+  await open(page, { workout: work(6) }); await page.evaluate(() => window.forgeUI.show('progress')); await pass(page, 1500);
+  const r = await page.evaluate(() => [...document.querySelectorAll('#fxVol .fx-vol')].map(e => { const [got, want] = e.querySelector('b').textContent.split(' of ').map(Number), w = q => e.querySelector(q).offsetWidth; return { track: w('i'), bar: w('.bar'), fill: Math.abs(w('u') - Math.min(1, got / want) * w('i')) < 2 }; })); expect(r.length).toBeGreaterThan(8); for (const x of r) { expect(x.track).toBe(x.bar); expect(x.fill).toBe(true); }
+});
+test('eating a meal counts the kcal down to the exact number', async ({ page }) => {
+  await open(page, {}, { hash: '#fuel' }); const h = page.locator('#fxFuelHero h1'), num = async () => +(await h.innerText()).replace(/\D/g, ''), was = await num(); await page.locator('#fxFuelHero [data-meal]').click(); await pass(page, 900); const now = await num(), ate = await page.locator('#fxMeals .fx-meals li').first().locator('.fx-t i').innerText(); expect(was - now).toBe(parseInt(ate, 10));
+});
+test('buttons and rows press in under the finger', async ({ page }) => {
+  await open(page, {}, { hash: '#train' }); await pass(page, 900); for (const q of ['.fx-day >> nth=1', '#fxLifts [data-lift] >> nth=1', '#fxTrainHero .fx-go']) { if (q.startsWith('#fxLifts')) { await page.locator('[data-pick="upper-a"]').first().click(); await pass(page, 900); } const b = page.locator(q); await b.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(200); const r = await b.boundingBox(); await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await page.mouse.down(); await page.waitForTimeout(250); const s = await b.evaluate(e => new DOMMatrix(getComputedStyle(e).transform).a); await page.mouse.move(2, 2); await page.mouse.up(); expect(s, q).toBeCloseTo(.97, 2); }
+});
+test('reduced motion: no page, meal, sheet or workout moves by itself', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await open(page, { workout: work(6), body: body(9) }); const moving = () => page.evaluate(async () => { await new Promise(r => setTimeout(r, 80)); return document.getAnimations().filter(a => a.playState === 'running' && a.timeline === document.timeline).map(a => a.animationName || a.transitionProperty || (a.effect.target && a.effect.target.className)); });
+  for (const v of ['train', 'fuel', 'progress', 'health', 'more', 'today']) { await page.evaluate(v => window.forgeUI.show(v), v); expect(await moving(), v).toEqual([]); } await page.evaluate(() => window.forgeUI.show('fuel')); await page.locator('[data-mealinfo="1"]').click(); expect(await moving(), 'meal').toEqual([]); await page.locator('#fxFuelHero [data-coach]').click(); expect(await moving(), 'coach').toEqual([]);
 });

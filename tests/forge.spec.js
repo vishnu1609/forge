@@ -326,9 +326,9 @@ test.describe('App shell and workout mode', () => {
     await expect(page.locator('#fxFuelToday')).toContainText('0.5 of 3.5 L');
   });
 
-  test('the workout opens on the tap itself, claws only pass over it, then clear away', async ({ page }) => {
+  test('the workout opens on the tap itself, and nothing cuts across its controls', async ({ page }) => {
     await open(page, '#train'); await page.evaluate(() => { document.addEventListener('click', e => { if (e.target.closest('[data-start]')) window.OPEN = !document.querySelector('#fxPlayer').hidden && !!document.querySelector('#pxW'); }); }); await startUpperA(page); expect(await page.evaluate(() => window.OPEN)).toBe(true);
-    await expect(page.locator('#fxPlayer')).toBeVisible(); await expect(page.locator('.fm-claws')).toHaveCount(0);
+    await expect(page.locator('#fxPlayer')).toBeVisible(); expect(await page.locator('.fm-claws').count()).toBe(0);
   });
 
   test('high-to-low fly is on Upper B, and an open workout survives a program change', async ({ page }) => {
@@ -1017,7 +1017,7 @@ test.describe('Calorie target', () => {
     const errors = trackErrors(page); await open(page, '#fuel', make(-.1)); await expect(card(page)).toContainText('Try 2,230 kcal'); await expect(card(page)).toContainText('Leave out the rotte at lunch'); expect(await stored(page, 'program')).toBeNull(); await expect(page.locator('#fxFuelHero h1')).toHaveText('2,380'); await noHorizontalScroll(page);
     await page.locator('#fxNav [data-go="today"]').last().click(); await page.locator('.tn-tip[data-to="fxTune"]').click(); await expect(card(page)).toBeInViewport();
     await page.locator('[data-tune="yes"]').click(); await expect(page.locator('#fxFuelHero h1')).toHaveText('2,230'); await expect(page.locator('#fxKcal')).toHaveText('2,230'); await expect(card(page)).toContainText('Still learning');
-    await page.locator('[data-mealinfo="1"]').click(); await expect(page.locator('#fxMeals .fx-dots')).not.toContainText('rotte'); await expect(page.locator('#fxMeals')).toContainText('715 kcal');
+    await page.locator('[data-mealinfo="1"]').click(); await expect(page.locator('#fxMeals .mx.open .fx-dots')).not.toContainText('rotte'); await expect(page.locator('#fxMeals')).toContainText('715 kcal');
     const N = await page.evaluate(() => { const n = window.forgeTune.target(0), k = re => n.meals.reduce((s, m) => s + +m.macros.match(re)[1], 0); return [n.cal, k(/(\d+)\s*kcal/), n.carbs, k(/C:\s*(\d+)/), n.protein, k(/P:\s*(\d+)/), window.forgeUI.coachData().food.target]; }); expect(N[0]).toBe(N[1]); expect(N[2]).toBe(N[3]); expect(N[4]).toBe(N[5]); expect(N[6]).toContain('2230 kcal');
     await page.reload(); await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 6000 }); await expect(page.locator('#fxFuelHero h1')).toHaveText('2,230'); await page.locator('[data-tune="back"]').click(); await expect(page.locator('#fxFuelHero h1')).toHaveText('2,380'); expect(errors).toEqual([]);
   });

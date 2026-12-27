@@ -217,7 +217,7 @@ function swapPick(n) {
 }
 function swapGo() {
   const x = A.ex[A.idx], orig = baseAt(A, A.idx), alt = EX[key(swapTo)], done = x.sets.filter(s => s.done); if (!alt) return; paceStop(true); if (done.length) A.gone = (A.gone || []).concat({ name: x.as || x.name, sets: done });
-  const back = key(alt.name) === key(orig.name), n = { ...x, as: back ? undefined : alt.name }; A.ex[A.idx] = n; const b = blank(curEx()), left = Math.max(1, b.sets.length - done.length); A.ex[A.idx] = { ...b, name: orig.name, as: n.as, sets: b.sets.slice(0, left) }; A.rest = null; save(); closeSheet(true); drawPlayer(); P().scrollTop = 0; if (FM() && FM().claws) FM().claws(); toast(`${named(alt.name)} is in`);
+  const back = key(alt.name) === key(orig.name), n = { ...x, as: back ? undefined : alt.name }; A.ex[A.idx] = n; const b = blank(curEx()), left = Math.max(1, b.sets.length - done.length); A.ex[A.idx] = { ...b, name: orig.name, as: n.as, sets: b.sets.slice(0, left) }; A.rest = null; save(); closeSheet(true); drawPlayer(); P().scrollTop = 0; toast(`${named(alt.name)} is in`);
 }
 /* the swapped lift keeps today's sets, reps and rest from the plan */
 /* a shorter, home or eased session holds its own list of lifts, so look them up by name */
@@ -631,10 +631,10 @@ let muscle = null, mapNow = null, mapMode = 'week'; const BACKSIDE = new Set(['b
 function muscleMap(want, got, start) {
   const names = Object.keys(want).sort((a, b) => LOWER.has(a) - LOWER.has(b) || want[b] - want[a]); mapNow = { want, got, start, names };
   if (!muscle) muscle = names.slice().sort((a, b) => (got[b] || 0) - (got[a] || 0))[0];
-  const max = Math.max(...Object.values(want), ...Object.values(got)), host = $('#fxMap'); $$('[data-map]').forEach(b => b.setAttribute('aria-pressed', b.dataset.map === mapMode)); $('#fxMapKey').hidden = mapMode !== 'grow';
+  const host = $('#fxMap'); $$('[data-map]').forEach(b => b.setAttribute('aria-pressed', b.dataset.map === mapMode)); $('#fxMapKey').hidden = mapMode !== 'grow';
   if (mapMode === 'grow') { const by = mapNow.grow = window.forgePast.growth(want), L = window.forgePast.light(by); $('#fxVol').innerHTML = window.forgePast.rows(by, names, muscle, esc, g => GNAME[g]); host.forgeLit = L.lit; host.forgeTone = L.tone; host.forgeMap = { sel: muscle, tap: g => pickMuscle(g) }; if (host.forgeRedo) host.forgeRedo(); return muscleInfo(); }
   host.forgeTone = null;
-  $('#fxVol').innerHTML = names.map(g => `<button class="fx-vol" data-muscle="${g}" data-kind="${LOWER.has(g) ? 'lower' : 'upper'}" aria-pressed="${g === muscle}"><span>${GNAME[g]}</span><span class="bar"><i style="width:${want[g] / max * 100}%"></i><u style="width:${(got[g] || 0) / max * 100}%"></u></span><b>${got[g] || 0}<em> of ${want[g]}</em></b></button>`).join('');
+  $('#fxVol').innerHTML = names.map(g => `<button class="fx-vol" data-muscle="${g}" data-kind="${LOWER.has(g) ? 'lower' : 'upper'}" aria-pressed="${g === muscle}"><span>${GNAME[g]}</span><span class="bar"><i style="width:100%"></i><u style="width:${Math.min(1, (got[g] || 0) / want[g]) * 100}%"></u></span><b>${got[g] || 0}<em> of ${want[g]}</em></b></button>`).join('');
   const lit = {}; Object.keys(got).forEach(g => { lit[g] = Math.min(1, .22 + .78 * got[g] / (want[g] || got[g])); });
   host.forgeLit = lit; host.forgeMap = { sel: muscle, tap: g => pickMuscle(g) }; if (host.forgeRedo) host.forgeRedo(); muscleInfo();
 }
@@ -802,15 +802,16 @@ function suppDone(t) { if (S) S.dirty = false; closeSheet(true); renderFuelTab()
 const suppAgo = n => { const F = read('fuel', {}); const d = Object.keys(F).filter(k => k < today() && (F[k].supps || []).includes(n)).sort().pop(); return d ? daysAgo(d) : null; };
 function suppRow(s, on) { const g = s.w && !on ? suppAgo(s.n) : null, ok = g != null && g < 7, w = ok ? `Taken ${g === 1 ? 'yesterday' : g + ' days ago'}. Next in ${7 - g} day${7 - g === 1 ? '' : 's'}` : s.w && !on ? 'Due now' : '';
   return `<li><div><button class="tk" role="checkbox" aria-checked="${on}" data-supp="${esc(s.n)}" aria-label="${esc(s.n)} taken"><span class="fx-tick">${ICON.check}</span></button><button data-suppedit="${esc(s.id)}" aria-label="Edit ${esc(s.n)}"><span class="fx-n">${esc(s.n)}<i>${esc(s.d)}${w ? `${s.d ? '<br>' : ''}${w}` : ''}</i></span><span class="fx-t"><i>Edit</i></span></button></div></li>`; }
-let openMeal = null, seePhase = null;
+let openMeal = null, seePhase = null, lastLeft = null;
 function renderFuelTab() {
   const N = window.forgeTune.target(program().phase), d = fuelDay(), E = eatenToday(N, d), eaten = E.meals, { cal, pro } = E, next = N.meals.findIndex((_, i) => !d.meals.includes(i));
   hero('fxFuelHero', { kind: 'upper', bar: 'Fuel' + (N.label ? `, phase ${phaseNow()} of 7` : ''), title: E.over ? (cal - N.cal).toLocaleString('en-US') : next < 0 ? 'Done' : (N.cal - cal).toLocaleString('en-US'), sub: E.over ? 'kcal over today’s target' : next < 0 ? 'Every meal eaten today' : 'kcal left today', facts: [`${pro} of ${N.protein} g protein`, `${(d.water * .5).toFixed(1)} of 3.5 L water`], btn: next < 0 ? '<button class="fx-quiet" data-water="1">Add water</button>' : `<button class="fx-go" data-meal="${next}">I ate ${esc(next === 0 ? 'meal 1' : 'meal ' + (next + 1))}</button><button class="fx-quiet" data-water="1">Add water</button>` });
   { const h = $('#fxFuelHero'), L = [[Math.max(0, N.protein - pro), 'g', 'protein left'], [Math.max(0, N.carbs - E.carb), 'g', 'carbs left'], [Math.max(0, N.fat - E.fat), 'g', 'fat left'], [Math.max(0, 3.5 - d.water * .5).toFixed(1), 'L', 'water left']]; let m = $('.fu-left', h); if (!m) { m = document.createElement('ul'); m.className = 'fu-left'; h.append(m); } m.innerHTML = L.map(([n, u, t]) => `<li><b>${n} <i>${u}</i></b> <span>${t}</span></li>`).join(''); }
   $('#fxFuelHero .fm-tank').dataset.level = Math.max(0, 1 - cal / N.cal);
+  const left = N.cal - cal; if (view === 'fuel' && lastLeft > 0 && left > 0 && left !== lastLeft && FM() && !calm.matches) FM().count($('#fxFuelHero h1 span'), lastLeft); lastLeft = left;
   const bar = (n, v, t) => `<div class="fx-meter"><span>${n}</span><b>${v}<i> / ${t} g</i></b><div role="meter" aria-label="${n}" aria-valuenow="${v}" aria-valuemin="0" aria-valuemax="${t}"><div style="--v:${Math.min(1, v / t)}"></div></div></div>`;
   $('#fxMeals').innerHTML = `<div class="fx-cardhead"><h2>Meals</h2><span>${eaten.length} of ${N.meals.length} eaten</span></div><div class="fx-meters three">${bar('Protein', pro, N.protein)}${bar('Carbs', E.carb, N.carbs)}${bar('Fat', E.fat, N.fat)}</div>
-    <ul class="fx-meals split">${N.meals.map((m, i) => `<li><div><button class="tk" role="checkbox" aria-checked="${d.meals.includes(i)}" data-meal="${i}" aria-label="${esc(mealName(m))} eaten"><span class="fx-tick">${ICON.check}</span></button><button data-mealinfo="${i}" aria-expanded="${openMeal === i}"><span class="fx-n">${esc(mealName(m))}<i>${esc(m.time)}</i></span><span class="fx-t"><b>${macro(m, /P:\s*(\d+)/)} g</b><i>${macro(m, /(\d+)\s*kcal/)} kcal</i></span></button></div>${openMeal === i ? `<ul class="fx-dots">${m.desc.replace(/\.$/, '').split(/ · /).map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</li>`).join('')}${extraRows(d)}</ul>${addFood}<a class="fx-quiet wide" href="diet.html#p${phaseNow()}">Recipes and swaps</a><button class="rt-row" data-eat><span>What can I eat?<i>Plates that fit what you have left today</i></span></button><button class="rt-row" data-shop><span>Shopping list<i>The next 7 days of your meal plan, raw weights</i></span></button>`;
+    <ul class="fx-meals split">${N.meals.map((m, i) => `<li><div><button class="tk" role="checkbox" aria-checked="${d.meals.includes(i)}" data-meal="${i}" aria-label="${esc(mealName(m))} eaten"><span class="fx-tick">${ICON.check}</span></button><button data-mealinfo="${i}" aria-expanded="${openMeal === i}"><span class="fx-n">${esc(mealName(m))}<i>${esc(m.time)}</i></span><span class="fx-t"><b>${macro(m, /P:\s*(\d+)/)} g</b><i>${macro(m, /(\d+)\s*kcal/)} kcal</i></span></button></div><div class="mx${openMeal === i ? ' open' : ''}"><div><ul class="fx-dots">${m.desc.replace(/\.$/, '').split(/ · /).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div></li>`).join('')}${extraRows(d)}</ul>${addFood}<a class="fx-quiet wide" href="diet.html#p${phaseNow()}">Recipes and swaps</a><button class="rt-row" data-eat><span>What can I eat?<i>Plates that fit what you have left today</i></span></button><button class="rt-row" data-shop><span>Shopping list<i>The next 7 days of your meal plan, raw weights</i></span></button>`;
   $('#fxWater').innerHTML = `<div class="fx-cardhead"><h2>Water</h2><span>Goal 3.5 L</span></div><div class="fx-pool"><canvas class="fm-water" data-level="${Math.min(1, d.water / 7)}" data-from="${lastWater}" aria-hidden="true"></canvas><b>${(d.water * .5).toFixed(1)}<i> L</i></b></div><div class="fx-row"><button class="fx-quiet" data-water="-1" ${d.water ? '' : 'disabled'} aria-label="Remove half a litre">Undo</button><button class="fx-go" data-water="1">Drank half a litre</button></div>`; lastWater = Math.min(1, d.water / 7);
   const sp = d.supps || [], SL = SUPPS(), got = SL.filter(x => sp.includes(x.n)).length; $('#fxSupps').innerHTML = `<div class="fx-cardhead"><h2>Supplements</h2><span>${got ? `${got} of ${SL.length} taken` : SL.length ? 'Tap when taken' : ''}</span></div>${SL.length ? `<ul class="fx-meals split">${SL.map(x => suppRow(x, sp.includes(x.n))).join('')}</ul>` : '<p class="fx-note">Nothing on your list yet.</p>'}<button class="fx-quiet wide fd-add" data-suppedit="">Add supplement</button>`;
   const v = seePhase || phaseNow(), V = window.forgeTune.target(v - 1), ph = PHASES[v - 1];
@@ -942,7 +943,7 @@ function start(id, name) {
 }
 function openPlayer(a) {
   A = align(a); sheet = null; save(); P().hidden = false; document.body.classList.add('in-workout'); $$('main, .fx-nav').forEach(e => { e.inert = true; });
-  drawPlayer(); renderResume(); clearInterval(tickId); tickId = setInterval(tick, 250);
+  drawPlayer(); P().scrollTop = 0; renderResume(); clearInterval(tickId); tickId = setInterval(tick, 250);
   if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { wake = w; }).catch(() => {});
   $('#fxPlayer').focus({ preventScroll: true });
 }
@@ -1259,7 +1260,7 @@ async function click(e) {
   if (d.video) return window.forgeOpenVideo && window.forgeOpenVideo(d.video);
   if (d.sheet === 'close') return closeSheet();
   if (d.pick) return vt('day', () => { pick = d.pick; const y = scrollY; renderTrain(); scrollTo({ top: y < 700 ? y : 0, behavior: 'instant' }); $$(`#fxPick [data-pick="${pick}"]`)[0].focus({ preventScroll: true }); });
-  if (d.mealinfo) { openMeal = openMeal === +d.mealinfo ? null : +d.mealinfo; renderFuelTab(); $(`[data-mealinfo="${d.mealinfo}"]`).focus({ preventScroll: true }); return; }
+  if (d.mealinfo) { openMeal = openMeal === +d.mealinfo ? null : +d.mealinfo; $$('#fxMeals [data-mealinfo]').forEach(e => { const on = +e.dataset.mealinfo === openMeal; e.setAttribute('aria-expanded', on); e.closest('li').querySelector('.mx').classList.toggle('open', on); }); return; }
   if (d.supp) { const f = fuelDay(), l = f.supps || []; f.supps = l.includes(d.supp) ? l.filter(x => x !== d.supp) : [...l, d.supp]; saveFuel(f); renderFuelTab(); $$('[data-supp]').find(x => x.dataset.supp === d.supp).focus({ preventScroll: true }); return; }
   if ('suppedit' in d) return openSupp(d.suppedit);
   if (d.suppdel) { if (!d.sure) { d.sure = 1; b.textContent = 'Tap again to delete'; return; } const x = SUPPS().find(q => q.id === d.suppdel); if (x) putSupp({ id: x.id, n: x.n, x: 1, at: Date.now() }); return suppDone('Deleted'); }

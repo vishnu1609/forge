@@ -262,16 +262,16 @@ function letters(el, gap) {
   text.split(/(\s+)/).forEach(w => { if (!w.trim()) return el.append(w); const s = document.createElement('span'); s.className = 'fm-w'; s.setAttribute('aria-hidden', 'true'); [...w].forEach(ch => { const i = document.createElement('i'); i.textContent = ch; s.append(i); }); el.append(s); });
   $$('.fm-w i', el).forEach((i, n) => i.animate([{ transform: 'translateY(105%) skewY(14deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 720, delay: 60 + n * (gap || 38), easing: EASE, fill: 'backwards' }));
 }
-function count(el) {
+function count(el, from = 0) {
   const node = [...el.childNodes].find(n => n.nodeType === 3 && /\d/.test(n.nodeValue)); if (!node) return; const m = node.nodeValue.match(/^(\D*)([\d,]+(?:\.\d+)?)(.*)$/s); if (!m) return; const end = parseFloat(m[2].replace(/,/g, '')), dec = (m[2].split('.')[1] || '').length, full = node.nodeValue; if (!end) return; const t0 = performance.now();
-  const step = now => { if (!el.isConnected) return; const k = clamp((now - t0) / 350, 0, 1), v = end * (1 - Math.pow(1 - k, 4)); node.nodeValue = k === 1 ? full : m[1] + v.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + m[3]; if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
+  const step = now => { if (!el.isConnected) return; const k = clamp((now - t0) / 320, 0, 1), v = from + (end - from) * (1 - Math.pow(1 - k, 4)); node.nodeValue = k === 1 ? full : m[1] + v.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + m[3]; if (k < 1) requestAnimationFrame(step); }; step(t0); /* the start value goes in now, so the final one never flashes first */
 }
 const grow = (sel, card, frames, gap, ms) => $$(sel, card).forEach((e, i) => e.animate(frames, { duration: ms || 320, delay: Math.min(i * gap, 200), easing: EASE, fill: 'backwards' }));
 function enter(card) {
   $$('.fx-meter b, .fx-sum dd, .fx-dl dd, .fx-vol b', card).forEach(count);
-  grow('.fx-meter > div div', card, [{ transform: 'scaleX(0)' }, {}], 30); grow('.fx-vol u, .fx-vol i', card, [{ transform: 'scaleX(0)' }, { transform: 'none' }], 12); grow('.fx-phases i', card, [{ transform: 'scaleY(0)' }, { transform: 'none' }], 20);
+  grow('.fx-meter > div div', card, [{ transform: 'scaleX(0)' }, {}], 30); grow('.fx-vol u', card, [{ transform: 'scaleX(0)' }, { transform: 'none' }], 12); grow('.fx-phases i', card, [{ transform: 'scaleY(0)' }, { transform: 'none' }], 20);
   grow('.fx-cal > div', card, [{ opacity: 0 }, { opacity: 1 }], 15); grow('.fx-body [data-group]:not([data-group="none"])', card, [{ opacity: 0 }, { opacity: 1 }], 10);
-  $$('.fx-chart svg', card).forEach(s => { const l = $('.line', s), a = $('.area', s); if (l) l.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 1500, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'backwards' }); if (a) a.animate([{ opacity: 0 }, { opacity: .1 }], { duration: 900, delay: 900, fill: 'backwards' }); $$('.raw', s).forEach((r, i, all) => r.animate([{ opacity: 0 }, { opacity: .4 }], { duration: 300, delay: 1400 * i / all.length, fill: 'backwards' })); $$('.end, .val', s).forEach(r => r.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 350, delay: 1300, fill: 'backwards' })); });
+  $$('.fx-chart svg', card).forEach(s => { const l = $('.line', s), a = $('.area', s); if (l) l.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 320, easing: EASE, fill: 'backwards' }); if (a) a.animate([{ opacity: 0 }, { opacity: .1 }], { duration: 320, easing: EASE, fill: 'backwards' }); $$('.raw', s).forEach(r => r.animate([{ opacity: 0 }, { opacity: .4 }], { duration: 320, easing: EASE, fill: 'backwards' })); $$('.end, .val', s).forEach(r => r.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, delay: 180, easing: EASE, fill: 'backwards' })); });
 }
 /* a card still sliding in holds still under the finger, so a tap always ends on the button it started on */
 document.addEventListener('pointerdown', e => {
@@ -311,14 +311,15 @@ const kOf = el => css(el, '--k') || '#1dacd6';
 window.forgeMotion = { quality: Q3, judge, BEAT, TINT, holdAt,
   inhale, beats, phaseAt,
   scan, claws, burst, knows: n => !!A3() && A3().knows(n), pulse,
-  start(go) { go(); claws(kOf($('#fxPlayer'))); },
+  count,
+  start(go) { go(); },
   player() {
     scan();
   },
   set(pr) {
     const p = $('#fxPlayer'), b = $('.px-sets li.done:last-of-type') || p, foot = $('#pxFoot'); if (!p || !foot) return; const f = foot.getBoundingClientRect(); burst(innerWidth / 2, f.top, kOf(p), pr ? 90 : 34, pr ? 1.5 : 1); if (calm()) return;
-    const load = $('.px-load', p); if (load) load.animate([{ transform: 'translateY(-26px)' }, { transform: 'translateY(9px) scale(1.03,.95)', offset: .42 }, { transform: 'translateY(-5px)', offset: .68 }, { transform: 'none' }], { duration: 460, easing: 'ease-out' });
-    $$('.px-sets .done:not(:has(~ .done)) button', p).forEach(e => e.animate([{ transform: 'scale(1.35)' }, { transform: 'none' }], { duration: 420, easing: EASE }));
+    const load = $('.px-load', p); if (load) load.animate([{ transform: 'translateY(-26px)' }, { transform: 'translateY(9px) scale(1.03,.95)', offset: .42 }, { transform: 'translateY(-5px)', offset: .68 }, { transform: 'none' }], { duration: 320, easing: EASE });
+    $$('.px-sets .done:not(:has(~ .done)) button', p).forEach(e => e.animate([{ transform: 'scale(1.35)' }, { transform: 'none' }], { duration: 320, easing: EASE }));
     if (pr) best(pr, p);
   },
   /* a milestone: the panther comes forward and roars once */
@@ -338,6 +339,6 @@ document.addEventListener('DOMContentLoaded', () => {
   addEventListener('forge:view', e => onView(e.detail)); addEventListener('forge:drawn', scan);
   /* the loader covers the first second: play the entrance once it lifts */
   const first = () => { if ($('#forgeLoader') && performance.now() < 4500) return setTimeout(first, 60); onView(document.body.dataset.view || 'today'); }; first();
-  document.addEventListener('pointerdown', e => { const b = e.target.closest('.fx-go, .fx-tick, [data-meal], [data-water="1"]'); if (b && !b.closest('#fxPlayer, #fxSheet')) burst(e.clientX, e.clientY, kOf(b), 14, .6); }, { passive: true });
+  document.addEventListener('pointerdown', e => { const b = e.target.closest('.fx-go, .fx-tick, [data-meal], [data-water="1"]'); if (b && !b.closest('#fxPlayer, #fxSheet, [data-start], [data-resume]')) burst(e.clientX, e.clientY, kOf(b), 14, .6); }, { passive: true });
 });
 })();

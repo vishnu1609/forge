@@ -4,7 +4,10 @@
 'use strict';
 let ac = null; const on = () => localStorage.getItem('forge_sound') !== 'false';
 /* a browser only allows sound after a tap, so the first tap wakes it */
-function wake() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch { /* no audio */ } }
+function make() { try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); } catch { /* no audio */ } }
+function wake() { make(); try { if (ac.state === 'suspended') ac.resume(); } catch { /* no audio */ } }
+/* building it takes a quarter of a second, so that happens behind the loading screen and not on the first tap */
+if (on()) addEventListener('DOMContentLoaded', () => setTimeout(make, 0));
 function note(f, at, ms, vol, type, to) {
   const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + ms / 1000);
   g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + ms / 1000); o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + ms / 1000 + .02);
