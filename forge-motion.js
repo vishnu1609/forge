@@ -4,7 +4,7 @@
 'use strict';
 const $ = (s, c) => (c || document).querySelector(s), $$ = (s, c) => [...(c || document).querySelectorAll(s)];
 const calmQ = matchMedia('(prefers-reduced-motion: reduce)'), calm = () => calmQ.matches;
-const EASE = 'cubic-bezier(.16,1,.3,1)', clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
+const EASE = 'cubic-bezier(.22,1,.36,1)', clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
 const css = (el, n) => getComputedStyle(el).getPropertyValue(n).trim();
 const rgb = h => { h = h.replace('#', ''); if (h.length === 3) h = [...h].map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16) / 255); };
 
@@ -264,15 +264,13 @@ function letters(el, gap) {
 }
 function count(el) {
   const node = [...el.childNodes].find(n => n.nodeType === 3 && /\d/.test(n.nodeValue)); if (!node) return; const m = node.nodeValue.match(/^(\D*)([\d,]+(?:\.\d+)?)(.*)$/s); if (!m) return; const end = parseFloat(m[2].replace(/,/g, '')), dec = (m[2].split('.')[1] || '').length, full = node.nodeValue; if (!end) return; const t0 = performance.now();
-  const step = now => { if (!el.isConnected) return; const k = clamp((now - t0) / 850, 0, 1), v = end * (1 - Math.pow(1 - k, 4)); node.nodeValue = k === 1 ? full : m[1] + v.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + m[3]; if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
+  const step = now => { if (!el.isConnected) return; const k = clamp((now - t0) / 350, 0, 1), v = end * (1 - Math.pow(1 - k, 4)); node.nodeValue = k === 1 ? full : m[1] + v.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + m[3]; if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
 }
-const grow = (sel, card, frames, gap, ms) => $$(sel, card).forEach((e, i) => e.animate(frames, { duration: ms || 700, delay: 120 + i * gap, easing: EASE, fill: 'backwards' }));
+const grow = (sel, card, frames, gap, ms) => $$(sel, card).forEach((e, i) => e.animate(frames, { duration: ms || 320, delay: Math.min(i * gap, 200), easing: EASE, fill: 'backwards' }));
 function enter(card) {
-  card.animate([{ transform: 'perspective(900px) translateY(28px) rotateX(-5deg)', opacity: .0 }, { transform: 'none', opacity: 1 }], { duration: 480, easing: EASE });
   $$('.fx-meter b, .fx-sum dd, .fx-dl dd, .fx-vol b', card).forEach(count);
-  grow('.fx-day b', card, [{ transform: 'rotateY(90deg) scale(.7)' }, { transform: 'none' }], 60); grow('.fx-lifts li, .fx-meals li, .fx-recs li', card, [{ transform: 'translateX(38px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 50);
-  grow('.fx-meter > div div', card, [{ transform: 'scaleX(0)' }, {}], 80, 1000); grow('.fx-vol u, .fx-vol i', card, [{ width: 0 }, {}], 22, 900); grow('.fx-phases i', card, [{ transform: 'scaleY(0)' }, { transform: 'none' }], 60);
-  grow('.fx-cal > div', card, [{ transform: 'translateY(-22px) scale(.5)', opacity: 0 }, { transform: 'none', opacity: 1 }], 45, 520); grow('.fx-body [data-group]:not([data-group="none"])', card, [{ opacity: 0, transform: 'translateY(-14px)' }, { opacity: 1, transform: 'none' }], 26, 520);
+  grow('.fx-meter > div div', card, [{ transform: 'scaleX(0)' }, {}], 30); grow('.fx-vol u, .fx-vol i', card, [{ transform: 'scaleX(0)' }, { transform: 'none' }], 12); grow('.fx-phases i', card, [{ transform: 'scaleY(0)' }, { transform: 'none' }], 20);
+  grow('.fx-cal > div', card, [{ opacity: 0 }, { opacity: 1 }], 15); grow('.fx-body [data-group]:not([data-group="none"])', card, [{ opacity: 0 }, { opacity: 1 }], 10);
   $$('.fx-chart svg', card).forEach(s => { const l = $('.line', s), a = $('.area', s); if (l) l.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 1500, easing: 'cubic-bezier(.65,0,.35,1)', fill: 'backwards' }); if (a) a.animate([{ opacity: 0 }, { opacity: .1 }], { duration: 900, delay: 900, fill: 'backwards' }); $$('.raw', s).forEach((r, i, all) => r.animate([{ opacity: 0 }, { opacity: .4 }], { duration: 300, delay: 1400 * i / all.length, fill: 'backwards' })); $$('.end, .val', s).forEach(r => r.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 350, delay: 1300, fill: 'backwards' })); });
 }
 /* a card still sliding in holds still under the finger, so a tap always ends on the button it started on */
@@ -289,8 +287,7 @@ function scan() {
 }
 function onView(v) {
   scan(); if (calm()) return;
-  const h = $(`main > .fx-hero[data-view="${v}"] h1 span`) || $(`main > header[data-view="${v}"] h1`); if (h) { delete h.dataset.split; h.textContent = h.textContent; letters(h); }
-  const ht = $(`main > .fx-hero[data-view="${v}"] .fx-herotext`); if (ht) { grow('.fx-sub, .fx-facts, .fx-row > *', ht, [{ transform: 'translateY(12px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 70); /* a short way only: a button that jumps out from under a finger loses the tap */ if (v === 'today' && hero) hero.wake(); }
+  if (v === 'today' && hero) hero.wake();
   $$(`main > [data-view="${v}"] .fx-card, main > [data-view="${v}"] .fx-menu li, main > [data-view="${v}"] .sb, main > [data-view="${v}"] .macro-ring-card, main > [data-view="${v}"] .meal-card, main > [data-view="${v}"] .phase-card`).forEach(c => { cards.unobserve(c); cards.observe(c); });
 }
 
