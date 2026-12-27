@@ -137,7 +137,7 @@ function render() {
     U().lineChart($('#whTrend'), (trend && trend[metric]) || [], { title: T[1] + ', last 30 days', unit: T[2], col: T[1], min: T[3], color: metric === 'slept' ? SLEEP : metric === 'rec' ? '#4ade80' : STRAIN, empty: 'Your history shows here once it is copied.' }); return;
   }
   const c = St().config(), db = c.supabaseUrl && c.supabaseKey;
-  g.innerHTML = at === 'load' || at === 'on' ? card('fx-span', 'WHOOP', '<p class="fx-note">Checking your connection</p>')
+  g.innerHTML = at === 'load' || at === 'on' ? card('fx-span', 'WHOOP', '<div class="bones" role="status"><i class="o"></i><div><i></i><i></i><i></i></div><span>Checking your connection</span></div>')
     : at === 'signin' ? card('fx-span', 'WHOOP', U().bare('rings', db ? 'Sign in to your database first.' : 'Connect your private database first.', 'WHOOP only talks to a server, and your free Supabase project is that server.', `<button class="fx-go" data-go="sync">${db ? 'Sign in' : 'Set it up'}</button>`))
     : at === 'setup' ? card('fx-span', 'Set up WHOOP', e + steps())
     : card('fx-span', 'WHOOP', U().bare('rings', 'See recovery, strain and sleep next to your training.', 'You sign in on WHOOP’s own page. FORGE never sees your password.', `${e}<button class="fx-go" data-whoop="connect" ${busy ? 'disabled' : ''}>Connect WHOOP</button>`));

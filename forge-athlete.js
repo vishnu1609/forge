@@ -81,7 +81,7 @@ const poseAt = (a, b, k) => { const o = {}; for (const n in a) o[n] = Array.isAr
 const FLAWS = [
   [/bench press/i, { m: { p: [.02, -.12, 1] }, b: { H: [-.19, .375] }, on: 'el' }],
   [/shoulder press/i, { a: { t: -26, c: -30, h: [0, .29] }, on: 'waist' }],
-  [/incline.*press/i, { free: 1, x: { t: -24 }, a: { H: [.03, .87] }, b: { H: [.09, .62] }, on: 'waist' }],
+  [/incline.*press/i, { free: 1, say: 'Too steep', x: { t: -24 }, a: { H: [.03, .87] }, b: { H: [.09, .62] }, on: 'waist' }],
   [/high-to-low/i, { a: { u: .055 }, b: { u: .01 }, on: 'sh' }],
   [/cable fly/i, { b: { W: [.11, -.06, .075] }, a: { W: [.24, -.02, -.092] }, on: 'el' }],
   [/single-arm cable lateral/i, { a: { r: -15 }, b: { r: 11 }, on: 'waist' }],
@@ -92,7 +92,7 @@ const FLAWS = [
   [/pushdown/i, { a: { A: [-14, 10] }, b: { A: [48, 128] }, on: 'el' }],
   [/barbell shrug/i, { m: { p: [-.7, 0, 1] }, a: { Hr: [.09, -.225], u: .03 }, on: 'el' }],
   [/dumbbell shrug/i, { a: { v: -.04 }, b: { v: .05, u: .01 }, on: 'sh' }],
-  [/neck ext/i, { m: { big: 1.7 }, on: 'head' }],
+  [/neck ext/i, { say: 'Too heavy', m: { big: 1.7 }, on: 'head' }],
   [/neck curl/i, { quick: 1, on: 'head' }],
   [/back squat/i, { a: { kv: -.3 }, b: { kv: -1.15, h: [-.13, .27], F: [0, .06], f: -20 }, x0: { f: 0 }, on: 'kn' }],
   [/single-leg r/i, { a: { r: 0, z2: 0 }, b: { r: 34, z2: .13 }, on: 'pel' }],
@@ -104,7 +104,7 @@ const FLAWS = [
   [/seated calf/i, { quick: 1, part: [.35, .65], on: 'an' }],
   [/farmer/i, { x: { r: 15 }, on: 'waist' }],
   [/dead bug/i, { x: { h: [0, .082], t: -101, c: -27 }, on: 'waist' }],
-  [/pallof/i, { a: { w: 32 }, b: { w: 16 }, on: 'waist' }],
+  [/pallof/i, { say: 'Twisting', a: { w: 32 }, b: { w: 16 }, on: 'waist' }],
   [/wrist/i, { a: { Hw: [.145, .455] }, on: 'wr' }],
   [/chest-supported/i, { a: { t: 28, H: [-.05, .52] }, on: 'waist' }],
   [/chin-up/i, { a: { Fr: [.24, -.27], t: -16, h: [.08, .655] }, b: { Fr: [-.24, -.36] }, on: 'kn' }],
@@ -131,9 +131,14 @@ const FLAWS = [
   [/lateral raise/i, { a: { t: -13, h: [.045, .515] }, b: { t: 20, h: [-.04, .515] }, on: 'waist' }]
 ];
 const flawFor = n => (FLAWS.find(f => f[0].test(n)) || [])[1], wrongs = new Map();
+const apart = (m, w) => { let d = 0; for (const k of [0, .25, .5, .75, 1]) { const x = skeleton(m, k, 0).J, y = skeleton(w, k, 0).J; x.forEach((j, i) => { d = Math.max(d, len(sub(j, y[i]))); }); } return d; };
+const SPOT = { el: 'Elbows', waist: 'Back', sh: 'Shoulders', kn: 'Knees', an: 'Ankles', wr: 'Wrists', pel: 'Hips', head: 'Neck' };
 function wrong(n) {
   if (wrongs.has(n)) return wrongs.get(n); const mv = moveFor(n), f = flawFor(n); let o = null;
-  if (f) { o = { ...mv, ...f.m, a: { ...mv.a, ...f.x0, ...f.x, ...f.a }, b: { ...mv.b, ...f.x0, ...f.x, ...f.b } }; for (const k in o.a) if (!(k in o.b)) o.b[k] = o.a[k]; for (const k in o.b) if (!(k in o.a)) o.a[k] = Array.isArray(o.b[k]) ? o.b[k] : 0; }
+  if (f) { const build = by => { const q = (g, ...l) => { const r = Object.assign({}, ...l); if (by !== 1) for (const k in r) { const v = r[k], was = g[k]; if (typeof v === 'number') r[k] = (was || 0) + (v - (was || 0)) * by; else if (Array.isArray(v) && Array.isArray(was)) r[k] = v.map((x, i) => was[i] + (x - was[i]) * by); } return r; };
+    const o = { ...mv, ...f.m, a: { ...mv.a, ...q(mv.a, f.x0, f.x, f.a) }, b: { ...mv.b, ...q(mv.b, f.x0, f.x, f.b) } }; for (const k in o.a) if (!(k in o.b)) o.b[k] = o.a[k]; for (const k in o.b) if (!(k in o.a)) o.a[k] = Array.isArray(o.b[k]) ? o.b[k] : 0; return o; };
+    /* a mistake too small to see on a phone is drawn larger, up to twice, until it is a tenth of his height off */
+    o = build(1); const d = apart(mv, o); if (d > 0 && d < .10) o = build(Math.min(2, .10 / d)); }
   wrongs.set(n, o); return o;
 }
 
@@ -515,10 +520,13 @@ function draw(ctx, W, H, ex, o) {
   gl.disable(gl.BLEND); body(PB, cam.M, 1, 0, solid); props(PO, cam.M, 1); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); body(PB, cam.M, 1, solid, count - solid);
   ctx.drawImage(cv, 0, 0, W, H, 0, 0, W, H);
   if (o.path && !(fl && !o.cmp)) trail(ctx, W, H, mv, o, cam.M, ex, yaw);
-  if (fl && fl.on) {                                                        /* circle the joint that goes wrong */
-    const X = sk.X, key = fl.on.replace(/\d/, ''), two = X[key], P = /\d/.test(fl.on) ? [two[fl.on.slice(-1) - 1]] : !Array.isArray(two[0]) ? [two] : fl.on === 'sh' || fl.on === 'an' || mv.one || mv.item === 'dbOne' ? [two[0]] : two, m = cam.M, beat = calm ? .5 : now * 1.1 % 1;
-    P.forEach(v => { const w = m[3] * v[0] + m[7] * v[1] + m[11] * v[2] + m[15], x = ((m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12]) / w * .5 + .5) * W, y = (.5 - (m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13]) / w * .5) * H, r = H * .062;
-      ctx.lineWidth = Math.max(2, H * .009); ctx.strokeStyle = '#ffb020'; ctx.globalAlpha = .95; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); ctx.globalAlpha = .7 * (1 - beat); ctx.beginPath(); ctx.arc(x, y, r * (1 + beat * .8), 0, 7); ctx.stroke(); ctx.globalAlpha = 1; });
+  if (fl && fl.on) {                                                        /* a pin on the joint that goes wrong, and its name */
+    const X = sk.X, key = fl.on.replace(/\d/, ''), two = X[key], P = /\d/.test(fl.on) ? [two[fl.on.slice(-1) - 1]] : !Array.isArray(two[0]) ? [two] : fl.on === 'sh' || fl.on === 'an' || mv.one || mv.item === 'dbOne' ? [two[0]] : two, m = cam.M, beat = calm ? .5 : now * .9 % 1, u = W / (ctx.canvas.clientWidth || W);
+    const Q = P.map(v => { const w = m[3] * v[0] + m[7] * v[1] + m[11] * v[2] + m[15]; return [((m[0] * v[0] + m[4] * v[1] + m[8] * v[2] + m[12]) / w * .5 + .5) * W, (.5 - (m[1] * v[0] + m[5] * v[1] + m[9] * v[2] + m[13]) / w * .5) * H]; });
+    const [px, py] = Q.reduce((a, b) => b[1] < a[1] ? b : a), t = fl.quick ? 'Too fast' : fl.say || SPOT[key]; ctx.save(); ctx.font = `600 ${13 * u}px "Space Grotesk", system-ui, sans-serif`; const tw = ctx.measureText(t).width + 16 * u, th = 24 * u, right = px >= W / 2, lx = Math.max(8 * u, Math.min(W - tw - 8 * u, right ? px + 26 * u : px - 26 * u - tw)), hv = X.head, hw = hv ? m[3] * hv[0] + m[7] * hv[1] + m[11] * hv[2] + m[15] : 1, hx = hv ? ((m[0] * hv[0] + m[4] * hv[1] + m[8] * hv[2] + m[12]) / hw * .5 + .5) * W : -999, hy = hv ? (.5 - (m[1] * hv[0] + m[5] * hv[1] + m[9] * hv[2] + m[13]) / hw * .5) * H : -999, top = Math.max(8 * u, py - 58 * u), hit = hx > lx - 14 * u && hx < lx + tw + 14 * u && hy > top - 18 * u && hy < top + th + 18 * u, ly = hit ? Math.min(H - th - 8 * u, py + 34 * u) : top;   /* never over his face */
+    ctx.strokeStyle = '#ffb020'; ctx.lineWidth = 1.5 * u; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(Math.max(lx + 6 * u, Math.min(lx + tw - 6 * u, px)), hit ? ly : ly + th); ctx.stroke();
+    Q.forEach(([x, y]) => { ctx.globalAlpha = .8 * (1 - beat); ctx.beginPath(); ctx.arc(x, y, (5 + beat * 9) * u, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillStyle = '#050506'; ctx.beginPath(); ctx.arc(x, y, 6 * u, 0, 7); ctx.fill(); ctx.fillStyle = '#ffb020'; ctx.beginPath(); ctx.arc(x, y, 4 * u, 0, 7); ctx.fill(); });
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(lx, ly, tw, th, 6 * u); else ctx.rect(lx, ly, tw, th); ctx.fill(); ctx.fillStyle = '#1a1000'; ctx.textBaseline = 'middle'; ctx.fillText(t, lx + 8 * u, ly + th / 2 + u * .5); ctx.restore();
   }
   return true;
 }
@@ -537,5 +545,5 @@ function box(t) {
 }
 MOVES.splice(1, 0, [/^boxing$/i, boxMove(GUARD)]); { const m = MOVES[1][1], j = boxMove(JAB); m.b = j.a; m.gb = j.g; }
 
-window.forgeAthlete = { box, soft: () => soft,  kit: { skeleton: (mv, k, side, sway) => { SWAY = sway || 0; const s = skeleton(mv, k, side); SWAY = 0; return s; }, solve, moveFor, frameOf: (mv, ex) => ({ ...frameOf(mv), rack: rackOf(mv, ex || {}) }), add, sub, mul, dot, cross, unit, len, mix, mix3, clamp, reach, cols, inPlane, onBack, stand, IDLE: MOVES[0][1], TH, SK }, draw, load, knows: n => MOVES.some(m => m[0].test(n)), failed: () => state === -1, flaw: n => { const f = flawFor(n); return f ? { quick: !!f.quick, part: f.part || [0, 1] } : null; }, yaw: n => moveFor(n).yaw * RAD, lying: n => { const s = pairFrame(n), z = sub(s.hi, s.lo); return z[1] < z[0] * .95; }, alternates: n => !!moveFor(n).walk, sides: n => { const m = moveFor(n); return m.alt ? 1 : m.alt2 && !m.walk ? 2 : 0; }, flex: (n, k) => flexOf(skeleton(moveFor(n), k), 0), reach: n => { const m = moveFor(n); return [0, .25, .5, .75, 1].map(k => { const X = skeleton(m, k).X; return len(sub(X.wr[0], X.sh[0])) / (UA + FA); }); }, skeleton: (n, k, side) => skeleton(moveFor(n), k, side).X };
+window.forgeAthlete = { box, soft: () => soft,  kit: { skeleton: (mv, k, side, sway) => { SWAY = sway || 0; const s = skeleton(mv, k, side); SWAY = 0; return s; }, solve, moveFor, frameOf: (mv, ex) => ({ ...frameOf(mv), rack: rackOf(mv, ex || {}) }), add, sub, mul, dot, cross, unit, len, mix, mix3, clamp, reach, cols, inPlane, onBack, stand, IDLE: MOVES[0][1], TH, SK }, draw, load, knows: n => MOVES.some(m => m[0].test(n)), failed: () => state === -1, gap: n => { const w = wrong(n), f = flawFor(n); return w ? { d: +(apart(moveFor(n), w) * 100).toFixed(1), quick: !!f.quick, say: f.say || '', kit: !!f.m } : null; }, flaw: n => { const f = flawFor(n); return f ? { quick: !!f.quick, part: f.part || [0, 1] } : null; }, yaw: n => moveFor(n).yaw * RAD, lying: n => { const s = pairFrame(n), z = sub(s.hi, s.lo); return z[1] < z[0] * .95; }, alternates: n => !!moveFor(n).walk, sides: n => { const m = moveFor(n); return m.alt ? 1 : m.alt2 && !m.walk ? 2 : 0; }, flex: (n, k) => flexOf(skeleton(moveFor(n), k), 0), reach: n => { const m = moveFor(n); return [0, .25, .5, .75, 1].map(k => { const X = skeleton(m, k).X; return len(sub(X.wr[0], X.sh[0])) / (UA + FA); }); }, skeleton: (n, k, side) => skeleton(moveFor(n), k, side).X };
 })();

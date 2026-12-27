@@ -252,7 +252,7 @@ a.fx-quiet { display: grid; place-items: center; text-decoration: none; } .fx-ca
 
 /* plan and menu */
 .fx-road { list-style: none; } .fx-road li { border-top: 1px solid var(--line); } .fx-road li:first-child { border-top: 0; } .fx-road summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px; color: #fff; } .fx-road summary::-webkit-details-marker { display: none; } .fx-road b { font: 800 22px/1 var(--disp); } .fx-road span { font-size: 14px; color: var(--dim); white-space: nowrap; } .fx-road p { color: #d6d6dc; font-size: 15px; line-height: 1.5; padding-bottom: 14px; } .fx-road .past b { color: var(--muted); } .fx-road .now b { color: var(--upper); }
-.fx-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .fx-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 128px; padding: 14px; border: 0; border-radius: 12px; background: #1b1b20; color: #fff; text-align: left; text-decoration: none; cursor: pointer; font-family: var(--body); } .fx-tile svg { width: 28px; height: 28px; fill: none; stroke: var(--upper); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; margin-bottom: auto; } .fx-tile b { font: 800 21px/1 var(--disp); } .fx-tile span { font-size: 13px; line-height: 1.3; color: var(--dim); } .fx-tile:active { transform: scale(.97); }
+.fx-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr)); gap: 10px; } .fx-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 128px; padding: 14px; border: 0; border-radius: 12px; background: #1b1b20; color: #fff; text-align: left; text-decoration: none; cursor: pointer; font-family: var(--body); } .fx-tile svg { width: 28px; height: 28px; fill: none; stroke: var(--upper); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; margin-bottom: auto; } .fx-tile b { font: 800 21px/1 var(--disp); } .fx-tile span { font-size: 13px; line-height: 1.3; color: var(--dim); } .fx-tile:active { transform: scale(.97); }
 
 /* sheet */
 #fxSheet { position: fixed; inset: 0; z-index: 9100; background: var(--ink); overflow-y: auto; overscroll-behavior: contain; outline: none; } #fxSheet.rise { animation: vtup var(--t3) var(--ease); } #fxSheet[hidden] { display: none; } body.has-sheet { overflow: hidden; }
@@ -615,5 +615,28 @@ html:has(body[data-view="progress"]) { scroll-padding-top: 80px; }
   .px-segs, .px-main { max-width: 1180px; } .px-fold { position: relative; justify-content: center; padding-left: 58%; min-height: calc(100vh - 176px); } .px-stage { position: absolute; inset: 0 44% 0 -16px; margin: 0; } .px-foot > .fx-go, .px-foot.rest { max-width: 1148px; } .px-more { max-width: 640px; margin-inline: auto; }
   .px-stage canvas { -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent), linear-gradient(#000 86%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent) intersect, linear-gradient(#000 86%, transparent); }
 }
+/* ───────── 9/10 plan, phase 4 ───────── */
+.fc .fx-stage { height: 330px; } .fc-pair.wide .fx-stage { height: 250px; } @media (min-width: 720px) { .fc .fx-stage, .fc-pair.wide .fx-stage { height: 400px; } }
+.cam-open, .px-count { display: flex; align-items: center; justify-content: center; gap: 9px; } :is(.cam-open, .px-count) svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .fc-open + .cam-open { margin: 8px 0 4px; }
+/* no half-empty cards: a rest day's short lists run side by side, and on a tablet a card with little in it takes the whole row */
+@media (min-width: 720px) {
+  #fxPlan:not(:has(.fx-stage)) { grid-column: 1 / -1; grid-row: auto; } #fxPlan:not(:has(.fx-stage)) > :is(ul, ol) { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 32px; } #fxPlan:not(:has(.fx-stage)) > :is(ul, ol) li { border: 0; padding-block: 8px; align-content: start; }
+  .fx-grid:not(:has(> #fxNext + #fxWeight)) > #fxPlan:not(:has(.fx-stage)) ~ #fxFuelToday { grid-row: span 2; } #fxPlan:not(:has(.fx-stage)) ~ #fxFuelToday { display: flex; flex-direction: column; } #fxPlan:not(:has(.fx-stage)) ~ #fxFuelToday .fx-meals { flex: 1; display: grid; align-content: space-evenly; }
+}
+@media (min-width: 720px) and (max-width: 999px) { #fxLifts:not(:has([data-lift])) ~ #fxWarm:not([hidden]) ~ #fxMusc { grid-column: 1 / -1; } #fxNext + #fxWeight ~ #fxPlan:not(:has(.fx-stage)) ~ #fxRec { grid-column: auto; } :is(#fxMeals, #fxWater, #fxSupps, #fxTargets, #fxBody, #fxRecs, #hxMeds, #hxDocs, #hxTrend) { grid-column: 1 / -1; } }
+@media (min-width: 1000px) {
+  .fx-grid[data-rest]:not(:has(> #fxNext + #fxWeight)) > #fxWhoop { grid-column: 1 / -1; } #fxPlan:not(:has(.fx-stage)) ~ #fxFuelToday { grid-column: span 7; }
+  #fxLifts:not(:has([data-lift])):has(~ #fxWarm:not([hidden])) { grid-row: auto; grid-column: span 4; } #fxLifts:not(:has([data-lift])) ~ :is(#fxWarm, #fxMusc) { grid-column: span 4; }
+  .fx-grid:has(> :is(#fxWarm, #fxMusc)[hidden]) > :is(#fxLifts:not(:has([data-lift])), #fxLifts:not(:has([data-lift])) ~ #fxWarm, #fxLifts:not(:has([data-lift])) ~ #fxMusc) { grid-column: span 6; }
+  [data-rest] #fxRec { display: flex; flex-direction: column; } [data-rest] #fxRec .fx-bodies { flex: 1; align-items: center; } [data-rest] #fxRec .fx-body { height: 100%; min-height: 270px; max-height: 460px; }
+  #fxCal { display: flex; flex-direction: column; } #fxCal > :last-child { margin-top: auto; }
+}
+.px-tools button, .px-foot button, .px-top button, .px-name button, .px-extra button, .fx-back { min-width: 48px; }
+/* while the 3D athlete loads, his place is held by a soft standing shape instead of a black box */
+.fx-stage[data-demo]:not(.is-on)::before { content: ''; position: absolute; left: 50%; top: 14%; height: 72%; aspect-ratio: 2 / 5; translate: -50% 0; pointer-events: none; background: radial-gradient(circle at 50% 8%, #2a2a32 0 7.5%, transparent 8%), linear-gradient(#2a2a32, #2a2a32) 50% 21% / 58% 34% no-repeat, linear-gradient(#2a2a32, #2a2a32) 32% 100% / 24% 50% no-repeat, linear-gradient(#2a2a32, #2a2a32) 68% 100% / 24% 50% no-repeat; border-radius: 12px; opacity: .55; animation: bone 1.1s ease-in-out infinite alternate; } .no-athlete .fx-stage::before { display: none; }
+@keyframes bone { to { opacity: .22; } }
+.bones { display: flex; align-items: center; gap: 22px; min-height: 120px; } .bones i { display: block; height: 16px; border-radius: 8px; background: #2a2a32; animation: bone 1.1s ease-in-out infinite alternate; } .bones .o { width: 96px; height: 96px; border-radius: 50%; background: none; border: 12px solid #2a2a32; flex: none; } .bones div { flex: 1; display: grid; gap: 12px; } .bones div i:nth-child(2) { width: 72%; } .bones div i:nth-child(3) { width: 48%; } .bones span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* reduced motion: whatever is not handled above lands on its last frame at once */
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; } }
+/* the closed video player is out of the keyboard's way too */
+#videoOverlay:not(.active) { visibility: hidden; }

@@ -220,7 +220,7 @@ function welcome() {
   const m = $('#welcomeModal'), close = () => { if (!m.classList.contains('open')) return; m.classList.remove('open'); m.inert = true; localStorage.setItem('forge_welcomed', '1'); };
   $$('[data-close-welcome], #welcomeStart, #welcomeSkip').forEach(b => b.addEventListener('click', close));
   document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; close(); if ($('#videoOverlay').classList.contains('active')) closeVideo(); });
-  if (!localStorage.getItem('forge_welcomed')) setTimeout(() => { m.inert = false; m.classList.add('open'); setTimeout(() => $('#welcomeStart').focus({ preventScroll: true }), 120); /* its own fade must have begun, a hidden button takes no focus */ }, 800);
+  if (!localStorage.getItem('forge_welcomed')) setTimeout(() => { m.inert = false; m.classList.add('open'); const b = $('#welcomeStart'), take = n => setTimeout(() => { if (!m.classList.contains('open') || m.contains(document.activeElement)) return; b.focus({ preventScroll: true }); if (n) take(n - 1); }, 120); take(40); /* a button still hidden by the fade takes no focus, and a slow phone needs longer: ask until it does */ }, 800);
 }
 function loader() {
   const l = $('#forgeLoader'); if (!l) return; let gone = false;

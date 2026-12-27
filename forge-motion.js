@@ -11,7 +11,7 @@ const rgb = h => { h = h.replace('#', ''); if (h.length === 3) h = [...h].map(c 
 const blend = (a, b, t) => { a = rgb(a); b = rgb(b); return `rgb(${a.map((v, i) => Math.round(mix(v, b[i], t) * 255)).join()})`; };
 
 /* ───────── frame loop ───────── */
-const parts = new Set(); let raf = 0, last = 0;
+const parts = new Set(); let raf = 0, last = 0, lag = 0;
 const seen = new IntersectionObserver(es => { es.forEach(e => { parts.forEach(p => { if (p.el === e.target) p.on = e.isIntersecting; }); }); wake(); }, { rootMargin: '40px' });
 function add(p) { p.on = true; parts.add(p); seen.observe(p.el); wake(); return p; }
 function drop(p) { parts.delete(p); seen.unobserve(p.el); if (p.end) p.end(); }
@@ -36,7 +36,7 @@ const under = el => document.body.classList.contains('has-sheet') && !!el.closes
 function frame(now) {
   raf = 0; const took = now - last - rest; if (drew && !calm()) judge(took, now); if (A3() && A3().soft() && Q3.n < 4 && Q3.keep == null) { Q3.n = 4; Q3.mir = 0; }
   /* drawing that takes long leaves the phone as much time again for taps and scrolling */
-  rest = drew && took > 45 && Q3.n >= 3 && !calm() ? Math.min(took * 1.5, 400) : 0; drew = false; const dt = Math.min(.05, (now - last) / 1000); last = now; let busy = false;
+  rest = drew && took > 45 && Q3.n >= 3 && !calm() ? Math.min(took * 1.5, 400) : 0; drew = false; lag = Math.min(.5, (now - last) / 1000); const dt = Math.min(.05, lag); last = now; let busy = false;
   parts.forEach(p => {
     if (!p.el.isConnected) return drop(p);
     if (!p.on || under(p.el)) return;
@@ -189,7 +189,7 @@ function athlete(host) {
       carry[tale] = { S, yaw, canvas: c, until: performance.now() + 1500 };
     }
     { const c = rgb(TINT[ph.n < 0 ? 2 : ph.n]); tint = !tint || calm() ? c : tint.map((v, i) => v + (c[i] - v) * Math.min(1, dt * 16)); }
-    if (host.forgeBad && !calm() && hold == null) { const f = A3().flaw(names[cur]); if (f && f.quick) { const p = phaseAt([.3, 0, .28, .12], Q ? Q.clk : t); ph = { ...ph, k: p.k }; } if (f) ph = { ...ph, k: f.part[0] + (f.part[1] - f.part[0]) * ph.k }; } if (!grab && vel) { yaw += vel * dt; vel *= Math.exp(-dt * 2.6); if (Math.abs(vel) < .02 || calm()) vel = 0; if (Q) Q.yaw = yaw; }
+    if (host.forgeBad && !calm() && hold == null) { const f = A3().flaw(names[cur]); if (f && f.quick) { const p = phaseAt([.3, 0, .28, .12], Q ? Q.clk : t); ph = { ...ph, k: p.k }; } if (f) ph = { ...ph, k: f.part[0] + (f.part[1] - f.part[0]) * ph.k }; } if (!grab && vel) { yaw += vel * lag; vel *= Math.exp(-lag * 2.6); /* real time, so a slow phone does not keep him turning */ if (Math.abs(vel) < .02 || calm()) vel = 0; if (Q) Q.yaw = yaw; }
     const work = calm() ? 1 : ([.62, .8, 1, .95][ph.n] || .8) * (r ? .25 + .75 * eq : 1); x.clearRect(0, 0, W, H); x.globalAlpha = calm() ? 1 : Math.min(1, shown);
     const m = host.forgeMap, goal = host.forgeFat; if (goal != null) { const to = Array.isArray(goal) ? goal : [goal, goal, goal, goal]; fat = !fat || calm() ? to.slice() : fat.map((v, i) => v + (to[i] - v) * Math.min(1, dt * 7)); }
     const TW = host.forgeTurn; if (TW) { if (grab || vel) TW.yaw = yaw; else yaw = TW.yaw; }

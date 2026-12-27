@@ -40,6 +40,7 @@ const ICON = {
   check: svg('<path d="m5 12.500 4.500 4.500L19 7.500"/>'),
   minus: svg('<path d="M6 12h12"/>'), plus: svg('<path d="M6 12h12M12 6v12"/>'),
   left: svg('<path d="m14.500 6-6 6 6 6"/>'), right: svg('<path d="m9.500 6 6 6-6 6"/>'),
+  cam: svg('<path d="M4 7.500h3.500L9 5h6l1.500 2.500H20V19H4z"/><circle cx="12" cy="13" r="3.500"/>'),
   play: svg('<path d="M8 5.500v13l10.500-6.500Z"/>')
 };
 
@@ -495,7 +496,7 @@ function planRow({ e, n, p }, id) {
   return `<li><button data-lift="${esc(e.name)}" data-in="${id}"><span class="fx-n">${esc(e.name)}</span><span class="fx-t">${p.w ? `<b>${kg(p.w)} kg</b>${p.up ? '<u>up</u>' : ''}` : ''}<i>${n} × ${esc(p.range)}</i></span></button></li>`;
 }
 function renderPlan() {
-  const el = $('#fxPlan'), id = idOn(today()), lifts = id && PROGRAM[id].ex.length; el.dataset.kind = id ? PROGRAM[id].kind : 'rest'; el.dataset.id = id || restId(new Date().getDay()); if (!lifts) return planOther(el, id);
+  const el = $('#fxPlan'), id = idOn(today()), lifts = id && PROGRAM[id].ex.length; el.dataset.kind = id ? PROGRAM[id].kind : 'rest'; el.dataset.id = id || restId(new Date().getDay()); el.parentNode.toggleAttribute('data-rest', !id); if (!lifts) return planOther(el, id);
   const Q = sess(id), open = el.dataset.open === '1', few = innerWidth >= 1000 ? 8 : 5, list = open ? Q.L : Q.L.slice(0, few);
   el.innerHTML = `<div class="fx-cardhead"><h2>Today’s lifts</h2><span>${Q.L.reduce((s, x) => s + x.n, 0)} sets</span></div>${readyNote(id)}${sessNote(Q)}<div class="fx-stage" data-cap data-demo="${esc(list.map(x => x.e.name).join('|'))}"></div><ol class="fx-lifts">${list.map(x => planRow(x, id)).join('')}</ol>${Q.L.length > few ? `<button class="fx-text" data-more>${open ? 'Show fewer' : `Show all ${Q.L.length}`}</button>` : ''}`;
   if (FM()) FM().scan();
@@ -549,7 +550,7 @@ async function saveWeight() {
   if (i >= 0) await API().forgeDB.deleteBody(i);
   const { _sbid, ...keep } = old;
   draftW = v; touched = false;
-  await API().forgeDB.addBody({ waist: null, notes: '', ...keep, date: today(), weight: v });
+  await API().forgeDB.addBody({ waist: null, notes: '', ...keep, date: today(), weight: v }); SND().play('tick');
   API().renderBodyLogs(); render(); toast(v.toFixed(1) + ' kg saved');
 }
 /* recovery */
@@ -709,7 +710,7 @@ function openLift(name, id) {
   const e = tuned(EX[key(name)]); if (!e) return; const p = plan(e, !eases(id)), hist = history(e.name).slice(0, 4), b = best(history(e.name)), P = PROGRAM[id], i = P && P.ex.length ? sess(id).L.findIndex(x => key(x.e.name) === key(name)) : -1, vid = API().EXERCISE_VIDEOS[e.name];
   const el = openSheet(`<div data-steps>
     <div class="fx-stage sh-stage" data-story="lift" data-demo="${esc(e.name)}"></div><p class="sh-hint">Drag to turn</p>${HOW(e.name) ? phaseBar(e.name) : ''}
-    <h1>${esc(e.name)}</h1><p class="sh-sub">${esc(e.equip.replace(/ · STRENGTH/, ''))}</p>${HOW(e.name) ? `<button class="fx-quiet wide fc-open" data-form-check="${esc(e.name)}">Check my form</button>` : ''}
+    <h1>${esc(e.name)}</h1><p class="sh-sub">${esc(e.equip.replace(/ · STRENGTH/, ''))}</p>${HOW(e.name) ? `<button class="fx-quiet wide fc-open" data-form-check="${esc(e.name)}">Check my form</button>` : ''}${window.forgeCam && window.forgeCam.can(e.name) ? `<button class="fx-quiet wide cam-open" data-count="${esc(e.name)}">${ICON.cam}Count my reps with the camera</button>` : ''}
     <dl class="fx-big"><div><dd>${p.sets} × ${esc(p.range)}</dd><dt>sets × reps</dt></div><div><dd>${p.w ? kg(p.w) + ' kg' : '–'}</dd><dt>${p.w ? 'lift today' : 'no weight yet'}</dt></div><div><dd>${clock(e.rest)}</dd><dt>rest</dt></div></dl>
     <p class="fx-note">${esc(p.why)}</p>${e.base ? `<p class="fx-note">You changed this from ${e.base.sets} × ${e.base.lo}–${e.base.hi}.</p><button class="fx-text" data-untune="${esc(e.name)}">Back to the plan</button>` : ''}
     <h2>How to do it</h2>${howList(e)}</div>
@@ -757,8 +758,8 @@ function openForm(name) {
     ${phaseBar(e.name)}
     <div class="fx-seg" role="group" aria-label="Speed">${[[1, 'Normal'], [.3, 'Slow'], [0, 'Pause']].map(([v, t]) => `<button data-fc="${v}" aria-pressed="${v === 1}">${t}</button>`).join('')}</div>
     <div class="fx-seg" role="group" aria-label="View">${[[0, 'Front'], [90, 'Side'], [180, 'Back']].map(([v, t]) => `<button data-fcturn="${v}" aria-pressed="false">${t}</button>`).join('')}</div>
-    <p class="fx-note">Drag either one and both turn. The circle marks where it goes wrong.</p><h2>How to do it</h2>${howList(e)}<button class="fx-go wide" data-sheet="close">Got it</button>`, { title: 'Form check', kind: e.kind });
-  const g = $('#fcGood', el), b = $('#fcBad', el); [g, b].forEach(s => { s.forgeLink = link; }); b.forgeBad = true; if (FM()) FM().scan();
+    <p class="fx-note">Drag either one and both turn. ${window.forgeAthlete.flaw(e.name).quick ? 'The position is the same: the mistake is the speed.' : 'The pin marks where it goes wrong.'}</p><h2>How to do it</h2>${howList(e)}<button class="fx-go wide" data-sheet="close">Got it</button>`, { title: 'Form check', kind: e.kind });
+  const g = $('#fcGood', el), b = $('#fcBad', el); [g, b].forEach(s => { s.forgeLink = link; s.forgePad = 1; }); b.forgeBad = true; if (FM()) FM().scan();
 }
 const formRedo = () => ['#fcGood', '#fcBad'].forEach(s => { const x = $(s); if (x && x.forgeRedo) x.forgeRedo(); });
 
@@ -1079,7 +1080,7 @@ function drawPlayer() {
   <div class="px-segs" aria-hidden="true">${A.ex.map((q, i) => `<i class="${i === A.idx ? 'now' : ''}"><u style="width:${q.sets.filter(z => z.done).length / q.sets.length * 100}%"></u></i>`).join('')}</div>
   <div class="px-main" data-steps>
     <div class="px-fold">
-      <div class="fx-stage px-stage" data-story="set" data-demo="${esc(e.name)}"><div class="px-time"><b id="pxRest" role="timer"></b><span>${A.rest && A.rest.hop ? 'to change over' : 'rest'}</span></div><p class="px-breath" aria-hidden="true"></p>${!all && window.forgeCam && window.forgeCam.can(e.name) ? '<button class="px-count" data-px="count">Count my reps</button>' : ''}</div>
+      <div class="fx-stage px-stage" data-story="set" data-demo="${esc(e.name)}"><div class="px-time"><b id="pxRest" role="timer"></b><span>${A.rest && A.rest.hop ? 'to change over' : 'rest'}</span></div><p class="px-breath" aria-hidden="true"></p>${!all && window.forgeCam && window.forgeCam.can(e.name) ? '<button class="px-count" data-px="count">${ICON.cam}Count my reps</button>' : ''}</div>
       <div class="px-bar" aria-hidden="true"><i></i></div>
       <div class="px-undo" ${undo ? '' : 'hidden'}>${undo}</div>
       <div class="px-rest"></div>
@@ -1202,7 +1203,7 @@ async function finish() {
   try { API().forgeDB.addAll(entries); } catch { localStorage.removeItem('forge_active'); try { API().forgeDB.addAll(entries); } catch { if (open) localStorage.setItem('forge_active', open); toast('This phone is full, so nothing was closed. Free some space, then finish again.'); return; } }
   localStorage.removeItem('forge_active'); clearInterval(tickId);
   const hist = read('sessions', []), row = ([t, sub, v, up]) => `<li><span>${esc(short(t))}<small>${esc(sub)}</small></span><b>${esc(v)}${up ? '<em>up</em>' : ''}</b></li>`, show = bests.length ? 2 : 3;
-  P().classList.remove('on-rest', 'at-rest'); P().innerHTML = `<div class="px-done"><div class="fx-cat" aria-hidden="true"></div><div class="px-donebody ${N.length > 1 || bests.length ? '' : 'few'}"><h1>${wrk.name} done</h1><dl><div><dt>Time</dt><dd>${clock(secs)}</dd></div><div><dt>Sets</dt><dd>${n}</dd></div><div><dt>Lifted</dt><dd>${Math.round(vol).toLocaleString('en-US')}<i> kg</i></dd></div></dl><p class="px-vs">${versus(a, n, vol, hist)}</p>${bests.length ? `<h2 class="hi">${bests.length} new best${bests.length > 1 ? 's' : ''}</h2><ul class="px-out">${bests.map(([t, s, why]) => row([t, why, `${kg(s.w)} kg × ${s.r}`])).join('')}</ul>` : ''}${N.length ? `<h2>Next ${a.home ? 'time at home' : wrk.name}</h2><ul class="px-out">${N.slice(0, show).map(row).join('')}</ul><div class="px-row">${N.length > show ? `<details class="px-all"><summary>See all ${N.length} lifts</summary><ul class="px-out">${N.slice(show).map(row).join('')}</ul></details>` : ''}${prs.length ? `<button class="px-link" data-px="share" data-lift="${esc(prs[0].replace(/: [^:]*$/, ''))}">Share this best</button>` : ''}</div>` : ''}<p class="px-walk">Last thing: 15–20 min incline walk at 10–12%.</p><button class="fx-go wide" data-px="exit">Done</button></div></div>`;
+  SND().play(prs.length ? 'best' : 'done'); P().classList.remove('on-rest', 'at-rest'); P().innerHTML = `<div class="px-done"><div class="fx-cat" aria-hidden="true"></div><div class="px-donebody ${N.length > 1 || bests.length ? '' : 'few'}"><h1>${wrk.name} done</h1><dl><div><dt>Time</dt><dd>${clock(secs)}</dd></div><div><dt>Sets</dt><dd>${n}</dd></div><div><dt>Lifted</dt><dd>${Math.round(vol).toLocaleString('en-US')}<i> kg</i></dd></div></dl><p class="px-vs">${versus(a, n, vol, hist)}</p>${bests.length ? `<h2 class="hi">${bests.length} new best${bests.length > 1 ? 's' : ''}</h2><ul class="px-out">${bests.map(([t, s, why]) => row([t, why, `${kg(s.w)} kg × ${s.r}`])).join('')}</ul>` : ''}${N.length ? `<h2>Next ${a.home ? 'time at home' : wrk.name}</h2><ul class="px-out">${N.slice(0, show).map(row).join('')}</ul><div class="px-row">${N.length > show ? `<details class="px-all"><summary>See all ${N.length} lifts</summary><ul class="px-out">${N.slice(show).map(row).join('')}</ul></details>` : ''}${prs.length ? `<button class="px-link" data-px="share" data-lift="${esc(prs[0].replace(/: [^:]*$/, ''))}">Share this best</button>` : ''}</div>` : ''}<p class="px-walk">Last thing: 15–20 min incline walk at 10–12%.</p><button class="fx-go wide" data-px="exit">Done</button></div></div>`;
   P().scrollTop = 0; if (FM()) FM().done();
   hist.push({ date: a.date, id: a.id, secs: Math.round(secs), sets: n, volume: Math.round(vol), prs, ...(a.home ? { home: 1 } : {}) }); write('sessions', hist);
   A = a;
@@ -1276,6 +1277,7 @@ async function click(e) {
   if (d.sheet === 'close') return closeSheet();
   if (d.pick) return vt('day', () => { pick = d.pick; const y = scrollY; renderTrain(); scrollTo({ top: y < 700 ? y : 0, behavior: 'instant' }); $$(`#fxPick [data-pick="${pick}"]`)[0].focus({ preventScroll: true }); });
   if (d.mealinfo) { openMeal = openMeal === +d.mealinfo ? null : +d.mealinfo; $$('#fxMeals [data-mealinfo]').forEach(e => { const on = +e.dataset.mealinfo === openMeal; e.setAttribute('aria-expanded', on); e.closest('li').querySelector('.mx').classList.toggle('open', on); }); return; }
+  if (d.count) return window.forgeCam.open(d.count, n => toast(`${n} reps counted. Start the workout to log them`), n => `Done, ${n} reps`);
   if (d.supp) { const f = fuelDay(), l = f.supps || []; f.supps = l.includes(d.supp) ? l.filter(x => x !== d.supp) : [...l, d.supp]; saveFuel(f); renderFuelTab(); $$('[data-supp]').find(x => x.dataset.supp === d.supp).focus({ preventScroll: true }); return; }
   if ('suppedit' in d) return openSupp(d.suppedit);
   if (d.suppdel) { if (!d.sure) { d.sure = 1; b.textContent = 'Tap again to delete'; return; } const x = SUPPS().find(q => q.id === d.suppdel); if (x) putSupp({ id: x.id, n: x.n, x: 1, at: Date.now() }); return suppDone('Deleted'); }

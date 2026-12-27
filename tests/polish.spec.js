@@ -153,3 +153,46 @@ test('desktop workout: the lift stands beside the controls, everything fits with
   await page.setViewportSize({ width: 1280, height: 800 }); await open(page, {}, { hash: '#train' }); await page.locator('[data-pick="upper-a"]').first().click(); await pass(page, 900); await page.locator('#fxTrainHero [data-start]').click(); await pass(page, 1200);
   const r = await page.evaluate(() => { const b = q => document.querySelector(q).getBoundingClientRect(); return { stage: b('.px-stage').right, name: b('.px-name').left, w: b('.px-stage').width, low: b('.px-extra').bottom, foot: b('.px-foot').top }; }); expect(r.stage).toBeLessThanOrEqual(r.name); expect(r.w).toBeGreaterThan(500); expect(r.low).toBeLessThanOrEqual(r.foot); expect(await noWide(page)).toBe(true);
 });
+/* 9/10 plan, phase 4 */
+test('every mistake looks different from the right way, or says that the speed is the mistake', async ({ page }) => {
+  await open(page, {}, { hash: '#train' }); const all = await page.evaluate(() => Object.values(window.forgeEx).filter(e => window.forgeHow[e.name.toLowerCase()]).map(e => [e.name, window.forgeAthlete.gap(e.name)]));
+  expect(all.length).toBeGreaterThan(40); expect(all.filter(([, g]) => !g || !(g.quick || g.kit || g.d >= 7)).map(([n, g]) => n + ' ' + JSON.stringify(g))).toEqual([]);
+});
+test('form check: the pin has its own words, and a too-fast lift says so', async ({ page }) => {
+  await open(page, {}, { hash: '#train' }); const note = async n => { await page.evaluate(n => { const b = document.createElement('button'); b.dataset.formCheck = n; document.body.append(b); b.click(); b.remove(); }, n); await pass(page, 600); const t = await page.locator('#fxSheet .fc-pair ~ .fx-note').first().textContent(); await page.evaluate(() => window.forgeUI.closeSheet(true)); await pass(page, 400); return t; };
+  expect(await note('Barbell Back Squat (high bar)')).toContain('The pin marks where it goes wrong'); expect(await note('Leg Extension')).toContain('the mistake is the speed');
+});
+test('the rep counter can be found on the lift page, and only for lifts it can count', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => { throw new DOMException('no', 'NotAllowedError'); } } })); await open(page, {}, { hash: '#train' });
+  const see = async n => { await page.evaluate(n => window.forgeUI.openLift(n), n); await pass(page, 600); }; await see('Barbell Back Squat (high bar)'); const b = page.locator('#fxSheet [data-count]'); await expect(b).toBeVisible(); expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(48); await b.click(); await pass(page, 600); await expect(page.locator('#cm [data-cam="start"]')).toBeVisible();
+  await page.evaluate(() => window.forgeUI.closeSheet(true)); await pass(page, 400); await see('Barbell Flat Bench Press'); await expect(page.locator('#fxSheet [data-count]')).toHaveCount(0);
+});
+test('ticking a meal answers with a tap and a sound; unticking stays quiet; off means off', async ({ page }) => {
+  await page.addInitScript(() => { window.BUZZ = []; Object.defineProperty(navigator, 'vibrate', { value: v => { window.BUZZ.push(v); return true; } }); }); await open(page, {}, { hash: '#fuel' }); const m = page.locator('#fxMeals [data-meal="0"]'), n = () => page.evaluate(() => window.BUZZ.length), a = await n();
+  await m.click(); expect(await n()).toBe(a + 1); await expect(m).toHaveAttribute('aria-checked', 'true'); await m.click(); expect(await n()).toBe(a + 1); await page.evaluate(() => localStorage.setItem('forge_sound', 'false')); await m.click(); expect(await n()).toBe(a + 1);
+});
+test('a stage that is still loading holds his place instead of showing a black box', async ({ page }) => {
+  await open(page, {}, { hash: '#train' }); const s = await page.evaluate(() => { const d = document.createElement('div'); d.className = 'fx-stage'; d.dataset.demo = 'x'; d.style.height = '300px'; document.querySelector('#fxTrainHero').append(d); const r = () => getComputedStyle(d, '::before').content; const a = r(); d.classList.add('is-on'); const b = r(); d.remove(); return [a, b]; }); expect(s).toEqual(['""', 'none']);
+});
+test('keyboard: Tab goes down the page card by card, always with a visible ring, and never into the closed video player', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 }); await open(page);
+  for (const v of ['today', 'fuel', 'progress']) {
+    await page.evaluate(v => { window.forgeUI.show(v); }, v); await pass(page, 900); await page.evaluate(() => { const h = document.querySelector('.fx-herobar:not([hidden])') && [...document.querySelectorAll('.fx-herobar button')].find(b => b.offsetParent); h.focus(); });
+    const seen = []; for (let i = 0; i < 45; i++) { await page.keyboard.press('Tab'); const s = await page.evaluate(() => { const e = document.activeElement, c = getComputedStyle(e); return { id: e.id, tag: e.tagName, card: (e.closest('.fx-card') || {}).id || '', ring: c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0 || c.boxShadow !== 'none', name: (e.getAttribute('aria-label') || e.textContent || e.id).trim().slice(0, 24) }; }); if (s.tag === 'BODY') break; seen.push(s); }
+    expect(seen.length, v).toBeGreaterThan(8); expect(seen.filter(s => s.id === 'videoFrame'), v).toEqual([]); expect(seen.filter(s => !s.ring).map(s => s.name), v).toEqual([]);
+    const cards = seen.map(s => s.card).filter((c, i, a) => c && c !== a[i - 1]); expect(new Set(cards).size, v + ' ' + cards).toBe(cards.length);
+  }
+});
+test('no card on a tablet or a desktop is half empty on a rest day', async ({ page }) => {
+  await open(page, {}, { at: '09:00' }); for (const w of [768, 1280]) { await page.setViewportSize({ width: w, height: 900 }); for (const v of ['today', 'fuel', 'health']) { await page.evaluate(v => window.forgeUI.show(v), v); await pass(page, 900);
+    const gaps = await page.evaluate(() => [...document.querySelectorAll('main .fx-card')].filter(c => c.offsetParent && c.id).map(c => { const b = c.getBoundingClientRect().bottom, low = Math.max(...[...c.querySelectorAll('*')].filter(e => e.offsetHeight > 1 || e.tagName === 'CANVAS').map(e => e.getBoundingClientRect().bottom)); return [c.id, Math.round(b - low)]; }).filter(x => x[1] > 200)); expect(gaps, w + ' ' + v).toEqual([]); expect(await noWide(page)).toBe(true); } }
+});
+for (const [day, date] of [['rest', '2026-12-23'], ['lifting', '2026-12-21'], ['boxing', '2026-12-26']]) for (const at of ['08:00', '20:00']) test(`Today and Train leave no hole beside a card: ${day} day at ${at}`, async ({ page }) => {
+  await fake(page, 'install', { time: new Date(`${date}T${at}:00`) }); await page.addInitScript(() => { localStorage.setItem('forge_welcomed', '1'); localStorage.setItem('forge_cloud_config', '{"noHome":true}'); localStorage.setItem('forge_program', '{"week":12,"from":"2026-12-21"}'); }); await page.goto('./'); await pass(page, 5000); await expect(page.locator('#forgeLoader')).toHaveCount(0);
+  for (const w of [768, 1280]) { await page.setViewportSize({ width: w, height: 900 }); for (const v of ['today', 'train']) { await page.evaluate(v => window.forgeUI.show(v), v); await pass(page, 1000);
+    const holes = await page.evaluate(() => { const box = e => { let x = 0, y = 0, n = e; while (n) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; } return [x, y, x + e.offsetWidth, y + e.offsetHeight]; }, g = [...document.querySelectorAll('.fx-grid')].find(e => e.offsetParent), k = [...g.children].filter(e => e.offsetParent), c = k.map(box), L = Math.min(...c.map(b => b[0])), R = Math.max(...c.map(b => b[2])), top = Math.min(...c.map(b => b[1])), end = Math.max(...c.map(b => b[3])); let worst = 0, y0 = 0; for (const x of [L + 60, (L + R) / 2 - 60, R - 60]) { let run = 0; for (let y = top; y < end; y += 4) { run = c.some(b => b[0] <= x && b[2] >= x && b[1] <= y && b[3] >= y) ? 0 : run + 4; if (run > worst) { worst = run; y0 = y; } } } return worst < 24 ? '' : `${worst}px at ${y0}: ` + k.map((e, i) => e.id + ' ' + c[i].join()).join(' | '); }); expect(holes, w + ' ' + v).toBe(''); } }
+});
+test('Menu tiles: two in a row on a small phone, and at the largest text no word leaves its tile', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 }); await open(page, {}, { hash: '#more' }); const T2 = () => page.evaluate(() => { const l = [...document.querySelectorAll('.fx-tile')].filter(e => e.offsetParent), W = document.querySelector('main').getBoundingClientRect().right; return { side: l[0].getBoundingClientRect().top === l[1].getBoundingClientRect().top, out: l.filter(e => e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > W - 10).map(e => e.textContent.slice(0, 20)) }; });
+  expect(await T2()).toEqual({ side: true, out: [] }); await page.locator('[data-text="1.25"]').click(); await pass(page, 600); expect((await T2()).out).toEqual([]);
+});

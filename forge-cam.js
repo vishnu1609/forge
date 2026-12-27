@@ -20,8 +20,8 @@ async function fetchAll(tell, me) {
   }
 }
 
-function open(name, use) {
-  off(); const kind = R().liftFor(name); if (!kind) return; const e = window.forgeEx[name.toLowerCase()] || { name, groups: [] }; job = { name, kind, use, each: R().oneArm(name), e, color: e.kind === 'lower' ? '#ff2d78' : '#1dacd6' };
+function open(name, use, say) {
+  off(); const kind = R().liftFor(name); if (!kind) return; const e = window.forgeEx[name.toLowerCase()] || { name, groups: [] }; job = { name, kind, use, say: say || (n => `Fill in ${n} reps`), each: R().oneArm(name), e, color: e.kind === 'lower' ? '#ff2d78' : '#1dacd6' };
   U().openSheet('<div class="cm" id="cm"></div>', { title: 'Count my reps', kind: e.kind, end: off }); intro();
 }
 async function intro(err) {
@@ -92,12 +92,12 @@ function finish() {
     ${slow ? '<p class="cm-warn">This phone could not keep up, so reps may be missing. Close other apps or let it cool, and check the number.</p>' : shaky ? '<p class="cm-warn">I lost sight of you for part of this set, so the count may be wrong. Check it.</p>' : '<p class="fx-note">Not right? Change it before you use it.</p>'}
     ${s.left ? `<p class="fx-note">Left out ${s.left === 1 ? 'one move' : s.left + ' moves'} that looked like picking the weight up or putting it down.</p>` : ''}
     ${s.reps ? `<dl><div><dt>${up ? 'Up' : 'Down'}</dt><dd>${f(s.out)}</dd></div><div><dt>${up ? 'Top hold' : 'Bottom hold'}</dt><dd>${f(s.hold)}</dd></div><div><dt>${up ? 'Down' : 'Up'}</dt><dd>${f(s.back)}</dd></div><div><dt>${{ squat: 'Thigh angle at the bottom', rdl: 'How far you tipped', raise: 'Arm height' }[job.kind]}</dt><dd>${s.least === s.most ? s.most : s.least + ' to ' + s.most}°</dd></div></dl><p class="fx-note">Typical rep in this set, estimated from the picture. ${{ squat: '90° is thighs level with the floor.', rdl: '90° is chest level with the floor.', raise: '90° is shoulder height.' }[job.kind]}</p>` : ''}
-    <button class="fx-go wide" data-cam="use" ${s.reps ? '' : 'disabled'}>Fill in ${s.reps} reps</button><button class="fx-quiet wide" data-cam="again">Count again</button></div>`;
+    <button class="fx-go wide" data-cam="use" ${s.reps ? '' : 'disabled'}>${job.say(s.reps)}</button><button class="fx-quiet wide" data-cam="again">Count again</button></div>`;
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-cam]'); if (!b || !job) return; const a = b.dataset.cam;
   if (a === 'start') start(); if (a === 'again') { face = face || 'user'; intro(); } if (a === 'flip') { face = face === 'user' ? 'environment' : 'user'; intro(); start(); } if (a === 'done') finish(); if (a === 'voice') b.setAttribute('aria-pressed', VO().toggle());
-  if (a === 'less' || a === 'more') { job.n = Math.max(0, Math.min(99, job.n + (a === 'more' ? 1 : -1))); $('.cm-pick b').textContent = job.n; const u = $('[data-cam="use"]'); u.disabled = !job.n; u.textContent = `Fill in ${job.n} reps`; }
+  if (a === 'less' || a === 'more') { job.n = Math.max(0, Math.min(99, job.n + (a === 'more' ? 1 : -1))); $('.cm-pick b').textContent = job.n; const u = $('[data-cam="use"]'); u.disabled = !job.n; u.textContent = job.say(job.n); }
   if (a === 'use' && job.n) { const { n, use } = job; job = null; U().closeSheet(true); use(n); }
 });
 /* a call or another app takes the camera away: stop, keep what was counted */
