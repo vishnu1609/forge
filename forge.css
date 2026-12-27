@@ -51,7 +51,7 @@ body[data-view="today"] #hero.fx-hero { display: block !important; }
 [data-kind="lower"] .fx-cat { --e: #7fe0fb; }
 [data-kind="rest"] .fx-cat { --k: #6d7480; --e: var(--upper); }
 [data-kind="box"] .fx-cat { --k: #c9ccd4; }
-#hero .fx-cat { top: calc(var(--safe-t) - 30px); right: -16vw; width: min(108vw, 560px); }
+#hero .fx-cat { top: calc(var(--safe-t) + 14px); right: -16vw; width: min(108vw, 560px); }
 #hero::after { content: ''; position: absolute; inset: 26% 0 0; z-index: 1; background: linear-gradient(transparent, var(--ink) 62%); pointer-events: none; }
 .fx-herobar { position: absolute; z-index: 3; inset: calc(14px + var(--safe-t)) 16px auto; display: flex; justify-content: space-between; align-items: center; font: 600 15px/1 var(--body); color: #fff; }
 .fx-herobar button { background: rgba(5,5,6,.72); color: #fff; border: 1px solid #55555f; border-radius: 99px; font: 600 14px/1 var(--body); padding: 0 16px; min-height: 48px; cursor: pointer; }
@@ -222,7 +222,7 @@ body[data-view="health"] main > [data-view="health"], body[data-view="sync"] mai
 .fx-hero2 { position: relative; overflow: hidden; min-height: min(640px, 82svh); background: var(--ink); isolation: isolate; } .fx-hero2[data-view="plan"] { min-height: min(440px, 56svh); }
 .fx-hero2 .fx-herotext h1 { font-size: min(27vw, 128px, calc(196vw / var(--n, 7))); }
 .fx-hero2::after { content: ''; position: absolute; inset: 45% 0 0; z-index: 1; background: linear-gradient(transparent, rgba(5,5,6,.86) 62%); pointer-events: none; }
-.fx-heroart { position: absolute; inset: calc(var(--safe-t) + 26px) 0 232px; z-index: 0; } .fx-heroart .fx-stage { height: 100%; margin: 0; border-radius: 0; background: none; }
+.fx-heroart { position: absolute; inset: calc(var(--safe-t) + 60px) 0 232px; z-index: 0; } .fx-heroart .fx-stage { height: 100%; margin: 0; border-radius: 0; background: none; }
 .fm-tank, .fm-pulse { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; } :is(#fxHealthHero, #fxWhoopHero) .fm-pulse { height: 62%; } #fxFuelHero::after { display: none; } .fm-tank { -webkit-mask: linear-gradient(#000 72%, transparent); mask: linear-gradient(#000 72%, transparent); } @media (min-width: 1000px) { .fm-tank { -webkit-mask: linear-gradient(#000 72%, transparent), linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(#000 72%, transparent) intersect, linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); } }
 .fx-stage { touch-action: pan-y; cursor: grab; -webkit-user-select: none; user-select: none; } .fx-stage:active { cursor: grabbing; } .fx-stage p { pointer-events: none; }
 #fxPlan .fx-stage { height: 300px; } .no-athlete .fx-stage, .no-athlete .sh-hint { display: none; }
@@ -283,7 +283,7 @@ a.fx-quiet { display: grid; place-items: center; text-decoration: none; } .fx-ca
 @media (min-width: 1000px) { .fx-trail { left: 44%; } }
 @media (prefers-reduced-motion: reduce) { #fxSheet, .fx-trail .ln { animation: none; } }
 #fxFuelHero .fx-sub, #fxFuelHero .fx-facts { color: #fff; } #fxFuelHero .fx-go { background: #fff; color: #050506; }
-#hxMeds:has(+ #hxNext[hidden]), #hxDocs:has(+ #hxTrend[hidden]) { grid-column: 1 / -1; }
+
 .fx-hero2[data-view="plan"] { min-height: 470px; } .fx-hero2[data-view="plan"]::after { display: none; }
 @media (min-width: 1000px) { .fx-hero2[data-view="plan"] .fx-herotext h1 { font-size: min(10vw, 150px); } .fx-hero2[data-view="plan"] .fx-trail { left: 56%; } }
 
@@ -306,7 +306,7 @@ a.fx-quiet { display: grid; place-items: center; text-decoration: none; } .fx-ca
 [data-vt="open"]::view-transition-old(root) { animation: none; opacity: 1; } [data-vt="open"]::view-transition-new(root) { animation: none; opacity: 0; } [data-vt="close"]::view-transition-old(root) { animation: none; opacity: 0; } [data-vt="close"]::view-transition-new(root) { animation: none; }
 /* scroll drives these, so they cost nothing on the main thread */
 @media (prefers-reduced-motion: no-preference) { @supports (animation-timeline: view()) {
-  .fx-grid > .fx-card { animation: cardin linear both; animation-timeline: view(); animation-range: entry 0% entry 140px; } @keyframes cardin { from { opacity: .6; transform: translateY(12px); } }
+  .fx-grid > .fx-card { animation: cardin linear both; animation-timeline: view(); animation-range: entry 0% entry 140px; } @keyframes cardin { from { transform: translateY(12px); } }
   .fx-heroart, .fx-trail, .fm-pulse { animation: sink linear both; animation-timeline: scroll(root); animation-range: 0 560px; } @keyframes sink { to { transform: translateY(120px) scale(1.12); opacity: .15; } }
 } }
 /* the studio floor melts into the page */
@@ -358,9 +358,9 @@ input[type="date"], input[type="time"], input[type="month"] { -webkit-appearance
 
 /* muscle map */
 .fm-best[data-kind="lower"] { --eye: #7fe0fb; }
-.mm { display: grid; gap: 18px; } .mm > * { min-width: 0; } .mm-body { position: relative; } #fxMap { height: 470px; margin: 0; background: radial-gradient(circle at 50% 42%, #14202a, #09090b 68%); cursor: pointer; } .mm-turn { position: absolute; inset: auto 0 12px; display: flex; justify-content: center; gap: 8px; } .no-athlete .mm-body { display: none; }
-.mm-turn button { margin: 0; min-height: 44px; background: rgba(20,20,24,.82); } .mm-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .mm-top h3 { font: 900 34px/1 var(--disp); color: var(--k); } .mm-top p { font-size: 15px; color: var(--dim); } .mm-top p b { font: 900 34px/1 var(--disp); color: #fff; } #fxMuscle { padding-bottom: 14px; margin-bottom: 10px; border-bottom: 1px solid var(--line); min-height: 118px; } #fxMuscle .fx-recs { margin: 10px 0 0; } #fxMuscle .fx-recs i { font: 500 14px var(--body); color: var(--dim); } #fxMuscle .fx-note { margin-top: 10px; }
-@media (min-width: 1000px) { .mm { grid-template-columns: 5fr 6fr; gap: 34px; align-items: start; } #fxMap { height: 640px; } }
+.mm { display: grid; gap: 18px; } .mm > * { min-width: 0; } .mm-body { position: relative; } #fxMap { height: 470px; margin: 0; background: radial-gradient(circle at 50% 42%, #14202a, #09090b 68%); cursor: pointer; } .mm-turn { display: flex; justify-content: center; gap: 8px; margin-top: 10px; } .no-athlete .mm-body { display: none; }
+.mm-turn button { margin: 0; min-height: 48px; flex: 1; max-width: 180px; background: #232329; } .mm-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .mm-top h3 { font: 900 34px/1 var(--disp); color: var(--k); } .mm-top p { font-size: 15px; color: var(--dim); } .mm-top p b { font: 900 34px/1 var(--disp); color: #fff; } #fxMuscle { padding-bottom: 14px; margin-bottom: 10px; border-bottom: 1px solid var(--line); min-height: 118px; } #fxMuscle .fx-recs { margin: 10px 0 0; } #fxMuscle .fx-recs i { font: 500 14px var(--body); color: var(--dim); } #fxMuscle .fx-note { margin-top: 10px; }
+@media (min-width: 1000px) { .mm { grid-template-columns: 5fr 6fr; gap: 34px; align-items: start; } #fxMap { height: clamp(380px, calc(100dvh - 170px), 640px); } .mm-body { position: sticky; top: 76px; } }
 /* the body, week by week */
 .rd-in { display: grid; gap: 16px; } .rd-in > * { min-width: 0; } #fxFuture { height: 440px; margin: 0; background: radial-gradient(circle at 50% 42%, #14202a, #09090b 68%); } #fxRoadNow { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; min-height: 84px; } #fxRoadNow b { display: block; font: 900 44px/1 var(--disp); color: #fff; font-variant-numeric: tabular-nums; } #fxRoadNow small { font-size: .5em; color: var(--dim); } #fxRoadNow span { display: block; font-size: 15px; line-height: 1.35; color: var(--dim); margin-top: 5px; }
 #fxRoad { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 8px 0; background: linear-gradient(90deg, var(--upper) var(--at, 0%), #2a2a31 0) center/100% 8px no-repeat; border-radius: 4px; cursor: grab; touch-action: pan-y; } #fxRoad::-webkit-slider-thumb { -webkit-appearance: none; width: 32px; height: 32px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 2px 10px #000a; } #fxRoad::-moz-range-thumb { width: 32px; height: 32px; border-radius: 50%; background: #fff; border: 0; }
@@ -592,5 +592,28 @@ main .fx-text, main .fx-vol, main .fx-seg button, main select, main input[type="
 h1, h2, h3, .fx-sub, .mm-top p { word-spacing: .08em; }
 /* the jump bar never covers what the keyboard moves to */
 html:has(body[data-view="progress"]) { scroll-padding-top: 80px; }
+/* ───────── 9/10 plan, phase 3 ───────── */
+/* empty cards: a line drawing, one sentence, one button */
+.has-art { display: flex; align-items: center; gap: 18px; } .has-art > div { min-width: 0; flex: 1; } .has-art b { font-size: 26px; text-wrap: balance; } .has-art .fx-quiet, .has-art .fx-go { margin-top: 14px; }
+.has-art > svg, .wh-ghost { flex: none; width: 104px; height: auto; fill: none; stroke: var(--k, #1dacd6); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; } .has-art .g, .wh-ghost .g { stroke: #3a3a43; } .has-art .d, .wh-ghost .d { stroke: #8e8e99; }
+@media (max-width: 719px) { .has-art { gap: 14px; } .has-art > svg { width: 84px; } .has-art b { font-size: 24px; } } .wh-ghost { width: 88px; stroke-width: 5; } .wh-ghost path { stroke: #4ade80; } .wh-ghost .d { stroke: #5aa9ff; } .wh-ghost .d ~ .d { stroke: #c9ccd4; }
+#fxWhoop.slim .wh-ask { display: flex; align-items: center; gap: 18px; } .wh-ask > span { min-width: 0; } .wh-ask u { display: flex; align-items: center; justify-content: center; width: max-content; min-height: 48px; margin-top: 14px; padding: 0 22px; border-radius: 10px; background: #26262c; color: #fff; font: 800 19px/1 var(--disp); text-decoration: none; }
+/* water: a glass with its litres marked, so nothing drunk yet still reads as a glass */
+.fx-pool { background: linear-gradient(#0d1216, #0b0b0d); box-shadow: inset 0 0 0 1px #26262c; } .fx-pool ol { position: absolute; inset: 0; z-index: 0; list-style: none; pointer-events: none; } .fx-pool li { position: absolute; left: 0; width: 100%; height: 0; border-top: 1px solid #ffffff1f; -webkit-mask: linear-gradient(90deg, #000 0 26px, transparent 26px calc(100% - 26px), #000 0); } .fx-pool li { mask: none; -webkit-mask: none; width: 22px; } .fx-pool li:not(:empty) { font: 500 13px/1 var(--body); color: #b9b9c3; white-space: nowrap; text-indent: 30px; line-height: 0; } .fx-pool li:first-child { display: none; }
+/* this week: missed is an empty outline, rest is a dash, today is ringed, what is still to come keeps its colour */
+.fx-day[data-state="missed"] b { background: none; box-shadow: inset 0 0 0 1.5px #55555f; color: #9a9aa5; } #fxWeek .fx-day[data-state="rest"] b { background: #17171b; } #fxWeek .fx-day[data-state="rest"] b::before { content: ''; width: 14px; height: 3px; border-radius: 2px; background: #62626d; }
+/* the athlete's floor fades out instead of ending in a line */
+.px-stage canvas { -webkit-mask-image: linear-gradient(#000 86%, transparent); mask-image: linear-gradient(#000 86%, transparent); }
+@media (min-width: 1000px) {
+  #hero .fx-cat { top: 84px; height: calc(100% - 92px); } .fx-heroart { inset: 26px 0 0 44%; } :is(#fxHealthHero, #fxWhoopHero) .fm-pulse { top: 44px; }
+  /* Fuel, Train and Health: cards side by side, each as tall as what is in it */
+  #fxMeals { grid-column: 1 / span 7; grid-row: 1 / span 2; } #fxWater { grid-column: 8 / span 5; grid-row: 1; } #fxSupps { grid-column: 8 / span 5; grid-row: 2 / span 2; } #fxTune { grid-column: 1 / span 7; grid-row: 3; } #fxTargets { grid-column: 1 / -1; } #fxWater .fx-pool { flex: 0 0 220px; } #fxWater .fx-go { flex: 1; }
+  #fxLifts { grid-column: 1 / span 7; grid-row: 2 / span 2; } #fxWarm, #fxMusc { grid-column: 8 / span 5; } #fxAfter { grid-column: 1 / -1; } #fxAfter .fx-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; }
+  #hxDocs:has(+ #hxTrend) { grid-column: span 7; } .fx-grid:has(> #hxNext[hidden]) > :is(#hxMeds, #hxDocs, #hxTrend, #hxReports) { grid-column: span 6; } #hxReports { grid-column: span 7; } #hxSafe { grid-column: span 5; } .fx-grid:has(> #hxNext[hidden]) > #hxSafe { grid-column: 1 / -1; }
+  .fx-card:has(> .has-art) { display: flex; flex-direction: column; } .fx-card > .has-art { flex: 1; } .has-art > svg { width: 128px; } .wh-ghost { width: 132px !important; } #fxWhoop.slim .wh-ask { gap: 28px; }
+  /* workout: the lift on the left at full height, the controls beside it */
+  .px-segs, .px-main { max-width: 1180px; } .px-fold { position: relative; justify-content: center; padding-left: 58%; min-height: calc(100vh - 176px); } .px-stage { position: absolute; inset: 0 44% 0 -16px; margin: 0; } .px-foot > .fx-go, .px-foot.rest { max-width: 1148px; } .px-more { max-width: 640px; margin-inline: auto; }
+  .px-stage canvas { -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent), linear-gradient(#000 86%, transparent); -webkit-mask-composite: source-in; mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent) intersect, linear-gradient(#000 86%, transparent); }
+}
 /* reduced motion: whatever is not handled above lands on its last frame at once */
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; } }

@@ -239,11 +239,11 @@ function body(which) {
 function paint(host, lit) {
   host.textContent = '';
   ['front', 'back'].forEach(v => {
-    const s = body(v); $$('.skin', s).forEach(k => { k.style.fill = '#4a4e59'; });
+    const s = body(v); $$('.skin', s).forEach(k => { k.style.fill = '#666c7a'; });
     $$('[data-group]', s).forEach(g => {
       const k = g.dataset.group, a = lit[k] || 0;
       const col = LOWER.has(k) ? 'var(--lower)' : k === 'core' || k === 'obliques' ? '#f2f2f4' : 'var(--upper)';
-      $$('.muscle, .muscle-deep', g).forEach(m => { m.style.fill = a ? `color-mix(in oklab, ${col} ${Math.round(30 + a * 70)}%, #3d414b)` : k === 'none' ? '#4a4e59' : '#666b78'; m.style.stroke = '#111114'; m.style.opacity = 1; });
+      $$('.muscle, .muscle-deep', g).forEach(m => { m.style.fill = a ? `color-mix(in oklab, ${col} ${Math.round(30 + a * 70)}%, #565c69)` : k === 'none' ? '#666c7a' : '#8b92a2'; m.style.stroke = '#111114'; m.style.opacity = 1; });
       $$('.highlight', g).forEach(h => { h.style.opacity = a * .18; });
     });
     host.append(s);
@@ -476,6 +476,18 @@ function renderWeek() {
   }).join('');
   $('#fxWeek').innerHTML = `<div class="fx-cardhead"><h2>This week</h2><span>${Math.min(n, 5)} of 5 done</span></div>${missTip()}<div class="fx-days">${cells}</div>${program().set ? `<button class="fx-text wk-at" data-go="plan">Week ${program().week} of 32, ${PHASES[program().phase][2].toLowerCase()}${program().deload ? ', deload' : ''}</button>` : ''}${lastMove() ? '<button class="fx-text" data-dc="undo">Undo the moved days</button>' : ''}`;
 }
+/* an empty card: a drawing of what will be there, one line, one button */
+const DRAW = {
+  line: '<path class="g" d="M8 72h104M8 48h104M8 24h104"/><path class="d" d="M10 26C28 26 30 40 46 42s18 10 30 14 18 8 34 9"/><circle cx="10" cy="26" r="4"/>',
+  climb: '<path class="g" d="M8 72h104M8 48h104M8 24h104"/><path class="d" d="M10 66 34 58 58 50 82 34 110 20"/><circle cx="10" cy="66" r="4"/>',
+  rings: '<circle class="g" cx="60" cy="42" r="36"/><circle class="g" cx="60" cy="42" r="26"/><circle class="g" cx="60" cy="42" r="16"/><path d="M60 6a36 36 0 0 1 33 50"/><path class="d" d="M60 16a26 26 0 1 1-24 36"/><path class="d" d="M60 26a16 16 0 0 1 12 27"/>',
+  pills: '<rect class="g" x="14" y="12" width="92" height="60" rx="9"/><path class="g" d="M14 42h92"/><rect x="24" y="20" width="16" height="15" rx="7.500"/><rect class="d" x="52" y="20" width="16" height="15" rx="7.500"/><rect class="d" x="80" y="20" width="16" height="15" rx="7.500"/><rect class="d" x="24" y="49" width="16" height="15" rx="7.500"/><rect class="d" x="52" y="49" width="16" height="15" rx="7.500"/><rect class="d" x="80" y="49" width="16" height="15" rx="7.500"/>',
+  script: '<path class="g" d="M32 6h42l16 16v56H32zM74 6v16h16"/><path d="M42 24h9a5 5 0 0 1 0 10h-9V24v20M50 34l12 14M62 36 51 49"/><path class="d" d="M42 58h38M42 67h26"/>',
+  drop: '<path d="M34 12c11 15 16 23 16 32a16 16 0 0 1-32 0c0-9 5-17 16-32Z"/><path class="g" d="M62 66h48M62 44h48M62 22h48"/><path class="d" d="M64 56 78 46l14 6 16-20"/>',
+  files: '<path class="g" d="M38 8h36l12 12v40H38z"/><path class="g" d="M30 18v50h44"/><path d="M50 46l8-10 7 8 5-5 8 11H46z"/><circle cx="68" cy="28" r="3"/>',
+  medal: '<circle cx="60" cy="50" r="20"/><path class="g" d="M46 34 34 8h16l10 22M74 34 86 8H70L60 30"/><path class="d" d="m51 50 6 7 12-13"/>'
+};
+const bare = (art, t, p, cta) => `<div class="fx-empty has-art"><svg viewBox="0 0 120 84" aria-hidden="true">${DRAW[art]}</svg><div><b>${t}</b><p>${p}</p>${cta || ''}</div></div>`;
 /* reference cards stay one line tall on a phone until they are opened */
 const folded = id => innerWidth < 1000 && !$('#' + id).classList.contains('is-open');
 const fold = (id, t) => { $('#' + id).classList.add('fold'); return `<h2><button data-fold="${id}" aria-expanded="${!folded(id)}">${t}</button></h2>`; };
@@ -566,7 +578,7 @@ function renderResume() {
 /* ───────────── Progress ───────────── */
 function lineChart(host, pts, o) {
   host.textContent = '';
-  if (pts.length < 2) { host.innerHTML = `<div class="fx-empty"><b>${pts.length ? kg(pts[0].y) + ' ' + o.unit : 'Nothing logged yet'}</b><p>${pts.length ? 'One more entry and your trend line starts here.' : esc(o.empty)}</p></div>`; return; }
+  if (pts.length < 2) { host.innerHTML = bare(o.art || 'line', pts.length ? kg(pts[0].y) + ' ' + o.unit : 'Nothing logged yet', pts.length ? 'One more entry and your trend line starts here.' : esc(o.empty), o.cta); return; }
   const W = Math.max(280, host.clientWidth || 600), H = o.h || 230, L = 40, R = 54, T = 14, B = 26;
   const xs = pts.map(p => +parse(p.date)), ys = pts.map(p => p.y).concat(o.goal ? [o.goal[1]] : []);
   let lo = Math.min(...ys), hi = Math.max(...ys); const span = Math.max(hi - lo, o.min || 2), raw = span / 3;
@@ -610,8 +622,8 @@ function renderProgress() {
   const b = best(h);
   $('#fxLiftFact').textContent = lift ? `Heaviest: ${kg(b.w)} kg × ${b.r[b.w]}` : '';
   $('#fxLiftTrend').innerHTML = lift && !(ex && ex.meters) ? trendText(pts) : '';
-  lineChart($('#fxLiftChart'), pts, { title: 'Estimated one-rep max for ' + (lift || ''), unit: 'kg', col: 'Estimated 1-rep max', min: 6, color: ex && LOWER.has(ex.groups[0]) ? 'var(--lower)' : 'var(--upper)', empty: 'Finish a workout and your strength line starts here.' });
-  lineChart($('#fxWeightChart'), bodyLog('weight'), { title: 'Body weight', unit: 'kg', col: 'Weight', min: 2, smooth: true, goal: ['Goal 94 kg', 94], color: '#f2f2f4', empty: 'Save your weight on Today and the trend shows here.' });
+  lineChart($('#fxLiftChart'), pts, { title: 'Estimated one-rep max for ' + (lift || ''), unit: 'kg', col: 'Estimated 1-rep max', min: 6, color: ex && LOWER.has(ex.groups[0]) ? 'var(--lower)' : 'var(--upper)', empty: 'Finish a workout and your strength line starts here.', art: 'climb', cta: '<button class="fx-quiet" data-go="train">Go to Train</button>' });
+  lineChart($('#fxWeightChart'), bodyLog('weight'), { title: 'Body weight', unit: 'kg', col: 'Weight', min: 2, smooth: true, goal: ['Goal 94 kg', 94], color: '#f2f2f4', empty: 'Save your weight and the trend shows here.', cta: '<button class="fx-quiet" data-weigh>Log today’s weight</button>' });
   /* sets this week vs plan */
   const want = {}, got = {}, start = iso(monday(new Date()));
   ['upper-a', 'lower-a', 'upper-b', 'lower-b'].forEach(id => planned(id).forEach(e => { const g = e.groups[0]; if (g) want[g] = (want[g] || 0) + e.sets; }));
@@ -665,6 +677,9 @@ function hero(id, o) {
   $('.fx-herotext', h).innerHTML = `<h1 style="--n:${n}"><span>${esc(o.title)}</span></h1><p class="fx-sub">${esc(o.sub || '')}</p><p class="fx-facts">${(o.facts || []).filter(Boolean).map(esc).join('<i></i>')}</p><div class="fx-row">${o.btn || ''}</div>`;
   const bar = $('.fx-herobar span', h); if (bar) bar.textContent = o.bar || '';
 }
+/* a Push day shows pushing, a Pull day shows pulling, even when the plan mixes in the other */
+const MOVES = { Push: ['chest', 'delts', 'triceps'], Pull: ['back', 'biceps', 'traps', 'forearms'] };
+function poses(sub, L) { const ok = MOVES[sub], rear = e => /reverse|rear|face pull/i.test(e.name), fit = ok ? L.filter(e => rear(e) ? sub === 'Pull' : ok.includes(e.groups[0])) : L; return (fit.length ? fit : L).map(e => e.name); }
 function art(id, names, lit) {
   const host = $('#' + id + ' .fx-heroart'), demo = names.join('|'); let s = $('.fx-stage', host);
   if (!s || s.dataset.demo !== demo) { host.textContent = ''; s = document.createElement('div'); s.className = 'fx-stage'; s.dataset.demo = demo; s.dataset.quiet = ''; s.dataset.pad = names[0] === 'idle' ? 1.02 : 1.0; host.append(s); }
@@ -758,8 +773,8 @@ function renderTrain() {
   const now = new Date().getDay(); if (!pick) { const a = read('active', null); pick = a ? a.id : idOn(today()) || restId(now); }
   const P = PROGRAM[pick], N = notesOf(pick === 'rest' ? 'rest-wed' : pick), isT = pick === (idOn(today()) || restId(now)), a = read('active', null), l = P && lastDone(P.id);
   const btn = a && a.id === pick ? '<button class="fx-go" data-resume>Resume workout</button>' : !P ? '' : P.ex.length ? `<button class="fx-go" data-start="${pick}">Start workout</button>` : '<button class="fx-go" data-boxing>Mark class done</button>';
-  hero('fxTrainHero', { kind: P ? P.kind : 'rest', bar: 'Train, ' + (P && P.day != null ? 'every ' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][P.day] : P ? 'any day' : pick === 'rest' ? 'every Sunday' : 'every Wednesday'), title: P ? P.name : 'Rest', sub: P ? P.sub : 'Mobility, 20 minutes', facts: P ? [P.dur.toLowerCase(), P.ex.length && P.ex.length + ' exercises', l ? 'last done ' + ago(l) : ''] : ['8+ hours sleep', 'easy walk'], btn });
-  art('fxTrainHero', P && P.ex.length ? sess(pick).L.map(x => x.e.name) : [P ? 'boxing' : 'idle'], P ? undefined : {});
+  hero('fxTrainHero', { kind: P ? P.kind : 'rest', bar: 'Train, ' + (P && P.day != null ? 'every ' + ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][P.day] : P ? 'any day' : pick === 'rest' ? 'every Sunday' : 'every Wednesday'), title: P ? P.name : 'Rest', sub: P ? P.sub : 'Mobility, 20 minutes', facts: P ? [P.dur.toLowerCase(), P.ex.length && P.ex.length + ' exercises', l ? 'last done ' + ago(l) : ''] : ['8+ hours sleep', 'easy walk'], btn: btn || '<button class="fx-go" data-go="train" data-to="fxLifts">See the stretches</button>' });
+  art('fxTrainHero', P && P.ex.length ? poses(P.sub, sess(pick).L.map(x => x.e)) : [P ? 'boxing' : 'idle'], P ? undefined : {});
   $('#fxPick').innerHTML = `<div class="fx-cardhead"><h2>Pick a day</h2></div><div class="fx-days">${WEEK.map(d => { const id = byDay(d) || restId(d); return `<button class="fx-day" data-kind="${kindOf(id)}" data-state="${id === pick ? 'done' : byDay(d) ? 'due' : 'rest'}" data-pick="${id}" aria-pressed="${id === pick}" aria-label="${DAYNAME[d]}, ${byDay(d) ? META[id].name : 'rest'}"><span>${DAYNAME[d]}</span><b>${({ upper: 'U', lower: 'L', box: 'B' })[kindOf(id)] || 'R'}</b></button>`; }).join('')}</div><button class="fx-text" data-pick="db-home" aria-pressed="${pick === 'db-home'}">Can’t get to the gym? Do the dumbbell workout</button>`;
   const L = $('#fxLifts'), W = $('#fxWarm'), M = $('#fxMusc'), F = $('#fxAfter'); [L, W, M, F].forEach(e => { e.hidden = false; e.dataset.kind = P ? P.kind : 'rest'; });
   if (P && P.ex.length) {
@@ -812,7 +827,7 @@ function renderFuelTab() {
   const bar = (n, v, t) => `<div class="fx-meter"><span>${n}</span><b>${v}<i> / ${t} g</i></b><div role="meter" aria-label="${n}" aria-valuenow="${v}" aria-valuemin="0" aria-valuemax="${t}"><div style="--v:${Math.min(1, v / t)}"></div></div></div>`;
   $('#fxMeals').innerHTML = `<div class="fx-cardhead"><h2>Meals</h2><span>${eaten.length} of ${N.meals.length} eaten</span></div><div class="fx-meters three">${bar('Protein', pro, N.protein)}${bar('Carbs', E.carb, N.carbs)}${bar('Fat', E.fat, N.fat)}</div>
     <ul class="fx-meals split">${N.meals.map((m, i) => `<li><div><button class="tk" role="checkbox" aria-checked="${d.meals.includes(i)}" data-meal="${i}" aria-label="${esc(mealName(m))} eaten"><span class="fx-tick">${ICON.check}</span></button><button data-mealinfo="${i}" aria-expanded="${openMeal === i}"><span class="fx-n">${esc(mealName(m))}<i>${esc(m.time)}</i></span><span class="fx-t"><b>${macro(m, /P:\s*(\d+)/)} g</b><i>${macro(m, /(\d+)\s*kcal/)} kcal</i></span></button></div><div class="mx${openMeal === i ? ' open' : ''}"><div><ul class="fx-dots">${m.desc.replace(/\.$/, '').split(/ · /).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div></li>`).join('')}${extraRows(d)}</ul>${addFood}<a class="fx-quiet wide" href="diet.html#p${phaseNow()}">Recipes and swaps</a><button class="rt-row" data-eat><span>What can I eat?<i>Plates that fit what you have left today</i></span></button><button class="rt-row" data-shop><span>Shopping list<i>The next 7 days of your meal plan, raw weights</i></span></button>`;
-  $('#fxWater').innerHTML = `<div class="fx-cardhead"><h2>Water</h2><span>Goal 3.5 L</span></div><div class="fx-pool"><canvas class="fm-water" data-level="${Math.min(1, d.water / 7)}" data-from="${lastWater}" aria-hidden="true"></canvas><b>${(d.water * .5).toFixed(1)}<i> L</i></b></div><div class="fx-row"><button class="fx-quiet" data-water="-1" ${d.water ? '' : 'disabled'} aria-label="Remove half a litre">Undo</button><button class="fx-go" data-water="1">Drank half a litre</button></div>`; lastWater = Math.min(1, d.water / 7);
+  $('#fxWater').innerHTML = `<div class="fx-cardhead"><h2>Water</h2><span>Goal 3.5 L</span></div><div class="fx-pool"><ol aria-hidden="true">${[3.5, 3, 2, 1].map(l => `<li style="bottom:${l / 3.5 * 100}%">${l === 3.5 ? '' : l + ' L'}</li>`).join('')}</ol><canvas class="fm-water" data-level="${Math.min(1, d.water / 7)}" data-from="${lastWater}" aria-hidden="true"></canvas><b>${(d.water * .5).toFixed(1)}<i> L</i></b></div><div class="fx-row"><button class="fx-quiet" data-water="-1" ${d.water ? '' : 'disabled'} aria-label="Remove half a litre">Undo</button><button class="fx-go" data-water="1">Drank half a litre</button></div>`; lastWater = Math.min(1, d.water / 7);
   const sp = d.supps || [], SL = SUPPS(), got = SL.filter(x => sp.includes(x.n)).length; $('#fxSupps').innerHTML = `<div class="fx-cardhead"><h2>Supplements</h2><span>${got ? `${got} of ${SL.length} taken` : SL.length ? 'Tap when taken' : ''}</span></div>${SL.length ? `<ul class="fx-meals split">${SL.map(x => suppRow(x, sp.includes(x.n))).join('')}</ul>` : '<p class="fx-note">Nothing on your list yet.</p>'}<button class="fx-quiet wide fd-add" data-suppedit="">Add supplement</button>`;
   const v = seePhase || phaseNow(), V = window.forgeTune.target(v - 1), ph = PHASES[v - 1];
   $('#fxTargets').innerHTML = `<div class="fx-cardhead">${fold('fxTargets', 'Targets by phase')}<span>Weeks ${ph[0]}–${ph[1]}</span></div><div class="fx-seg nums" role="group" aria-label="Phase">${PHASES.map((p, i) => `<button data-phase="${i + 1}" aria-pressed="${v === i + 1}" aria-label="Phase ${i + 1}, ${p[2]}">${i + 1}</button>`).join('')}</div><h3 id="fxPhaseName">${esc(ph[2])}${v === phaseNow() ? '<em>Now</em>' : ''}</h3><dl class="fx-big four"><div><dd id="fxKcal">${V.cal.toLocaleString('en-US')}</dd><dt>kcal</dt></div><div><dd>${V.protein}</dd><dt>g protein</dt></div><div><dd>${V.carbs}</dd><dt>g carbs</dt></div><div><dd>${V.fat}</dd><dt>g fat</dt></div></dl><ul class="fx-recs" id="fxPhaseMeals">${V.meals.map(m => `<li><span>${esc(mealName(m))}<i>${esc(m.time)}</i></span><b>${macro(m, /(\d+)\s*kcal/)} kcal</b></li>`).join('')}</ul><p class="fx-note">${esc(V.note.replace(/ Full recipes.*$/, ''))}</p>`;
@@ -1314,7 +1329,7 @@ const forAct = {
   allowed: n => { const S = forAct.sessions().filter(s => s.ex.some(x => key(x.own.name) === key(n))); return altsFor(n, S.flatMap(s => s.ex.flatMap(x => [x.own.name, x.now.name])), 40); },
   refresh() { called = null; if (A) return; pick = null; render(); }
 };
-window.forgeUI = { loadFor, openLift, topFirst: TOPFIRST, plan: program, show, weekOf, PHASES, expect, altsFor, best, mood, muscles: (from, to) => { const got = {}; logs().forEach(l => { const e = EX[key(l.exercise)]; if (e && l.date >= from && l.date <= to) e.groups.forEach((g, i) => { got[g] = (got[g] || 0) + (repList(l).length || +l.sets || 0) * (i ? .35 : 1); }); }); return got; }, gname: g => GNAME[g], history, e1rm, tops: H => RU().sessions(H), eatenToday, bodyLog, phaseOn, metres: n => !!(EX[key(n)] || {}).meters, act: forAct, liftPlan: e => plan(e, true), eatenNow: () => { const f = fuelDay(); return eatenToday(window.forgeTune.target(program().phase), { ...f, meals: f.meals || [] }); }, coachData, coachProgram,  $, $$, esc, ICON, toast, openSheet, closeSheet, hideSheet, lineChart, hero, today, iso, parse, daysAgo, shortDate, ago, kg, field, card, show, dirty: v => { if (S) S.dirty = v; }, view: () => view };
+window.forgeUI = { bare, DRAW, loadFor, openLift, topFirst: TOPFIRST, plan: program, show, weekOf, PHASES, expect, altsFor, best, mood, muscles: (from, to) => { const got = {}; logs().forEach(l => { const e = EX[key(l.exercise)]; if (e && l.date >= from && l.date <= to) e.groups.forEach((g, i) => { got[g] = (got[g] || 0) + (repList(l).length || +l.sets || 0) * (i ? .35 : 1); }); }); return got; }, gname: g => GNAME[g], history, e1rm, tops: H => RU().sessions(H), eatenToday, bodyLog, phaseOn, metres: n => !!(EX[key(n)] || {}).meters, act: forAct, liftPlan: e => plan(e, true), eatenNow: () => { const f = fuelDay(); return eatenToday(window.forgeTune.target(program().phase), { ...f, meals: f.meals || [] }); }, coachData, coachProgram,  $, $$, esc, ICON, toast, openSheet, closeSheet, hideSheet, lineChart, hero, today, iso, parse, daysAgo, shortDate, ago, kg, field, card, show, dirty: v => { if (S) S.dirty = v; }, view: () => view };
 
 document.addEventListener('DOMContentLoaded', () => {
   if (!API()) return;

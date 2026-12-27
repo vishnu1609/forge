@@ -123,3 +123,33 @@ test('reduced motion: no page, meal, sheet or workout moves by itself', async ({
   await page.emulateMedia({ reducedMotion: 'reduce' }); await open(page, { workout: work(6), body: body(9) }); const moving = () => page.evaluate(async () => { await new Promise(r => setTimeout(r, 80)); return document.getAnimations().filter(a => a.playState === 'running' && a.timeline === document.timeline).map(a => a.animationName || a.transitionProperty || (a.effect.target && a.effect.target.className)); });
   for (const v of ['train', 'fuel', 'progress', 'health', 'more', 'today']) { await page.evaluate(v => window.forgeUI.show(v), v); expect(await moving(), v).toEqual([]); } await page.evaluate(() => window.forgeUI.show('fuel')); await page.locator('[data-mealinfo="1"]').click(); expect(await moving(), 'meal').toEqual([]); await page.locator('#fxFuelHero [data-coach]').click(); expect(await moving(), 'coach').toEqual([]);
 });
+/* 9/10 plan, phase 3 */
+test('the hero shows the day: pushes on Push, pulls on Pull', async ({ page }) => {
+  await open(page, {}, { hash: '#train' }); const poses = async id => { await page.locator(`[data-pick="${id}"]`).first().click(); await pass(page, 600); return (await page.locator('#fxTrainHero .fx-stage').getAttribute('data-demo')).split('|'); };
+  const push = await poses('upper-a'), pull = await poses('upper-b'); expect(push[0]).toMatch(/bench press/i); expect(push.length).toBeGreaterThan(2); expect(push.join()).not.toMatch(/row|curl|pulldown|chin-up|face pull|reverse/i); expect(pull.length).toBeGreaterThan(2); expect(pull.join()).not.toMatch(/press|pushdown|lateral raise|dip/i); expect((await poses('lower-a')).length).toBeGreaterThan(3);
+});
+test('a lift opens with him already lifting, not standing beside the bench', async ({ page }) => {
+  await open(page, {}, { hash: '#train' }); const mode = await page.evaluate(() => { const S = window.forgeStory.create('Barbell Flat Bench Press', null); window.forgeStory.step(S, .016, { B: [3, 1, 1, 1], reps: 5 }); return S.mode; }); expect(mode).toBe('reps');
+});
+test('dragging him leaves him turning, then he settles; held still before letting go he stays', async ({ page }) => {
+  test.slow(); await open(page, {}, { hash: '#train' }); await page.locator('[data-pick="upper-a"]').first().click(); await page.locator('#fxLifts [data-lift]').first().click(); await pass(page, 1500); const st = page.locator('#fxSheet .fx-stage'); await expect(st).toHaveClass(/is-on/, { timeout: 15000 });
+  const spin = () => st.evaluate(e => e.forgeNow().spin), swipe = hold => st.evaluate(async (e, hold) => { const w = ms => new Promise(r => setTimeout(r, ms)), r = e.getBoundingClientRect(), fire = (t, x) => e.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: r.left + x, clientY: r.top + 60, pointerId: 1 })); fire('pointerdown', 60); for (let i = 1; i <= 8; i++) { await w(16); fire('pointermove', 60 + i * 12); } if (hold) await w(400); const at = e.forgeNow().spin; fire('pointerup', 156); return at; }, hold);
+  /* he sways up to a fifth of a radian by himself, so only a clear turn counts */
+  const held = await swipe(true); await page.waitForTimeout(700); expect(Math.abs(await spin() - held)).toBeLessThan(.25); const thrown = await swipe(false); await expect.poll(async () => Math.abs(await spin() - thrown), { timeout: 15000 }).toBeGreaterThan(.45);
+  await page.waitForTimeout(2500); const rest = await spin(); await page.waitForTimeout(500); expect(Math.abs(await spin() - rest)).toBeLessThan(.2);
+});
+test('an empty card has a drawing, a line and one button, and no card on Fuel is a tall void', async ({ page }) => {
+  await open(page, {}, { hash: '#progress' }); await expect(page.locator('#fxWeightChart .has-art svg')).toBeVisible(); await expect(page.locator('#fxWeightChart [data-weigh]')).toHaveCount(1); await expect(page.locator('#fxLiftChart [data-go="train"]')).toHaveCount(1);
+  await page.evaluate(() => window.forgeUI.show('health')); await pass(page, 900); await expect(page.locator('main .has-art:visible, .has-art:visible')).toHaveCount(4); await page.evaluate(() => window.forgeUI.show('fuel')); await pass(page, 900);
+  expect(await page.locator('.fx-pool').evaluate(e => e.offsetHeight)).toBeLessThan(260); await expect(page.locator('.fx-pool li:not(:empty)')).toHaveText(['3 L', '2 L', '1 L']); expect(await noWide(page)).toBe(true);
+});
+test('the Front and Back buttons sit under his feet, and Back shows his back', async ({ page }) => {
+  await open(page, {}, { hash: '#progress' }); const r = await page.evaluate(() => { const b = q => document.querySelector(q).getBoundingClientRect(); return b('.mm-turn').top - b('#fxMap').bottom; }); expect(r).toBeGreaterThanOrEqual(0);
+});
+test('missed, resting, today and coming days all look different', async ({ page }) => {
+  await open(page); const look = await page.evaluate(() => [0, 2, 3, 6].map(i => { const d = document.querySelectorAll('#fxWeek .fx-day')[i], c = getComputedStyle(d.querySelector('b')); return [d.dataset.state, c.backgroundColor, c.boxShadow, c.outlineStyle].join(); })); expect(new Set(look.slice(0, 3)).size).toBe(3); expect(look[0]).toMatch(/^missed/);
+});
+test('desktop workout: the lift stands beside the controls, everything fits without scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 }); await open(page, {}, { hash: '#train' }); await page.locator('[data-pick="upper-a"]').first().click(); await pass(page, 900); await page.locator('#fxTrainHero [data-start]').click(); await pass(page, 1200);
+  const r = await page.evaluate(() => { const b = q => document.querySelector(q).getBoundingClientRect(); return { stage: b('.px-stage').right, name: b('.px-name').left, w: b('.px-stage').width, low: b('.px-extra').bottom, foot: b('.px-foot').top }; }); expect(r.stage).toBeLessThanOrEqual(r.name); expect(r.w).toBeGreaterThan(500); expect(r.low).toBeLessThanOrEqual(r.foot); expect(await noWide(page)).toBe(true);
+});

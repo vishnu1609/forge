@@ -106,7 +106,7 @@ let drawn = '';
 function today() {
   const g = $('#fxWhoop'); if (!g || !U()) return; const d = data || cached(), had = !!$('.wh-ring', g);
   const side = d ? busy ? 'Updating' : at === 'signin' ? 'Sign in to update' : fresh(d) : '';
-  g.classList.toggle('slim', !d); const body = d ? face(d, had) : `<span class="wh-ask"><b>${at === 'signin' ? 'Sign in to see your WHOOP' : 'Connect your WHOOP'}</b>Recovery, strain and sleep, right here every morning.</span>`;
+  g.classList.toggle('slim', !d); const body = d ? face(d, had) : `<span class="wh-ask"><svg class="wh-ghost" viewBox="16 0 88 84" aria-hidden="true">${U().DRAW.rings}</svg><span><b>${at === 'signin' ? 'Sign in to see your WHOOP' : 'Connect your WHOOP'}</b>Recovery, strain and sleep, right here every morning.<u>${at === 'signin' ? 'Sign in' : 'Connect'}</u></span></span>`;
   const html = `<div class="fx-cardhead"><h2>WHOOP</h2><span>${side}</span></div><button class="wh-card" data-go="whoop" aria-label="Open WHOOP${d && d.rec ? `. Recovery ${d.rec.v} percent` : ''}">${body}</button>`;
   if (html === drawn && had) return; const f = g.contains(document.activeElement); g.innerHTML = html; drawn = html; if (f) $('.wh-card', g).focus({ preventScroll: true });
 }
@@ -138,9 +138,9 @@ function render() {
   }
   const c = St().config(), db = c.supabaseUrl && c.supabaseKey;
   g.innerHTML = at === 'load' || at === 'on' ? card('fx-span', 'WHOOP', '<p class="fx-note">Checking your connection</p>')
-    : at === 'signin' ? card('fx-span', 'WHOOP', `<p class="fx-lead">${db ? 'Sign in to your database first.' : 'Connect your private database first.'}</p><p class="fx-note">WHOOP only talks to a server, and your free Supabase project is that server.</p><button class="fx-go wide" data-go="sync">${db ? 'Sign in' : 'Set it up'}</button>`)
+    : at === 'signin' ? card('fx-span', 'WHOOP', U().bare('rings', db ? 'Sign in to your database first.' : 'Connect your private database first.', 'WHOOP only talks to a server, and your free Supabase project is that server.', `<button class="fx-go" data-go="sync">${db ? 'Sign in' : 'Set it up'}</button>`))
     : at === 'setup' ? card('fx-span', 'Set up WHOOP', e + steps())
-    : card('fx-span', 'WHOOP', `<p class="fx-lead">See recovery, strain and sleep next to your training.</p><p class="fx-note">You sign in on WHOOP’s own page. FORGE never sees your password.</p>${e}<button class="fx-go wide" data-whoop="connect" ${busy ? 'disabled' : ''}>Connect WHOOP</button>`);
+    : card('fx-span', 'WHOOP', U().bare('rings', 'See recovery, strain and sleep next to your training.', 'You sign in on WHOOP’s own page. FORGE never sees your password.', `${e}<button class="fx-go" data-whoop="connect" ${busy ? 'disabled' : ''}>Connect WHOOP</button>`));
 }
 async function run(body) { if (busy) return null; busy = true; render(); const r = await call(body); busy = false; take(r); render(); return r; }
 /* copy the whole WHOOP history into the private database once, then only what is new (with a week's overlap for late scores) */

@@ -107,7 +107,7 @@ const repBeats = (B, f) => [B[0] * (1 - .10 * f), B[1], B[2] * (1 + .95 * f), B[
 
 /* ───────── one athlete on one stage ───────── */
 function create(name, was) {
-  const S = { name, s: script(name), mode: 'setup', t: 0, rep: 0, clk: 0, age: 0, snap: null, su: 1, last: null, cam: null, bottle: null, react: null };
+  const S = { name, s: script(name), mode: 'reps', /* opens mid-lift: he only walks up to it after a rest */ t: 0, rep: 0, clk: 0, age: 0, snap: null, su: 1, last: null, cam: null, bottle: null, react: null };
   if (was && was.last) { S.cam = was.cam; S.snap = was.last; S.su = 0; S.memo = {}; S.react = was.react; if (was.name === name) { S.mode = was.mode; S.t = was.t; S.rep = was.rep; S.clk = was.clk; S.age = was.age; } else S.mode = 'rest'; }
   return S;
 }
