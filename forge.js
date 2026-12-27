@@ -255,7 +255,7 @@ const TABS = [['today', 'Today'], ['train', 'Train'], ['fuel', 'Fuel'], ['progre
 const SUB = { log: 'progress' };
 const ALIAS = { hero: 'today', schedule: 'train', sessions: 'train', sessionsBody: 'train', muscleViz: 'train', nutrition: 'fuel', tracker: 'log', reports: 'progress', roadmap: 'plan' };
 let view = 'today';
-/* one continuous move between two states. kind picks the choreography in forge.css; from/to is an element that travels. */
+/* one short move between two states. kind picks the choreography in forge.css */
 let vtOn = false, vtNow = null, vtDo = null, down = null;
 /* The browser's transition layer swallows taps, and a redraw between finger down and up loses them.
    So a tap ends the transition at once, and if no button received it, the one under the finger does.
@@ -268,15 +268,14 @@ function rescue(e) {
   if (!d.over && !(d.b && !d.b.isConnected && JSON.stringify(d.b.dataset) === JSON.stringify(b.dataset))) return false;
   b.click(); return true;
 }
-const TRAVEL = ['travel', 'athlete'], name2 = (l, on) => l.forEach((e, i) => { if (e) e.style.viewTransitionName = on ? TRAVEL[i] : ''; }), both = f => f ? [].concat(f() || []) : [];
-function vt(kind, run, from, to) {
+function vt(kind, run) {
   /* a change still waiting for its transition goes first. Otherwise it would land after this one, and the older tap would win */
   if (vtDo) vtDo();
   if (!document.startViewTransition || calm.matches || document.hidden || vtOn) return run();
-  const root = document.documentElement, a = both(from); root.dataset.vt = kind; vtOn = true; let b = []; name2(a, true);
-  const step = vtDo = () => { if (vtDo !== step) return; vtDo = null; name2(a); run(); b = both(to); name2(b, true); };
+  const root = document.documentElement; root.dataset.vt = kind; vtOn = true;
+  const step = vtDo = () => { if (vtDo !== step) return; vtDo = null; run(); };
   const t = vtNow = document.startViewTransition(step);
-  const end = () => { vtOn = false; vtNow = null; name2(a); name2(b); root.removeAttribute('data-vt'); }; t.ready.catch(() => {}); t.finished.then(end, end);
+  const end = () => { vtOn = false; vtNow = null; root.removeAttribute('data-vt'); }; t.ready.catch(() => {}); t.finished.then(end, end);
 }
 function show(next, opts) {
   opts = opts || {};
@@ -682,10 +681,7 @@ function openSheet(html, o) {
 function hideSheet() { const el = $('#fxSheet'), s = S; S = null; el.hidden = true; el.textContent = ''; document.body.classList.remove('has-sheet'); if (!A) $$('main, .fx-nav, #fxResume').forEach(e => { e.inert = false; }); if (s && s.from && s.from.isConnected) s.from.focus({ preventScroll: true }); if (s && s.end) s.end(); }
 /* a half-filled form asks once before it is thrown away */
 function mayClose() { if (!S || !S.dirty || S.sure) return true; S.sure = true; toast('Not saved yet. Close again to discard.'); setTimeout(() => { if (S) S.sure = false; }, 4000); return false; }
-function closeSheet(force) { if (!S || S.closing || !force && !mayClose()) return; S.closing = true; const n = S.lift; vt('close', hideSheet, () => n && [$('#fxSheet h1'), seen($('#fxSheet .fx-stage'))], () => n && [liftRow(n), onStage()]); skipPop = true; window.history.back(); }
-/* the athlete that is on screen now, if there is one */
-const seen = e => { if (!e || !e.offsetParent) return null; const r = e.getBoundingClientRect(); return r.bottom > 80 && r.top < innerHeight - 80 ? e : null; }, onStage = () => $$(`main > [data-view="${view}"] .fx-stage`).find(seen) || null;
-const liftRow = n => $$('[data-lift] .fx-n').find(x => x.offsetParent && x.closest('[data-lift]').dataset.lift === n);
+function closeSheet(force) { if (!S || S.closing || !force && !mayClose()) return; S.closing = true; vt('close', hideSheet); skipPop = true; window.history.back(); }
 
 /* ───────────── one lift, explained ───────────── */
 const HOW = n => (window.forgeHow || {})[key(n)];
@@ -1258,7 +1254,7 @@ async function click(e) {
   if (d.part) return holdPhase(b);
   if (d.fc && link) { link.speed = +d.fc; link.go = 1; $$('[data-fc]').forEach(q => q.setAttribute('aria-pressed', q === b)); return formRedo(); }
   if (d.fcturn && link) { link.turn = +d.fcturn * Math.PI / 180 - link.base; $$('[data-fcturn]').forEach(q => q.setAttribute('aria-pressed', q === b)); return formRedo(); }
-  if (d.lift) return vt('open', () => openLift(d.lift, d.in), () => [$('.fx-n', b), onStage()], () => [$('#fxSheet h1'), $('#fxSheet .fx-stage')]);
+  if (d.lift) return vt('open', () => openLift(d.lift, d.in));
   if (d.startat) { hideSheet(); return start(d.startat, d.name); }
   if (d.video) return window.forgeOpenVideo && window.forgeOpenVideo(d.video);
   if (d.sheet === 'close') return closeSheet();
