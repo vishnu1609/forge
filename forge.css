@@ -296,9 +296,9 @@ a.fx-quiet { display: grid; place-items: center; text-decoration: none; } .fx-ca
 /* choreography: a new page fades in once, whole. A sheet is one solid piece that slides over the page: nothing inside it moves on its own, so no two texts ever overlap */
 [data-vt="tab"] main > .fx-hero .fx-herobar { view-transition-name: chrome; } ::view-transition-group(chrome), ::view-transition-new(chrome) { animation: none; } ::view-transition-old(chrome) { animation: none; opacity: 0; }
 [data-vt="open"] .fx-nav, [data-vt="close"] .fx-nav { view-transition-name: none; } [data-vt="open"] #fxSheet, [data-vt="close"] #fxSheet { view-transition-name: sheet; }
-@keyframes vtup { from { transform: translateY(100%); } } @keyframes vtdown { to { transform: translateY(100%); } } @keyframes vtback { to { opacity: .4; } } @keyframes vtfront { from { opacity: .4; } }
+@keyframes vtup { from { transform: translateY(100%); } } @keyframes vtdown { to { transform: translateY(100%); } }
 [data-vt="open"]::view-transition-new(sheet) { animation: var(--t3) var(--ease) both vtup; } [data-vt="close"]::view-transition-old(sheet) { animation: var(--t2) var(--leave) both vtdown; }
-[data-vt="open"]::view-transition-old(root) { animation: var(--t3) var(--ease) both vtback; } [data-vt="open"]::view-transition-new(root) { animation: none; opacity: 0; } [data-vt="close"]::view-transition-old(root) { animation: none; opacity: 0; } [data-vt="close"]::view-transition-new(root) { animation: var(--t2) var(--ease) both vtfront; }
+[data-vt="open"]::view-transition-old(root) { animation: none; opacity: 1; } [data-vt="open"]::view-transition-new(root) { animation: none; opacity: 0; } [data-vt="close"]::view-transition-old(root) { animation: none; opacity: 0; } [data-vt="close"]::view-transition-new(root) { animation: none; }
 /* scroll drives these, so they cost nothing on the main thread */
 @media (prefers-reduced-motion: no-preference) { @supports (animation-timeline: view()) {
   .fx-grid > .fx-card { animation: cardin linear both; animation-timeline: view(); animation-range: entry 0% entry 140px; } @keyframes cardin { from { opacity: .6; transform: translateY(12px); } }
