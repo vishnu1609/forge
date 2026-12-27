@@ -217,10 +217,10 @@ function closeVideo() { $('#videoOverlay').classList.remove('active'); $('#video
 
 /* ───────── welcome, loading screen ───────── */
 function welcome() {
-  const m = $('#welcomeModal'), close = () => { if (!m.classList.contains('open')) return; m.classList.remove('open'); localStorage.setItem('forge_welcomed', '1'); };
+  const m = $('#welcomeModal'), close = () => { if (!m.classList.contains('open')) return; m.classList.remove('open'); m.inert = true; localStorage.setItem('forge_welcomed', '1'); };
   $$('[data-close-welcome], #welcomeStart, #welcomeSkip').forEach(b => b.addEventListener('click', close));
   document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; close(); if ($('#videoOverlay').classList.contains('active')) closeVideo(); });
-  if (!localStorage.getItem('forge_welcomed')) setTimeout(() => m.classList.add('open'), 800);
+  if (!localStorage.getItem('forge_welcomed')) setTimeout(() => { m.inert = false; m.classList.add('open'); setTimeout(() => $('#welcomeStart').focus({ preventScroll: true }), 120); /* its own fade must have begun, a hidden button takes no focus */ }, 800);
 }
 function loader() {
   const l = $('#forgeLoader'); if (!l) return; let gone = false;

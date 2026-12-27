@@ -51,6 +51,10 @@ test.describe('App', () => {
   for (const how of ['Close', 'Skip', 'LET\'S GO']) test(`first visit: ${how} closes the welcome, and it stays closed`, async ({ page }) => {
     await page.goto('./'); const modal = page.locator('#welcomeModal'); await expect(modal).toHaveClass(/open/); const b = modal.getByRole('button', { name: how }), r = await b.boundingBox(); expect(Math.min(r.width, r.height)).toBeGreaterThanOrEqual(44); await b.click(); await expect(modal).not.toHaveClass(/open/); await page.reload(); await page.waitForTimeout(1500); await expect(modal).not.toHaveClass(/open/);
   });
+  test('the closed welcome is really gone: nothing in it can be reached by keyboard or read out', async ({ page }) => {
+    await page.goto('./'); const m = page.locator('#welcomeModal'); await expect(page.locator('#welcomeStart')).toBeFocused({ timeout: 8000 }); await page.keyboard.press('Enter'); await expect(m).toBeHidden();
+    for (let i = 0; i < 12; i++) { await page.keyboard.press('Tab'); expect(await page.evaluate(() => !!document.activeElement.closest('#welcomeModal'))).toBe(false); } await page.reload(); await page.waitForTimeout(1500); await expect(m).toBeHidden(); await expect(page.getByRole('button', { name: 'LET\'S GO' })).toHaveCount(0);
+  });
   test('first visit shows welcome, closes on backdrop tap', async ({ page }) => {
     await page.goto('./');
     const modal = page.locator('#welcomeModal');

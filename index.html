@@ -274,9 +274,9 @@ select.fi { cursor: pointer; }
 .modal {
   position: fixed; inset: 0; z-index: 10000;
   display: flex; align-items: center; justify-content: center;
-  opacity: 0; pointer-events: none; transition: opacity .3s;
+  opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .2s, visibility 0s .2s;
 }
-.modal.open { opacity: 1; pointer-events: auto; }
+.modal.open { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .2s; }
 .modal-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.8); }
 .modal-card {
   position: relative; z-index: 1;
@@ -1267,9 +1267,9 @@ input.fi, select.fi, textarea.fi { background: var(--panel) !important; border: 
 <div class="toast" id="toast" role="status"></div>
 
 <!-- WELCOME MODAL -->
-<div class="modal" id="welcomeModal">
+<div class="modal" id="welcomeModal" inert>
   <div class="modal-backdrop" data-close-welcome></div>
-  <div class="modal-card welcome-card">
+  <div class="modal-card welcome-card" role="dialog" aria-modal="true" aria-label="Welcome to FORGE">
     <button class="welcome-x" data-close-welcome aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <h2 class="welcome-title">Welcome to FORGE</h2><p class="welcome-sub">Your 32-week recomp, one day at a time.</p><ol class="welcome-steps"><li><span class="ws-num">1</span><div class="ws-body"><div class="ws-title">Open Today</div><div class="ws-desc">Your workout, meals and weight for the day are on one screen.</div></div></li><li><span class="ws-num">2</span><div class="ws-body"><div class="ws-title">Press Start</div><div class="ws-desc">FORGE shows one lift at a time, tells you what to lift, and times your rest.</div></div></li><li><span class="ws-num">3</span><div class="ws-body"><div class="ws-title">Beat last time</div><div class="ws-desc">Hit the top of the rep range on every set and the weight goes up next session.</div></div></li><li><span class="ws-num">4</span><div class="ws-body"><div class="ws-title">Back up</div><div class="ws-desc">Logs live on this phone. Menu, then Backup, keeps a second copy.</div></div></li></ol><div class="welcome-actions">
       <button class="btn-acid" id="welcomeStart">LET'S GO</button>
