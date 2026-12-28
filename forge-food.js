@@ -56,7 +56,7 @@ function review(ai) {
 
 async function ask() {
   if (job) return; if (!words) { fail('Type what you ate first.'); return; }
-  const mine = job = new AbortController(), b = $('#fdAsk'); let late = false; const t = setTimeout(() => { late = true; mine.abort(); }, 45000);
+  const mine = job = new AbortController(), b = $('#fdAsk'); let late = false; const t = setTimeout(() => { late = true; mine.abort(); }, 25000);
   b.disabled = true; b.textContent = 'Working it out'; $('#fdErr').hidden = true;
   try {
     const got = (await C().food(words, mine.signal)).map(x => ({ id: D().uid(), n: String(x.name || '').trim().slice(0, 60), q: String(x.amount || '').trim().slice(0, 60), kcal: num(x.kcal, 9999), p: num(x.protein, 999), c: num(x.carbs, 999), f: num(x.fat, 999) })).filter(x => x.n).slice(0, 12);

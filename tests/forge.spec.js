@@ -165,9 +165,9 @@ test.describe('Phone feel (mobile-native + calm motion)', () => {
     expect(ungated).toBe(0);
   });
 
-  test('no endless decorative animations on phones', async ({ page, isMobile }) => {
+  for (const [kind, date] of [['lifting', '2026-12-28'], ['rest', '2026-12-27']]) test(`no endless decorative animations on phones, ${kind} day`, async ({ page, isMobile }) => {
     test.skip(!isMobile, 'touch only');
-    await page.goto('./');
+    await page.clock.setFixedTime(new Date(date + 'T09:00:00')); await page.goto('./');
     await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 6000 });
     const loops = await page.evaluate(() => document.getAnimations()
       .filter(a => a.playState === 'running' && a.effect?.getTiming?.().iterations === Infinity)
@@ -540,9 +540,21 @@ test.describe('Extra food', () => {
     const hits = []; let down = /3\.8/;
     await page.route('https://generativelanguage.googleapis.com/**', r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors }); const u = r.request().url(); hits.push(u.match(/models\/([^:]+)/)[1]); return down.test(u) ? r.fulfill({ status: 503, headers: cors, json: { error: { message: 'The model is overloaded.' } } }) : r.fulfill({ headers: cors, json: { candidates: [{ content: { parts: [{ text: '{"items":[{"name":"Dosa","amount":"1","kcal":170,"protein":4,"carbs":28,"fat":5}]}' }] } }] } }); });
     await open(page, '#fuel', { cloud_config: { aiKey: G } }); await page.locator('#fxMeals [data-food="add"]').click(); await page.fill('[name=what]', 'dosa'); await page.locator('#fdAsk').click();
-    await expect.poll(() => hits.join(), { timeout: 8000 }).toBe('gemini-3.8-flash,gemini-3.8-flash,gemini-3.5-flash-lite'); await expect(page.locator('[data-fd]')).toHaveCount(1); await expect(page.locator('#fdSum')).toHaveText('170'); await expect(page.locator('#fdErr')).toBeHidden();
+    await expect.poll(() => hits.join(), { timeout: 8000 }).toBe('gemini-3.8-flash,gemini-3.5-flash-lite'); await expect(page.locator('[data-fd]')).toHaveCount(1); await expect(page.locator('#fdSum')).toHaveText('170'); await expect(page.locator('#fdErr')).toBeHidden();
     expect((await page.evaluate(() => window.forgeCoach.food('dosa')))[0].kcal).toBe(170);
     down = /./; hits.length = 0; expect(await page.evaluate(() => window.forgeCoach.food('dosa').catch(e => window.forgeCoach.why(e)))).toContain('Gemini is busy'); expect(hits.length).toBe(4);
+  });
+
+  test('calories never wait for a slow AI: the next one joins, the first proper answer wins, the rest are stopped', async ({ page }) => {
+    const K = 'gsk_Test0123456789abcdefgh', hits = [], wait = {}, say = {}, dish = n => `{"items":[{"name":"${n}","amount":"1","kcal":170,"protein":4,"carbs":28,"fat":5}]}`, slow = n => new Promise(ok => setTimeout(ok, wait[n] || 0));
+    await page.route('https://generativelanguage.googleapis.com/**', async r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors }); const n = /3\.8/.test(r.request().url()) ? 'big' : 'light'; hits.push(n); await slow(n); await r.fulfill({ headers: cors, json: { candidates: [{ content: { parts: [{ text: say[n] || dish(n) }] } }] } }).catch(() => {}); });
+    await page.route('https://api.groq.com/**', async r => { if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: { ...cors, 'access-control-allow-headers': 'authorization,content-type' } }); hits.push('groq'); await slow('groq'); await r.fulfill({ headers: cors, json: { choices: [{ message: { content: dish('groq') } }] } }).catch(() => {}); });
+    const run = async () => { hits.length = 0; return page.evaluate(async () => { const t = performance.now(), l = await window.forgeCoach.food('dosa'); return { n: l[0].name, by: window.forgeCoach.by(), ms: performance.now() - t }; }); };
+    await open(page, '#fuel', { cloud_config: { aiKey: G, groqKey: K } }); let r = await run(); expect(r).toMatchObject({ n: 'big', by: 'Gemini' }); await page.waitForTimeout(2300); expect(hits).toEqual(['big']);
+    wait.big = 9000; r = await run(); expect(r).toMatchObject({ n: 'groq', by: 'Groq' }); expect(r.ms).toBeLessThan(4000); expect(hits).toEqual(['big', 'groq']);
+    wait.groq = 9000; r = await run(); expect(r).toMatchObject({ n: 'light', by: 'Gemini' }); expect(r.ms).toBeLessThan(6500); wait.big = wait.groq = 0; say.big = 'sorry'; r = await run(); expect(r).toMatchObject({ n: 'groq', by: 'Groq' }); expect(r.ms).toBeLessThan(1500);
+    say.big = ''; wait.big = 9000; await page.evaluate(() => { const c = JSON.parse(localStorage.forge_cloud_config); delete c.groqKey; localStorage.forge_cloud_config = JSON.stringify(c); }); r = await run(); expect(r).toMatchObject({ n: 'light', by: 'Gemini' }); expect(r.ms).toBeLessThan(4000);
+    expect(await page.evaluate(async () => { const c = new AbortController(); setTimeout(() => c.abort(), 200); return window.forgeCoach.food('dosa', c.signal).catch(e => e.name); })).toBe('AbortError');
   });
 
   test('Groq answers when Gemini cannot, or on its own, and never gets the name or health data', async ({ page }) => {

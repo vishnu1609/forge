@@ -46,22 +46,21 @@ function data() {
 async function lines(res, each) { const rd = res.body.getReader(), dec = new TextDecoder(); let buf = ''; for (;;) { const { done, value } = await rd.read(); buf += done ? '\n' : dec.decode(value, { stream: true }); const l = buf.split('\n'); buf = l.pop(); l.forEach(x => { if (x.startsWith('data:') && x.slice(5).trim() !== '[DONE]') each(JSON.parse(x.slice(5))); }); if (done) return; } }
 /* Google says why it turned a key down: blocked after being shared, not known (or minutes old), or no free use on that account */
 const refused = (m, status) => Object.assign(new Error(m), { status, blocked: /leaked|blocked/i.test(m), badKey: status === 401 || /api key not valid|api key expired/i.test(m) });
-/* Chat asks the light model first because it starts writing soonest; food asks the bigger one first because the numbers matter more.
-   Google's servers get overloaded, so each has the other as a stand-in, twice. */
-async function gemini(call, body, signal, quick) {
-  /* long thinking is what made answers slow. If a model ever refuses the setting, ask once more without it */
-  let res, plain = false; const A = quick ? SPARE : GEMINI, B = quick ? GEMINI : SPARE; const tries = (quick ? [[A, 0], [B, 0], [A, 1000], [B, 2000]] : [[A, 0], [A, 1000], [B, 0], [B, 2000]]).slice(0, groq() ? 3 : 4);
-  for (const [model, wait] of tries) {
-    if (wait) await new Promise(ok => setTimeout(ok, wait + Math.random() * 300)); if (signal) signal.throwIfAborted();
-    const go = () => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:${call}`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': key() }, body: JSON.stringify(plain ? body : { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingLevel: model === SPARE ? 'minimal' : 'low' } } }) }); res = await go();
-    if (res.status === 400 && !plain && /thinking/i.test(await res.clone().text())) { plain = true; res = await go(); }
-    if (res.status < 500) break;
+/* one question to one Gemini model. Long thinking is what made answers slow. If a model ever refuses the setting, ask once more without it */
+async function hit(model, call, body, signal) {
+  const go = b => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:${call}`, { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': key() }, body: JSON.stringify(b) }), res = await go({ ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingLevel: model === SPARE ? 'minimal' : 'low' } } });
+  return res.status === 400 && /thinking/i.test(await res.clone().text()) ? go(body) : res;
+}
+/* Chat asks the light model first because it starts writing soonest. Google's servers get overloaded, so each has the other as a stand-in, twice. */
+async function gemini(call, body, signal) {
+  let res; for (const [model, wait] of [[SPARE, 0], [GEMINI, 0], [SPARE, 1000], [GEMINI, 2000]].slice(0, groq() ? 3 : 4)) {
+    if (wait) await new Promise(ok => setTimeout(ok, wait + Math.random() * 300)); if (signal) signal.throwIfAborted(); res = await hit(model, call, body, signal); if (res.status < 500) break;
   }
   return res;
 }
 async function askGemini(messages, onText, signal) {
   const text = m => typeof m.content === 'string' ? m.content : m.content.map(b => b.text || '').join('');
-  const res = await gemini('streamGenerateContent?alt=sse', { systemInstruction: { parts: [{ text: rules() }] }, contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: text(m) }] })) }, signal, true);
+  const res = await gemini('streamGenerateContent?alt=sse', { systemInstruction: { parts: [{ text: rules() }] }, contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: text(m) }] })) }, signal);
   if (!res.ok) { const e = await res.json().catch(() => ({})), m = e.error && e.error.message || ''; throw refused(m, res.status); }
   let out = '', stop = null;
   await lines(res, ev => { const c = ev.candidates && ev.candidates[0]; if (ev.promptFeedback && ev.promptFeedback.blockReason) stop = 'refusal'; if (!c) return; (c.content && c.content.parts || []).forEach(p => { if (p.text && !p.thought) out += p.text; }); if (out) onText(out); if (c.finishReason) stop = /^(STOP|MAX_TOKENS)$/.test(c.finishReason) ? 'end_turn' : 'refusal'; });
@@ -129,8 +128,8 @@ Make one item per food or drink, for the whole amount eaten. When no amount is g
 Reply with JSON only: {"items":[{"name":"Samosa","amount":"2 pieces, 100 g","kcal":300,"protein":5,"carbs":32,"fat":17}]}`;
 const num = { type: 'number' }, str = { type: 'string' }, SHAPE = { type: 'object', additionalProperties: false, required: ['items'], properties: { items: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['name', 'amount', 'kcal', 'protein', 'carbs', 'fat'], properties: { name: str, amount: str, kcal: num, protein: num, carbs: num, fat: num } } } } };
 const foodFrom = {
-  async Gemini(text, signal) {
-    const res = await gemini('generateContent', { systemInstruction: { parts: [{ text: FOOD }] }, contents: [{ role: 'user', parts: [{ text }] }], generationConfig: { responseMimeType: 'application/json' } }, signal), j = await res.json().catch(() => ({}));
+  async Gemini(text, signal, model) {
+    const res = await hit(model, 'generateContent', { systemInstruction: { parts: [{ text: FOOD }] }, contents: [{ role: 'user', parts: [{ text }] }], generationConfig: { responseMimeType: 'application/json' } }, signal), j = await res.json().catch(() => ({}));
     if (!res.ok) throw refused(j.error && j.error.message || '', res.status); const c = ((j.candidates || [])[0] || {}).content; return (c && c.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join('');
   },
   async Groq(text, signal) {
@@ -143,11 +142,28 @@ const foodFrom = {
     if (!res.ok) throw Object.assign(new Error(j.error && j.error.message || ''), { status: res.status }); return j.stop_reason === 'end_turn' ? (j.content || []).filter(p => p.type === 'text').map(p => p.text).join('') : '';
   }
 };
-async function food(text, signal) {
-  const raw = await (free() ? either(() => foodFrom.Gemini(text, signal), () => foodFrom.Groq(text, signal), signal) : foodFrom.Claude(text, signal)); let out = null;
-  try { out = JSON.parse(raw.replace(/^\s*```(?:json)?|```\s*$/g, '')); } catch { /* not JSON */ }
-  const l = Array.isArray(out) ? out : out && out.items; if (!Array.isArray(l)) throw Object.assign(new Error(), { say: by + ' could not work that out. Try other words, or type the numbers yourself.' });
-  return l.filter(x => x && typeof x === 'object');
+const listOf = (raw, who) => { let out = null; try { out = JSON.parse(raw.replace(/^\s*```(?:json)?|```\s*$/g, '')); } catch { /* not JSON */ } const l = Array.isArray(out) ? out : out && out.items; if (!Array.isArray(l)) throw Object.assign(new Error(), { bad: 1, say: who + ' could not work that out. Try other words, or type the numbers yourself.' }); return l.filter(x => x && typeof x === 'object'); };
+/* The bigger Gemini goes first because the numbers matter. If it is slow the next one joins, if it fails the next one starts at once.
+   The first proper answer wins and the others are stopped. */
+const JOIN = 2000;
+function food(text, signal) {
+  if (!free()) return foodFrom.Claude(text, signal).then(r => listOf(r, 'Claude'));
+  const G = m => ['Gemini', s => foodFrom.Gemini(text, s, m)], Q = ['Groq', s => foodFrom.Groq(text, s)];
+  const steps = !key() ? [Q] : groq() ? [G(GEMINI), Q, G(SPARE)] : [G(GEMINI), G(SPARE), [...G(GEMINI), 1000], [...G(SPARE), 2000]];
+  return new Promise((ok, no) => {
+    const all = new AbortController(), stop = () => end(no, signal.reason); let at = 0, open = 0, done = false, timer = 0, fail = null, over = false, shut = false;
+    const end = (f, v) => { if (done) return; done = true; clearTimeout(timer); if (signal) signal.removeEventListener('abort', stop); all.abort(); f(v); };
+    const next = () => {
+      clearTimeout(timer); if (done) return; while (at < steps.length && (shut && steps[at][0] === 'Gemini' || steps[at][2] && !over)) at++;
+      if (at >= steps.length || fail && fail.gone) { if (!open) end(no, fail); return; }
+      const [who, run, wait] = steps[at++]; open++; if (steps[at] && !steps[at][2]) timer = setTimeout(next, JOIN);
+      new Promise(r => setTimeout(r, wait || 0)).then(() => done ? '' : run(all.signal)).then(r => { if (done) return; const l = listOf(r, who); by = who; end(ok, l); }).catch(e => {
+        if (done) return; open--; if (!e.status && !e.bad) e.gone = true; if (e.status >= 500) over = true; if (who === 'Gemini' && [400, 401, 403].includes(e.status)) shut = true; /* the key itself was refused */
+        if (!(fail && fail.from === 'Groq')) fail = e; next();
+      });
+    };
+    if (signal) { if (signal.aborted) return stop(); signal.addEventListener('abort', stop); } next();
+  });
 }
 const whyGroq = e => (backup() ? 'Gemini could not answer, and ' : '') + (e.status === 401 ? 'Groq did not accept your Groq key. Copy it again in Coach settings.' : e.status === 429 ? 'you have used up the free Groq questions for now. Wait a minute. If it still says this, try again tomorrow.' : e.status === 413 ? 'this chat is too long for free Groq. Start a new chat.' : e.status >= 500 ? 'Groq is busy. Try again in a few minutes.' : 'Groq said no: ' + (e.message || 'no reason given'));
 const why = e => e.from === 'Groq' ? whyGroq(e).replace(/^./, c => c.toUpperCase()) : e.blocked ? 'Google blocked this key because it was shared somewhere. Make a new one at aistudio.google.com and paste it only in Coach settings.' : e.badKey ? 'Google did not accept that key. A new key can take a minute to start working, so wait and try again. If it still fails, copy it again in Coach settings.' : free() && e.status === 403 ? 'Google said no: ' + (e.message || 'this key has no access') : e.status === 401 ? 'That key does not work. Check it in Coach settings.' : e.status === 429 && free() ? 'You have used up the free Gemini questions for now. Wait a minute. If it still says this, try again tomorrow.' : e.status === 429 ? 'Too many questions at once. Wait a minute and ask again.' : e.status === 529 || e.status >= 500 ? who() + ' is busy. Try again in a moment.' : /credit/i.test(e.message) ? 'Your Claude API account is out of credit. Add some at platform.claude.com, under Billing.' : e.status ? e.message || who() + ' could not take that question.' : 'No connection. Try again when you are online.';
