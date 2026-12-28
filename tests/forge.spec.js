@@ -167,8 +167,7 @@ test.describe('Phone feel (mobile-native + calm motion)', () => {
 
   for (const [kind, date] of [['lifting', '2026-12-28'], ['rest', '2026-12-27']]) test(`no endless decorative animations on phones, ${kind} day`, async ({ page, isMobile }) => {
     test.skip(!isMobile, 'touch only');
-    await page.clock.setFixedTime(new Date(date + 'T09:00:00')); await page.goto('./');
-    await expect(page.locator('#forgeLoader')).toHaveCount(0, { timeout: 6000 });
+    await fake(page, 'setFixedTime', new Date(date + 'T09:00:00')); await open(page, '#today');
     const loops = await page.evaluate(() => document.getAnimations()
       .filter(a => a.playState === 'running' && a.effect?.getTiming?.().iterations === Infinity)
       .map(a => a.animationName).filter(n => n !== 'ticker'));
