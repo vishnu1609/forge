@@ -568,7 +568,9 @@ body { overflow-x: clip !important; overflow-y: visible !important; }
 [data-big] main h1 { zoom: calc(1 / var(--zoom)); }
 .lg-tabs button { min-height: 48px !important; }
 #forgeDown:not([hidden]) { position: fixed; inset: 0; z-index: 10001; display: grid; align-content: center; gap: 14px; padding: 24px; background: #050506; color: #fff; } #forgeDown h1 { font: 900 52px/.95 var(--disp); } #forgeDown p { font: 400 17px/1.5 var(--body); color: #d6d6dc; margin-bottom: 8px; } #forgeDown button { min-height: 56px; border: 0; border-radius: 10px; font: 800 20px/1 var(--disp); background: #26262c; color: #fff; } #forgeDown #fdAgain { background: #fff; color: #050506; }
-[data-big] .lg-tabs button { padding-inline: 4px; font-size: 16px; }
+[data-big] .lg-tabs button { padding-inline: 4px !important; font-size: 16px; } 
+/* large text on a phone: the whole date needs the room its little calendar takes, so the calendar goes and a tap anywhere opens it */
+@media (max-width: 480px) { [data-big] .lg-form input[type="date"] { position: relative; padding-inline: 10px !important; } [data-big] .lg-form input[type="date"]::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; } }
 .fold h2 button { padding: 0; border: 0; background: none; font: inherit; color: inherit; letter-spacing: inherit; text-align: left; }
 @media (max-width: 999px) { .fold > .fx-cardhead { min-height: 48px; margin: -8px 0; align-items: center; cursor: pointer; } .fold > .fx-cardhead h2 { flex: 1; } .fold h2 button { min-height: 48px; width: 100%; } .fold > .fx-cardhead::after { content: ''; width: 9px; height: 9px; margin: -5px 4px 0 14px; border: solid #c4c4cc; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform var(--t1) var(--ease); } .fold.is-open > .fx-cardhead::after { transform: rotate(-135deg); margin-top: 5px; } .fold.is-open > .fx-cardhead { margin-bottom: 10px; } .fold:not(.is-open) > :not(.fx-cardhead) { display: none; } }
 /* nothing you tap is smaller than 48 px */
@@ -640,3 +642,4 @@ html:has(body[data-view="progress"]) { scroll-padding-top: 80px; }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; } }
 /* the closed video player is out of the keyboard's way too */
 #videoOverlay:not(.active) { visibility: hidden; }
+@media (max-width: 340px) { [data-big] .lg-form input[type="date"] { padding-inline: 4px !important; } }

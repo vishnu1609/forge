@@ -197,7 +197,7 @@ const NOTES = {
 };
 
 const SUPPS = [
-  {"id": "d0", "n": "MB Gold Whey", "d": "2 scoops · post-workout (in Meal 1)", "w": 0, "at": 0},
+  {"id": "d0", "n": "MB Performance Whey", "d": "2 scoops · post-workout (in Meal 1)", "w": 0, "at": 0},
   {"id": "d1", "n": "Creatine Monohydrate", "d": "5g/day · post-workout", "w": 0, "at": 0},
   {"id": "d2", "n": "Vitamin D3", "d": "60,000 IU · once weekly", "w": 1, "at": 0},
   {"id": "d3", "n": "Omega-3 (Fish Oil)", "d": "Daily · after Meal 1", "w": 0, "at": 0},
@@ -285,7 +285,7 @@ const NUTRITION = {
       {
         time: "10:15 AM",
         name: "Meal 1: Post-Workout Fibre Bowl",
-        desc: "2 scoops MB Gold Whey in water · 20g Chia (soaked overnight) · 20g Flax seeds · 30g + 10g Mixed berries + kishmish · 100g Skyr yogurt · 20g Muesli · 18g Sunflower + pumpkin + watermelon seeds (6g each) · 12-15 Almonds (~17g)",
+        desc: "2 scoops MB Performance Whey in water · 20g Chia (soaked overnight) · 20g Flax seeds · 30g + 10g Mixed berries + kishmish · 100g Skyr yogurt · 20g Muesli · 18g Sunflower + pumpkin + watermelon seeds (6g each) · 12-15 Almonds (~17g)",
         macros: "P: 79g | C: 56g | F: 36g | 850 kcal"
       },
       {
@@ -320,7 +320,7 @@ const NUTRITION = {
       {
         time: "10:15 AM",
         name: "Meal 1: Post-Workout Fibre Bowl",
-        desc: "2 scoops MB Gold Whey in water · 20g Chia (soaked overnight) · 20g Flax seeds · 30g + 10g Mixed berries + kishmish · 100g Skyr yogurt · 20g Muesli · 18g Sunflower + pumpkin + watermelon seeds (6g each) · 12-15 Almonds (~17g)",
+        desc: "2 scoops MB Performance Whey in water · 20g Chia (soaked overnight) · 20g Flax seeds · 30g + 10g Mixed berries + kishmish · 100g Skyr yogurt · 20g Muesli · 18g Sunflower + pumpkin + watermelon seeds (6g each) · 12-15 Almonds (~17g)",
         macros: "P: 79g | C: 56g | F: 36g | 850 kcal"
       },
       {
@@ -355,7 +355,7 @@ const NUTRITION = {
       {
         time: "10:15 AM",
         name: "Meal 1: Post-Workout Fibre Bowl",
-        desc: "2 scoops MB Gold Whey in water · 20g Chia (soaked overnight) · 20g Flax seeds · 30g + 10g Mixed berries + kishmish · 100g Skyr yogurt · 20g Muesli · 18g Sunflower + pumpkin + watermelon seeds (6g each) · 12-15 Almonds (~17g)",
+        desc: "2 scoops MB Performance Whey in water · 20g Chia (soaked overnight) · 20g Flax seeds · 30g + 10g Mixed berries + kishmish · 100g Skyr yogurt · 20g Muesli · 18g Sunflower + pumpkin + watermelon seeds (6g each) · 12-15 Almonds (~17g)",
         macros: "P: 79g | C: 56g | F: 36g | 850 kcal"
       },
       {
@@ -390,7 +390,7 @@ const NUTRITION = {
       {
         time: "10:15 AM",
         name: "Meal 1: Post-Workout Fibre Bowl",
-        desc: "2 scoops MB Gold Whey in water · 20g Chia (soaked overnight) · 20g Flax seeds · 30g + 10g Mixed berries + kishmish · 100g Skyr yogurt · 20g Muesli · 18g Sunflower + pumpkin + watermelon seeds (6g each) · 12-15 Almonds (~17g)",
+        desc: "2 scoops MB Performance Whey in water · 20g Chia (soaked overnight) · 20g Flax seeds · 30g + 10g Mixed berries + kishmish · 100g Skyr yogurt · 20g Muesli · 18g Sunflower + pumpkin + watermelon seeds (6g each) · 12-15 Almonds (~17g)",
         macros: "P: 79g | C: 56g | F: 36g | 850 kcal"
       },
       {
@@ -425,7 +425,7 @@ const NUTRITION = {
       {
         time: "10:15 AM",
         name: "Meal 1: Post-Workout Fibre Bowl",
-        desc: "2 scoops MB Gold Whey in water · 20g Chia (soaked overnight) · 20g Flax seeds · 30g + 10g Mixed berries + kishmish · 100g Skyr yogurt · 20g Muesli · 18g Sunflower + pumpkin + watermelon seeds (6g each) · 12-15 Almonds (~17g)",
+        desc: "2 scoops MB Performance Whey in water · 20g Chia (soaked overnight) · 20g Flax seeds · 30g + 10g Mixed berries + kishmish · 100g Skyr yogurt · 20g Muesli · 18g Sunflower + pumpkin + watermelon seeds (6g each) · 12-15 Almonds (~17g)",
         macros: "P: 79g | C: 56g | F: 36g | 850 kcal"
       },
       {
@@ -460,7 +460,7 @@ const NUTRITION = {
       {
         time: "10:15 AM",
         name: "Meal 1: Post-Workout Fibre Bowl",
-        desc: "2 scoops MB Gold Whey in water · 20g Chia (soaked overnight) · 20g Flax seeds · 30g + 10g Mixed berries + kishmish · 100g Skyr yogurt · 20g Muesli · 18g Sunflower + pumpkin + watermelon seeds (6g each) · 12-15 Almonds (~17g)",
+        desc: "2 scoops MB Performance Whey in water · 20g Chia (soaked overnight) · 20g Flax seeds · 30g + 10g Mixed berries + kishmish · 100g Skyr yogurt · 20g Muesli · 18g Sunflower + pumpkin + watermelon seeds (6g each) · 12-15 Almonds (~17g)",
         macros: "P: 79g | C: 56g | F: 36g | 850 kcal"
       },
       {
@@ -495,7 +495,7 @@ const NUTRITION = {
       {
         time: "10:15 AM",
         name: "Meal 1: Post-Workout Fibre Bowl",
-        desc: "2 scoops MB Gold Whey in water · 20g Chia (soaked overnight) · 20g Flax seeds · 30g + 10g Mixed berries + kishmish · 100g Skyr yogurt · 20g Muesli · 18g Sunflower + pumpkin + watermelon seeds (6g each) · 12-15 Almonds (~17g)",
+        desc: "2 scoops MB Performance Whey in water · 20g Chia (soaked overnight) · 20g Flax seeds · 30g + 10g Mixed berries + kishmish · 100g Skyr yogurt · 20g Muesli · 18g Sunflower + pumpkin + watermelon seeds (6g each) · 12-15 Almonds (~17g)",
         macros: "P: 79g | C: 56g | F: 36g | 850 kcal"
       },
       {

@@ -50,7 +50,9 @@ test('sounds: right one at the right moment, vibration with it, and one switch f
 });
 test('largest text: remembered, and nothing runs off any screen', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 }); await open(page, { workout: work(6), body: body(9) }, { hash: '#more' }); await page.locator('[data-text="1.25"]').click(); await page.reload(); await pass(page, 5000); await expect(page.locator('[data-text="1.25"]')).toHaveAttribute('aria-pressed', 'true');
-  for (const v of ['today', 'train', 'fuel', 'progress', 'health', 'plan', 'log', 'more']) { await page.evaluate(v => { location.hash = v; }, v); await pass(page, 1500); expect(await page.evaluate(() => [...document.querySelectorAll('main button, main p, main h1, main h2, main b')].filter(e => e.offsetParent && !e.closest('svg') && e.getBoundingClientRect().right > innerWidth + 2 && getComputedStyle(e).position !== 'absolute').map(e => e.outerHTML.slice(0, 80))), v).toEqual([]); }
+  for (const v of ['today', 'train', 'fuel', 'progress', 'health', 'plan', 'log', 'more']) { await page.evaluate(v => { location.hash = v; }, v); await pass(page, 1500); expect(await page.evaluate(() => [...document.querySelectorAll('main button, main p, main h1, main h2, main b')].filter(e => e.offsetParent && !e.closest('svg') && e.getBoundingClientRect().right > innerWidth + 2 && getComputedStyle(e).position !== 'absolute').map(e => e.outerHTML.slice(0, 80))), v).toEqual([]);
+    /* the tabs must fit their own box, not just the screen */
+    if (v === 'log') expect(await page.locator('.lg-tabs').evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0); }
 });
 /* runs in the page: every frame of a change, is anything see-through over something else, cut in half, or still moving after the time limit? */
 test('a lift page and Coach slide over as one solid piece, and a tap never waits for them', async ({ page }) => {

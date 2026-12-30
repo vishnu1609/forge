@@ -598,6 +598,13 @@ test.describe('Supplements and week', () => {
     await g.getByRole('button', { name: 'Edit Omega' }).click(); const del = page.locator('[data-suppdel]'); await del.click(); await expect(del).toHaveText('Tap again to delete'); await del.click(); await expect(g.locator('li')).toHaveCount(4); await page.reload(); await expect(g.locator('li')).toHaveCount(4); await expect(g).not.toContainText('Omega'); await expect(g).toContainText('Zinc'); await noHorizontalScroll(page); expect(errors).toEqual([]);
   });
 
+  test('new whey: the name changes everywhere, old ticks still count, and nothing saved is rewritten', async ({ page }) => {
+    const old = { supps: [{ id: 'd0', n: 'MB Gold Whey', d: '2 scoops', w: 0, at: 5 }] }, fuel = { [day(-1)]: { meals: [], water: 0, supps: ['MB Gold Whey'] }, [day(0)]: { meals: [], water: 0, supps: ['MB Gold Whey'] } };
+    await open(page, '#fuel', { fuel, program: old }); const g = page.locator('#fxSupps'), b = g.getByRole('checkbox', { name: 'MB Performance Whey' }); await expect(b).toHaveAttribute('aria-checked', 'true'); await expect(page.locator('main')).not.toContainText('Gold Whey');
+    expect(await stored(page, 'fuel')).toEqual(fuel); expect((await stored(page, 'program')).supps).toEqual(old.supps);
+    await b.click(); await expect(b).toHaveAttribute('aria-checked', 'false'); await b.click(); await expect(b).toHaveAttribute('aria-checked', 'true'); const f = await stored(page, 'fuel'); expect(f[day(0)].supps).toEqual(['MB Performance Whey']); expect(f[day(-1)]).toEqual(fuel[day(-1)]);
+  });
+
   test('the week counts itself from the logs, skips missed weeks, and can be overruled', async ({ page }) => {
     const log = n => ({ ...bench([6])[0], date: day(n), id: 900 - n }); await open(page, '#plan'); const h = page.locator('#fxPlanHero h1'), week = () => page.evaluate(() => window.forgeUI.coachData().plan.week); expect(await week()).toBe(1);
     const set = async l => { await page.evaluate(l => localStorage.setItem('forge_workout', JSON.stringify(l)), l); await page.reload(); };
