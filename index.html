@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <!-- only these places may run code here or receive data. After changing an inline script, the new fingerprint goes in script-src; run tools/csp.py -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/ 'sha256-NNk/L++HcDCHXoXEl2HLcJY/SqjaZaqbZnCPceKN6Pc=' 'sha256-q2sJ2htTt9HSjJwH2HhEvR6bmTrueN6TCPovCb8ognU=' 'sha256-JC8ITG/UhKeNct4nBV4Z6MvqCr7KrQAc2RGbhz771tA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self'; frame-src https://www.youtube.com https://www.youtube-nocookie.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://api.groq.com https://api.anthropic.com https://world.openfoodfacts.org; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-q2sJ2htTt9HSjJwH2HhEvR6bmTrueN6TCPovCb8ognU=' 'sha256-JC8ITG/UhKeNct4nBV4Z6MvqCr7KrQAc2RGbhz771tA='; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; worker-src 'self'; frame-src https://www.youtube.com https://www.youtube-nocookie.com; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com https://api.groq.com https://api.anthropic.com https://world.openfoodfacts.org; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <title>FORGE — Personal Training Tracker</title>
 <meta name="description" content="FORGE is a 5-day Upper/Lower training app and progress tracker.">
@@ -19,11 +19,9 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;600;700;800;900&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" crossorigin media="print" id="fonts">
-<script>document.getElementById('fonts').addEventListener('load', function () { this.media = 'all'; });</script>
-<noscript><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;600;700;800;900&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" crossorigin></noscript>
+<link rel="preload" href="fonts/barlow-condensed-900-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="fonts/fonts.css">
 <style>:root {
   --acid: #1dacd6;
   --acid2: #1798bd;
@@ -1044,7 +1042,7 @@ input.fi, select.fi, textarea.fi { background: var(--panel) !important; border: 
 .modal-card li, .modal-card p { font-size: 14px !important; line-height: 1.55 !important; }
 .modal-card [style*="font-size:9px"], .modal-card [style*="font-size:10px"], .modal-card [style*="font-size:11px"], .modal-card [style*="font-size:12px"], .modal-card [class*="lbl"], .modal-card [class*="label"], .modal-card [class*="equip"] { font-size: 14px !important; letter-spacing: 0 !important; }</style>
 <link rel="stylesheet" href="forge.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js" integrity="sha384-NNePyabYRaJyedI6EQAY7SV5Z8/0sQkuQ5WVfhKm0H+j0KSugkI2ZMNzw/QtzAWz" crossorigin="anonymous" async id="sbLib"></script>
+<script src="vendor/supabase.min.js" integrity="sha384-NNePyabYRaJyedI6EQAY7SV5Z8/0sQkuQ5WVfhKm0H+j0KSugkI2ZMNzw/QtzAWz" async id="sbLib"></script>
 <script src="forge-data.js" defer></script>
 <script src="forge-log.js" defer></script>
 <script src="forge-lifts.js" defer></script>

@@ -82,6 +82,11 @@ test('two phones: logs made on both, one of them offline, all end up on both', a
   await a.close(); await b.close();
 });
 
+test('nothing from other sites is needed to open: own fonts, own database script', async ({ page }) => {
+  const out = []; await page.route(u => u.hostname !== 'localhost', r => { out.push(r.request().url()); }); /* never answered, like a dead connection */
+  for (const f of ['./', './diet.html']) { await page.goto(f, { timeout: 10000 }); expect(await page.evaluate(async () => { await document.fonts.ready; return [...new Set([...document.fonts].filter(x => x.status === 'loaded').map(x => x.family.replace(/"/g, '')))].sort(); })).toEqual(['Barlow Condensed', 'Space Grotesk']); if (f === './') expect(await page.evaluate(() => typeof window.supabase.createClient)).toBe('function'); }
+  expect(out.filter(u => !/supabase\.co/.test(u))).toEqual([]);
+});
 test('airplane mode: opens from nothing, full workout and food, nothing lost when back online', async ({ browser }) => {
   const c = await phone(browser, { workout: [past] }); let p = await go(c); await kept(p); await p.close(); await c.setOffline(true);
   p = await go(c, '#train'); expect(await p.evaluate(() => typeof window.supabase)).toBe('object'); expect(await p.evaluate(() => document.fonts.load('900 40px "Barlow Condensed"').then(f => f.length))).toBeGreaterThan(0);
